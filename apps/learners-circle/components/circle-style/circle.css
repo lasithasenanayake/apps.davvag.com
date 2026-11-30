@@ -377,6 +377,60 @@
 .lc-embed img {
     max-width:100%
 }
+.lc-start-learning {margin-top:0}
+.lc-course h3 a {color:var(--lc-ink);text-decoration:none}
+.lc-course h3 a:hover {text-decoration:underline}
+.lc-course-symbol,.lc-learning-symbol {display:grid;place-items:center;width:48px;height:48px;background:#e7f1eb;border-radius:14px;color:var(--lc-green);font-size:29px}
+.lc-enrolled-count {color:#42614f;font-size:14px;white-space:nowrap}
+.lc-course-actions {display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:auto}
+.lc-resume-link {font-size:14px;font-weight:650;text-underline-offset:4px}
+.lc .lc-button {font-size:16px;min-height:46px}
+.lc .lc-subtitle {font-size:16px;max-width:58ch}
+.lc .lc-brand small,.lc .lc-stat small {font-size:13px}
+.lc .lc-course-code,.lc .lc-badge {font-size:12px}
+.lc .lc-teachers,.lc .lc-progress-label,.lc .lc-stat>span {font-size:14px}
+.lc .lc-course {gap:16px;transition:border-color .16s,box-shadow .16s}
+.lc .lc-course:hover {border-color:#8ba99a;box-shadow:0 7px 24px #173c2d0d}
+.lc .lc-course h3 {font-size:23px}
+.lc .lm-learning-picker>.lm-card-head {display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.lc .lm-learning-picker>.lm-card-head h3 {font-size:26px;line-height:1.3;overflow-wrap:anywhere}
+.lc .lc-picker-help {font-size:16px;line-height:1.6;margin-top:8px}
+.lc .lm-learning-picker {border-color:var(--lc-line);border-radius:18px;overflow:hidden;background:#fff}
+.lc .lc-learning-courses {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.lc .lc-learning-card {display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:23px;border:1px solid var(--lc-line);border-radius:16px;background:#fff;color:var(--lc-ink);text-align:left;min-width:0;cursor:pointer;font:inherit;transition:border-color .16s,box-shadow .16s}
+.lc .lc-learning-card:hover,.lc .lm-subject-choice:hover {border-color:#5e8a75;box-shadow:0 4px 18px #173c2d0d;background:#f6faf7}
+.lc .lc-learning-card:focus-visible,.lc .lm-subject-choice:focus-visible {outline:3px solid #c29449;outline-offset:3px}
+.lc .lc-learning-card:disabled,.lc .lm-subject-choice:disabled {opacity:.6;cursor:wait}
+.lc .lc-learning-card-top {display:flex;justify-content:space-between;align-items:center;gap:12px}
+.lc .lc-learning-card>strong {font-size:23px;line-height:1.35;overflow-wrap:anywhere}
+.lc .lc-learning-card-meta {color:#61746a;font-size:14px;line-height:1.5}
+.lc .lc-learning-card-action {font-size:16px;font-weight:650;color:var(--lc-green);margin-top:auto;padding-top:8px}
+.lc .lm-subject-picker {border-top:0;padding-top:12px;margin-top:15px}
+.lc .lm-subject-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+.lc .lm-subject-choice {padding:24px;border-color:var(--lc-line);border-radius:16px;gap:15px;min-height:210px;font:inherit}
+.lc .lm-subject-choice strong {font:650 23px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.lc .lm-subject-choice>span:last-child {color:var(--lc-green);font-size:16px;font-weight:650}
+.lc .lm-subject-code {font-size:12px}
+.lc .lm-progress {min-height:7px}
+.lc .lm-learning-progress .lm-muted,.lc .lm-section-heading .lm-badge {font-size:14px}
+.lc .lm-mobile-back {display:inline-flex;align-items:center;min-height:44px;font:650 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.lc .lm-sidebar-title h3 {font-size:24px}
+.lc .lm-lesson-link {min-height:76px}
+.lc .lm-lesson-link strong {font-size:17px}
+.lc .lm-lesson-link small {font-size:14px}
+@media(max-width:1100px) {
+    .lc .lc-learning-courses,.lc .lm-subject-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:620px) {
+    .lc .lc-learning-courses,.lc .lm-subject-grid {grid-template-columns:1fr}
+    .lc .lc-learning-card,.lc .lm-subject-choice {padding:20px}
+    .lc .lc-course-actions {align-items:stretch;flex-direction:column;gap:14px}
+    .lc .lc-course-actions .lc-button {width:100%}
+    .lc .lc-resume-link {text-align:center;padding:8px}
+    .lc .lc-nav {grid-template-columns:repeat(3,minmax(0,1fr))}
+    .lc .lc-nav a {font-size:14px;padding:9px 6px;white-space:normal}
+    .lc .lm-learning-picker>.lm-card-head h3 {font-size:24px}
+}
 @media(max-width:1100px) {
     .lc-stats {
         grid-template-columns:repeat(2,minmax(0,1fr))

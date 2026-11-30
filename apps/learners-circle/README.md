@@ -6,13 +6,17 @@ Routes:
 
 | Route | Purpose |
 | --- | --- |
-| `/` or `/dashboard` | Personal course progress, assessed marks, and packages not yet enrolled in |
-| `/learn` | Existing Lesson Manager learning component, including reading, video, quizzes, assignments, and saved progress |
+| `/` or `/dashboard` | Enrolled course cards first, with personal progress and assessed marks below |
+| `/learn` | Enrolled course cards, then subject cards, followed by Lesson Manager reading, video, quizzes, assignments, and saved progress |
 | `/my-enrolments` | Existing Lesson Marketplace enrolment history |
 | `/catalog` | Existing Marketplace catalog filtered to packages not already active, awaiting payment, or pending approval |
 | `/package?slug=…` | Existing Marketplace package details and enrolment actions |
 
 This app composes the source apps through `davvag-tools/davvag-app-downloader`. It does not copy their learning or payment logic, own learning records, or introduce database tables. Learning and package links remain inside the circle when opened here; source app routes continue to work independently. Credit top-up continues through the existing wallet and its Marketplace return flow.
+
+The home screen and navigation focus on enrolled learning. They do not render catalog recommendations or an Explore packages option. Existing catalog/package URLs remain available for links and enrolment return flows. Course cards open the subject picker; a separate Continue learning link resumes the next lesson. The learning picker renders no dropdown in Learners Circle. Back controls return from lessons to subjects and courses, including on desktop.
+
+In Learners Circle, the learning component uses `LearnerOverview` for its course list and `LearningCourse` with `learner_only: true` for subjects and lessons. The server binds this mode to the current profile, rejects student overrides, and filters out ungranted lessons and unpublished content, including for staff accounts. Subject cards are derived from the returned lessons, so unrelated subjects do not appear. The standalone Lesson Manager experience keeps its existing course selection and staff behavior.
 
 `lesson-manager/api/LearnerOverview` derives the profile from the authenticated session, includes only that profile's entitlements even for staff, and rejects profile/course overrides. Course progress uses the accessible published lessons, including later package access extensions. Marks use Course Manager's recorded marks, deduplicated per assessment or assignment. The portfolio percentage is total earned marks divided by total recorded maximum marks. Unmarked work displays “Not graded yet”; pending manual marking contributes no recorded quiz mark.
 

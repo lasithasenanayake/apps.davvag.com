@@ -19,7 +19,8 @@ function harness(route = '#/app/learners-circle/') {
 test('dashboard loads the server overview without client profile overrides',()=>{
     const h=harness();assert.equal(h.d.active,'dashboard');assert.equal(h.calls.length,1);assert.equal(Object.keys(h.calls[0]).length,0);
     const response={learner:{id:7,name:'Learner'},stats:{courses:1},courses:[]};h.loads[0]({success:true,result:response});assert.equal(h.d.overview,response);
-    assert.match(h.m.courseLink({id:4,current_lesson:{id:57}}),/^#\/app\/learners-circle\/learn\?course_id=4&lesson_id=57$/);
+    assert.equal(h.m.courseLink({id:4,current_lesson:{id:57}}),'#/app/learners-circle/learn?course_id=4');
+    assert.equal(h.m.courseLink({id:4,current_lesson:{id:57}},true),'#/app/learners-circle/learn?course_id=4&lesson_id=57');
 });
 test('delayed dashboard responses cannot overwrite a later request',()=>{
     const h=harness();h.m.load();h.loads[1]({success:true,result:{learner:{name:'Fresh'}}});h.loads[0]({success:true,result:{learner:{name:'Old'}}});assert.equal(h.d.overview.learner.name,'Fresh');

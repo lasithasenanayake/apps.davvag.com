@@ -10,10 +10,12 @@ WEBDOCK.component().register(function (exports) {
         assignmentStates = {},
         selectedAssignmentFiles = [];
     var learningRoute = '#/app/lesson-manager/learn';
+    var learningRevision = 0, courseRevision = 0;
     // Reactive state used by partial.html.
     var data = {
         courses: [],
         coursesLoaded: false,
+        circleLearning: false,
         courseId: '',
         course: null,
         lessons: [],
@@ -49,6 +51,10 @@ WEBDOCK.component().register(function (exports) {
         methods: {
             go: go,
             loadCourse: loadCourse,
+            chooseCourse: chooseCourse,
+            backToCourses: backToCourses,
+            reloadCourses: function () { init(null, learningHost); },
+            subjectSummary: subjectSummary,
             selectSubject: selectSubject,
             subjectsForCourse: subjectsForCourse,
             lessonsForSubject: lessonsForSubject,
@@ -84,6 +90,8 @@ WEBDOCK.component().register(function (exports) {
         },
         onReady: init,
         beforeDestroy: function () {
+            learningRevision++;
+            courseRevision++;
             if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
             if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
             if (data.current) persistPosition();
@@ -93,10 +101,22 @@ WEBDOCK.component().register(function (exports) {
 
     // Connect framework services and load the initial page data.
     function init(scope, context) {
-        learningRoute = /^#\/app\/learners-circle(?:\/|\?|$)/.test(location.hash) ? '#/app/learners-circle/learn' : '#/app/lesson-manager/learn';
+        var request = ++learningRevision;
+        courseRevision++;
+        data.circleLearning = /^#\/app\/learners-circle(?:\/|\?|$)/.test(location.hash);
+        learningRoute = data.circleLearning ? '#/app/learners-circle/learn' : '#/app/lesson-manager/learn';
         learningHost = (context && context.renderDiv) || context || exports.renderDiv;
         data.errors = [];
         data.info = [];
+        data.coursesLoaded = false;
+        data.courses = [];
+        data.courseId = '';
+        data.course = null;
+        data.lessons = [];
+        data.subjectId = '';
+        data.loading = false;
+        data.mobileStage = 'choose';
+        resetLessonState();
         try {
             api = exports.getComponent('api');
             router = exports.getShellComponent('soss-routes');
@@ -104,17 +124,19 @@ WEBDOCK.component().register(function (exports) {
             fail('Lesson Manager could not start. Reload the page and try again.');
             return;
         }
-        if (!api || !api.services || typeof api.services.StudentCourses !== 'function') {
+        var courseMethod = data.circleLearning ? 'LearnerOverview' : 'StudentCourses';
+        if (!api || !api.services || typeof api.services[courseMethod] !== 'function') {
+            data.coursesLoaded = true;
             fail('Lesson Manager services are unavailable. Reload the page and try again.');
             return;
         }
         if (!timerHandle) timerHandle = setInterval(updateTimer, 1000);
-        api.services
-            .StudentCourses({})
+        api.services[courseMethod]({})
             .then(function (r) {
+                if (request !== learningRevision) return;
                 data.coursesLoaded = true;
                 if (!r.success) return fail(msg(r, 'Assigned courses could not be loaded.'));
-                data.courses = r.result || [];
+                data.courses = data.circleLearning ? (r.result && r.result.courses || []) : (r.result || []);
                 var query = new URLSearchParams(location.hash.split('?')[1] || '');
                 var course = query.get('course_id');
                 if (course) {
@@ -123,6 +145,7 @@ WEBDOCK.component().register(function (exports) {
                 }
             })
             .error(function () {
+                if (request !== learningRevision) return;
                 data.coursesLoaded = true;
                 fail('Assigned courses could not be loaded.');
             });
@@ -145,18 +168,28 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function loadCourse() {
-        if (data.activityBusy || data.sectionBusy) { data.courseId = data.current ? data.current.course_id : data.courseId; return; }
+        if (data.activityBusy || data.sectionBusy || data.busyLesson) { data.courseId = data.current ? data.current.course_id : data.courseId; return; }
+        var request = ++courseRevision;
         if (draftTimer && data.current) { clearTimeout(draftTimer); draftTimer = null; persistPosition(); }
         data.subjectId = '';
         data.mobileStage = 'choose';
         data.course = null;
         data.lessons = [];
         resetLessonState();
+        data.loading = false;
         if (!data.courseId) return;
+        if (data.circleLearning && !data.courses.some(function (course) { return String(course.id) === String(data.courseId); })) {
+            data.courseId = '';
+            fail('This course is not part of your enrolled learning. Choose one of your course cards.');
+            return;
+        }
         data.loading = true;
+        var payload = { course_id: data.courseId };
+        if (data.circleLearning) payload.learner_only = true;
         api.services
-            .LearningCourse({ course_id: data.courseId })
+            .LearningCourse(payload)
             .then(function (r) {
+                if (request !== courseRevision) return;
                 data.loading = false;
                 if (!r.success) return fail(msg(r, 'Course could not be opened.'));
                 applyCourse(r.result || {});
@@ -178,9 +211,40 @@ WEBDOCK.component().register(function (exports) {
                 if (!data.lessons.length) ok('This assigned course has no published lessons yet.');
             })
             .error(function () {
+                if (request !== courseRevision) return;
                 data.loading = false;
                 fail('Course could not be opened.');
             });
+    }
+
+    function chooseCourse(course) {
+        if (!course || data.loading || data.activityBusy || data.sectionBusy || data.busyLesson) return;
+        data.errors = [];
+        data.info = [];
+        data.courseId = course.id;
+        replaceCircleRoute('?course_id=' + encodeURIComponent(course.id));
+        loadCourse();
+    }
+
+    function backToCourses() {
+        if (data.activityBusy || data.sectionBusy || data.busyLesson) return;
+        data.courseId = '';
+        loadCourse();
+        data.errors = [];
+        data.info = [];
+        replaceCircleRoute('');
+        setMobileStage('choose');
+    }
+
+    function replaceCircleRoute(query) {
+        if (data.circleLearning && window.history && window.history.replaceState)
+            window.history.replaceState(null, '', learningRoute + query);
+    }
+
+    function subjectSummary(subject) {
+        var lessons = data.lessons.filter(function (lesson) { return String(lesson.subject_id) === String(subject.id); });
+        var completed = lessons.filter(function (lesson) { return lesson.progress && truthy(lesson.progress.lesson_completed); }).length;
+        return {total: lessons.length, completed: completed, percentage: lessons.length ? Math.round(100 * completed / lessons.length) : 0};
     }
 
     function applyCourse(x) {
@@ -210,8 +274,14 @@ WEBDOCK.component().register(function (exports) {
 
     function selectSubject(subject, resume) {
         if (data.activityBusy || data.sectionBusy) return;
-        data.subjectId = subject && subject.id !== undefined ? subject.id : subject;
+        var id = subject && subject.id !== undefined ? subject.id : subject;
+        if (data.circleLearning && !subjectsForCourse().some(function (item) { return String(item.id) === String(id); })) {
+            fail('This subject is not part of your enrolled learning. Choose an available subject card.');
+            return;
+        }
+        data.subjectId = id;
         resetLessonState();
+        replaceCircleRoute('?course_id=' + encodeURIComponent(data.courseId) + '&subject_id=' + encodeURIComponent(id));
         setMobileStage('lessons');
         if (resume !== false) {
             var saved = lessonsForSubject().filter(function (l) {
@@ -227,6 +297,7 @@ WEBDOCK.component().register(function (exports) {
         if (data.activityBusy || data.sectionBusy) return;
         data.subjectId = '';
         resetLessonState();
+        replaceCircleRoute('?course_id=' + encodeURIComponent(data.courseId));
         setMobileStage('choose');
     }
 

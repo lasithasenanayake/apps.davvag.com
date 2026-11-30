@@ -31,8 +31,13 @@ async function mount(t,courses){
 }
 test('production Vue compiles the dashboard with progress and marks',async t=>{
     const h=await mount(t,[{id:4,code:'BIBLE',title:'Bible study',teacher_names:[],course_status:'in_progress',total_lessons:2,completed_lessons:1,completion_percentage:50,total_marks:8,maximum_marks:10,marks_percentage:80,pending_quizzes:1,pending_assignments:0,current_lesson:{id:57}}]);
-    assert.deepEqual(h.errors,[]);assert.match(h.w.document.body.textContent,/Bible study/);assert.match(h.w.document.body.textContent,/8 \/ 10 · 80%/);assert.equal(h.w.document.querySelectorAll('[role="progressbar"]').length,2);assert.equal(h.embeds.length,1);assert.equal(h.embeds[0][4].exclude_enrolled,true);
+    assert.deepEqual(h.errors,[]);assert.match(h.w.document.body.textContent,/Bible study/);assert.match(h.w.document.body.textContent,/8 \/ 10 · 80%/);assert.equal(h.w.document.querySelectorAll('[role="progressbar"]').length,2);assert.equal(h.embeds.length,0);
+    assert.equal(h.w.document.querySelectorAll('.lc-course').length,1);
+    assert.equal(h.w.document.querySelector('.lc-course .lc-button').getAttribute('href'),'#/app/learners-circle/learn?course_id=4');
+    assert.equal(h.w.document.querySelector('.lc-resume-link').getAttribute('href'),'#/app/learners-circle/learn?course_id=4&lesson_id=57');
+    assert.equal(h.w.document.querySelectorAll('select').length,0);
+    assert.equal(h.w.document.querySelectorAll('a[href="#/app/learners-circle/catalog"]').length,0);
 });
-test('new learner empty state compiles and keeps package discovery available',async t=>{
-    const h=await mount(t,[]);assert.deepEqual(h.errors,[]);assert.match(h.w.document.body.textContent,/Your next chapter starts here/);assert.equal(h.embeds.length,1);assert.ok(h.w.document.querySelector('a[href="#/app/learners-circle/catalog"]'));
+test('new learner empty state offers enrolment help without showing unrelated courses or packages',async t=>{
+    const h=await mount(t,[]);assert.deepEqual(h.errors,[]);assert.match(h.w.document.body.textContent,/Your learning starts with an enrolment/);assert.equal(h.embeds.length,0);assert.equal(h.w.document.querySelectorAll('.lc-course').length,0);assert.equal(h.w.document.querySelectorAll('a[href="#/app/learners-circle/catalog"]').length,0);
 });

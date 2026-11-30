@@ -15,15 +15,28 @@
         </header>
         <div class="lm-alert error" v-for="e in errors">{{e}}</div>
         <div class="lm-alert info" v-for="m in info">{{m}}</div>
-        <div class="lm-card lm-learning-picker" v-if="courses.length">
+        <button v-if="circleLearning&&errors.length&&!course" type="button" class="lc-button lc-button-light" v-on:click="reloadCourses">Refresh my courses</button>
+        <div class="lm-card lm-learning-picker" v-if="courses.length&&(!circleLearning||!subjectId)">
             <div class="lm-card-head">
                 <div>
-                    <span class="lm-step-label">Step 1</span>
-                    <h3 tabindex="-1" data-lm-stage-heading="choose">Choose what you want to learn</h3>
+                    <span class="lm-step-label">{{circleLearning?(course?'YOUR SUBJECTS':'YOUR ENROLLED COURSES'):'Step 1'}}</span>
+                    <h3 tabindex="-1" data-lm-stage-heading="choose">{{circleLearning?(course?course.title:'Pick a course to get started'):'Choose what you want to learn'}}</h3>
+                    <p v-if="circleLearning" class="lm-muted lc-picker-help">{{course?'Choose a subject below to open your lessons.':'Everything here is already part of your learning.'}}</p>
                 </div>
+                <button v-if="circleLearning&&course" type="button" class="lc-button lc-button-light" v-on:click="backToCourses" v-bind:disabled="sectionBusy||activityBusy||!!busyLesson">All my courses</button>
             </div>
             <div class="lm-card-body">
-                <label class="lm-form"
+                <div v-if="circleLearning&&!course" class="lc-learning-courses">
+                    <button type="button" class="lc-learning-card" v-for="c in courses" v-bind:key="c.id" v-on:click="chooseCourse(c)" v-bind:disabled="loading||sectionBusy||activityBusy||!!busyLesson">
+                        <span class="lc-learning-card-top"><span class="lc-learning-symbol" aria-hidden="true">&#9783;</span><span class="lc-badge">Enrolled</span></span>
+                        <span class="lc-course-code">{{c.code||'COURSE'}}</span>
+                        <strong>{{c.title}}</strong>
+                        <span class="lc-learning-card-meta">{{c.completed_lessons||0}} of {{c.total_lessons||0}} lessons completed</span>
+                        <span class="lc-progress" role="progressbar" v-bind:aria-label="c.title+' progress'" v-bind:aria-valuenow="c.completion_percentage||0" aria-valuemin="0" aria-valuemax="100"><i v-bind:style="{width:(c.completion_percentage||0)+'%'}"></i></span>
+                        <span class="lc-learning-card-action">{{loading&&courseId==c.id?'Opening course...':'Choose a subject'}}</span>
+                    </button>
+                </div>
+                <label v-if="!circleLearning" class="lm-form"
                     >Assigned course<select v-model="courseId" v-on:change="loadCourse" v-bind:disabled="sectionBusy||activityBusy||!!busyLesson">
                         <option value="">Select a course</option>
                         <option v-for="c in courses" v-bind:value="c.id">
@@ -41,8 +54,8 @@
                 <div class="lm-subject-picker" v-if="course&&!loading">
                     <div class="lm-section-heading">
                         <div>
-                            <span class="lm-step-label">Step 2</span>
-                            <h3>Choose a subject</h3>
+                            <span v-if="!circleLearning" class="lm-step-label">Step 2</span>
+                            <h3>{{circleLearning?'Pick a subject':'Choose a subject'}}</h3>
                         </div>
                         <span class="lm-badge">{{subjectsForCourse().length}} subjects</span>
                     </div>
@@ -51,12 +64,14 @@
                             type="button"
                             class="lm-subject-choice"
                             v-for="s in subjectsForCourse()"
+                            v-bind:key="s.id"
                             v-bind:class="{active:subjectId==s.id}"
                             v-on:click="selectSubject(s)"
                             v-bind:disabled="sectionBusy||activityBusy||!!busyLesson"
                         >
-                            <span class="lm-subject-code">{{s.code||'Subject'}}</span
-                            ><strong>{{s.title}}</strong><span>Open subject lessons</span>
+                            <span class="lm-subject-code">{{s.code||'Subject'}}</span><strong>{{s.title}}</strong>
+                            <template v-if="circleLearning"><span class="lc-learning-card-meta">{{subjectSummary(s).completed}} of {{subjectSummary(s).total}} lessons completed</span><span class="lc-progress" role="progressbar" v-bind:aria-label="s.title+' progress'" v-bind:aria-valuenow="subjectSummary(s).percentage" aria-valuemin="0" aria-valuemax="100"><i v-bind:style="{width:subjectSummary(s).percentage+'%'}"></i></span></template>
+                            <span>{{circleLearning?'Open lessons':'Open subject lessons'}}</span>
                         </button>
                     </div>
                     <div class="lm-empty" v-if="!subjectsForCourse().length">
@@ -66,18 +81,18 @@
             </div>
         </div>
         <div class="lm-learning-loading lm-card" v-if="!coursesLoaded">
-            Loading your assigned courses…
+            {{circleLearning?'Finding your enrolled courses...':'Loading your assigned courses…'}}
         </div>
-        <div class="lm-empty lm-card" v-if="coursesLoaded&&!courses.length">
-            You do not have an active course assignment. Ask your teacher to enrol you through
-            Course Manager.
+        <div class="lm-empty lm-card" v-if="coursesLoaded&&!courses.length&&!errors.length">
+            <h3>{{circleLearning?'Your learning starts with an enrolment':'No active course assignment'}}</h3>
+            <p>{{circleLearning?'Your enrolled courses and subjects will appear here. Ask your teacher or learning centre to help you enrol.':'Ask your teacher to enrol you through Course Manager.'}}</p>
         </div>
         <div class="lm-learn-layout lm-learning-layout" v-if="course&&subjectId">
             <aside class="lm-sidebar lm-learning-lessons">
                 <div class="lm-sidebar-title">
                     <button type="button" class="lm-mobile-back" v-on:click="backToSubjects" v-bind:disabled="sectionBusy||activityBusy||!!busyLesson">
                         ← Subjects</button
-                    ><span class="lm-step-label">Step 3</span>
+                    ><span class="lm-step-label">{{circleLearning?'YOUR SUBJECT LESSONS':'Step 3'}}</span>
                     <h3 tabindex="-1" data-lm-stage-heading="lessons">{{lessonsForSubject().length}} lessons</h3>
                     <p class="lm-muted">Choose a lesson to view its content and tasks.</p>
                 </div>

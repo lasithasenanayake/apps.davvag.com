@@ -1,50 +1,65 @@
 <section class="lc" aria-label="Learners Circle">
     <header class="lc-header">
-        <a class="lc-brand" href="#/app/learners-circle/" aria-label="Learners Circle dashboard">
-            <span class="lc-brand-icon" aria-hidden="true">◎</span>
+        <a class="lc-brand" href="#/app/learners-circle/" aria-label="Learners Circle home">
+            <span class="lc-brand-icon" aria-hidden="true">&#9678;</span>
             <span>Learners Circle<small>A little progress, every day.</small></span>
         </a>
         <nav class="lc-nav" aria-label="Learner navigation">
-            <a href="#/app/learners-circle/" :class="{active:active==='dashboard'}" :aria-current="active==='dashboard'?'page':null">Dashboard</a>
+            <a href="#/app/learners-circle/" :class="{active:active==='dashboard'}" :aria-current="active==='dashboard'?'page':null">My courses</a>
             <a href="#/app/learners-circle/learn" :class="{active:active==='learn'}" :aria-current="active==='learn'?'page':null">My learning</a>
             <a href="#/app/learners-circle/my-enrolments" :class="{active:active==='my-enrolments'}" :aria-current="active==='my-enrolments'?'page':null">My enrolments</a>
-            <a href="#/app/learners-circle/catalog" :class="{active:active==='catalog'||active==='package'}" :aria-current="active==='catalog'?'page':null">Explore packages</a>
         </nav>
     </header>
 
     <main class="lc-main">
         <div class="lc-title-row">
-            <div><p class="lc-eyebrow">YOUR LEARNING SPACE</p><h1>{{pageTitle}}</h1><p v-if="active==='dashboard'&&overview" class="lc-subtitle">Welcome back, {{overview.learner.name}}. Pick up where you left off.</p></div>
-            <button v-if="active==='dashboard'" class="lc-button lc-button-light" :disabled="loading" @click="load">Refresh dashboard</button>
+            <div>
+                <p class="lc-eyebrow">YOUR LEARNING SPACE</p>
+                <h1>{{pageTitle}}</h1>
+                <p v-if="active==='dashboard'&&overview" class="lc-subtitle">Welcome back, {{overview.learner.name}}. Your enrolled courses are ready for you.</p>
+                <p v-if="active==='learn'" class="lc-subtitle">Pick a course, choose a subject, and open a lesson. Your progress is saved as you go.</p>
+            </div>
+            <button v-if="active==='dashboard'" type="button" class="lc-button lc-button-light" :disabled="loading" @click="load">{{loading?'Refreshing...':'Refresh progress'}}</button>
         </div>
-        <p v-if="loading" class="lc-notice" role="status">Gathering your progress and results…</p>
-        <div v-if="error" class="lc-error" role="alert"><p>{{error}}</p><button class="lc-button lc-button-light" @click="load">Try again</button><button class="lc-button lc-button-light" @click="signIn">Sign in</button></div>
+        <p v-if="loading" class="lc-notice" role="status">Finding your enrolled courses and progress...</p>
+        <div v-if="error" class="lc-error" role="alert"><p>{{error}}</p><button type="button" class="lc-button lc-button-light" @click="load">Try again</button><button type="button" class="lc-button lc-button-light" @click="signIn">Sign in</button></div>
 
         <template v-if="active==='dashboard'&&overview">
-            <div class="lc-stats">
-                <article class="lc-stat"><span>Your courses</span><strong>{{number(overview.stats.courses)}}</strong><small>Ready when you are</small></article>
-                <article class="lc-stat"><span>Lessons completed</span><strong>{{number(overview.stats.completed_lessons)}}<em> / {{number(overview.stats.total_lessons)}}</em></strong><small>Every lesson moves you forward</small></article>
-                <article class="lc-stat lc-stat-progress"><span>Overall progress</span><strong>{{number(overview.stats.completion_percentage)}}<em>%</em></strong><div class="lc-progress" role="progressbar" aria-label="Overall lesson progress" :aria-valuenow="bar(overview.stats.completion_percentage)" aria-valuemin="0" aria-valuemax="100"><i :style="{width:bar(overview.stats.completion_percentage)+'%'}"></i></div></article>
-                <article class="lc-stat"><span>Marks performance</span><strong>{{overview.stats.maximum_marks?number(overview.stats.marks_percentage)+'%':'—'}}</strong><small>{{overview.stats.maximum_marks?number(overview.stats.earned_marks)+' of '+number(overview.stats.maximum_marks)+' assessed marks':'Your results will appear after marking'}}</small></article>
-            </div>
-
-            <section class="lc-section" aria-label="Course progress">
-                <div class="lc-section-heading"><div><p class="lc-eyebrow">KEEP YOUR MOMENTUM</p><h2>Continue learning</h2></div><a href="#/app/learners-circle/learn">All my learning <span aria-hidden="true">↗</span></a></div>
-                <div v-if="!overview.courses.length" class="lc-empty"><span aria-hidden="true">✦</span><h3>Your next chapter starts here</h3><p>Enrol in a lesson package to start learning. Your progress and results will appear here.</p><a class="lc-button" href="#/app/learners-circle/catalog">Explore lesson packages</a></div>
+            <section class="lc-section lc-start-learning" aria-label="Your enrolled courses">
+                <div class="lc-section-heading">
+                    <div><p class="lc-eyebrow">PICK UP SOMETHING GOOD</p><h2>Your courses</h2><p class="lc-subtitle">Choose a course card to find your subjects and lessons.</p></div>
+                    <span class="lc-enrolled-count">{{overview.courses.length}} enrolled {{overview.courses.length===1?'course':'courses'}}</span>
+                </div>
+                <div v-if="!overview.courses.length" class="lc-empty">
+                    <span aria-hidden="true">&#9783;</span><h3>Your learning starts with an enrolment</h3>
+                    <p>Your enrolled courses and subjects will appear here. Ask your teacher or learning centre to help you enrol.</p>
+                    <button type="button" class="lc-button lc-button-light" @click="load">Check my enrolments again</button>
+                </div>
                 <div v-else class="lc-course-grid">
                     <article class="lc-course" v-for="course in overview.courses" :key="course.id">
-                        <div class="lc-course-top"><span class="lc-course-code">{{course.code||'COURSE'}}</span><span class="lc-badge" :class="{complete:course.course_status==='completed'}">{{course.course_status==='completed'?'Completed':course.course_status==='in_progress'?'In progress':'Ready to start'}}</span></div>
-                        <h3>{{course.title}}</h3><p class="lc-teachers" v-if="course.teacher_names.length">With {{course.teacher_names.join(', ')}}</p>
-                        <div class="lc-progress-label"><span>{{course.completed_lessons}} of {{course.total_lessons}} lessons</span><strong>{{number(course.completion_percentage)}}%</strong></div>
+                        <div class="lc-course-top"><span class="lc-course-symbol" aria-hidden="true">&#9783;</span><span class="lc-badge" :class="{complete:course.course_status==='completed'}">{{course.course_status==='completed'?'Completed':course.course_status==='in_progress'?'In progress':'Ready to start'}}</span></div>
+                        <span class="lc-course-code">{{course.code||'YOUR COURSE'}}</span>
+                        <h3><a :href="courseLink(course)">{{course.title}}</a></h3>
+                        <p class="lc-teachers" v-if="course.teacher_names.length">With {{course.teacher_names.join(', ')}}</p>
+                        <div class="lc-progress-label"><span>{{course.completed_lessons}} of {{course.total_lessons}} lessons completed</span><strong>{{number(course.completion_percentage)}}%</strong></div>
                         <div class="lc-progress" role="progressbar" :aria-label="course.title+' lesson progress'" :aria-valuenow="bar(course.completion_percentage)" aria-valuemin="0" aria-valuemax="100"><i :style="{width:bar(course.completion_percentage)+'%'}"></i></div>
-                        <div class="lc-course-result"><span>Assessed marks</span><strong>{{course.maximum_marks?number(course.total_marks)+' / '+number(course.maximum_marks)+' · '+number(course.marks_percentage)+'%':'Not graded yet'}}</strong></div>
-                        <div class="lc-pending" v-if="course.pending_quizzes||course.pending_assignments"><span v-if="course.pending_quizzes">{{course.pending_quizzes}} quizzes to pass</span><span v-if="course.pending_assignments">{{course.pending_assignments}} assignments to pass</span></div>
-                        <a :href="courseLink(course)" class="lc-button">{{course.course_status==='completed'?'Review lessons':'Continue learning'}} <span aria-hidden="true">→</span></a>
+                        <div class="lc-course-actions">
+                            <a :href="courseLink(course)" class="lc-button" :aria-label="'Choose a subject in '+course.title">Choose a subject</a>
+                            <a v-if="course.current_lesson" :href="courseLink(course,true)" class="lc-resume-link" :aria-label="'Continue '+course.current_lesson.title">Continue learning</a>
+                        </div>
                     </article>
                 </div>
             </section>
 
-            <section class="lc-section lc-discover" aria-label="Packages not yet enrolled in"><div class="lc-section-heading"><div><p class="lc-eyebrow">MAKE ROOM FOR SOMETHING NEW</p><h2>Discover your next lesson package</h2><p class="lc-subtitle">Published packages you haven’t enrolled in yet.</p></div></div><div class="lc-embed lc-catalog" v-circle-content="'catalog'"></div></section>
+            <section v-if="overview.courses.length" class="lc-section" aria-label="Your learning progress">
+                <div class="lc-section-heading"><div><p class="lc-eyebrow">A LITTLE PROGRESS, EVERY DAY</p><h2>Look how far you’ve come</h2></div></div>
+                <div class="lc-stats">
+                    <article class="lc-stat"><span>Your courses</span><strong>{{number(overview.stats.courses)}}</strong><small>Part of your enrolled learning</small></article>
+                    <article class="lc-stat"><span>Lessons completed</span><strong>{{number(overview.stats.completed_lessons)}}<em> / {{number(overview.stats.total_lessons)}}</em></strong><small>Every lesson moves you forward</small></article>
+                    <article class="lc-stat lc-stat-progress"><span>Overall progress</span><strong>{{number(overview.stats.completion_percentage)}}<em>%</em></strong><div class="lc-progress" role="progressbar" aria-label="Overall lesson progress" :aria-valuenow="bar(overview.stats.completion_percentage)" aria-valuemin="0" aria-valuemax="100"><i :style="{width:bar(overview.stats.completion_percentage)+'%'}"></i></div></article>
+                    <article class="lc-stat"><span>Assessed marks</span><strong>{{overview.stats.maximum_marks?number(overview.stats.marks_percentage)+'%':'—'}}</strong><small>{{overview.stats.maximum_marks?number(overview.stats.earned_marks)+' / '+number(overview.stats.maximum_marks)+' · '+number(overview.stats.marks_percentage)+'%':'Your results will appear after marking'}}</small></article>
+                </div>
+            </section>
         </template>
 
         <div v-if="active==='learn'" class="lc-embed" v-circle-content="'learn'"></div>

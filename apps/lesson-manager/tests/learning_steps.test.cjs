@@ -29,6 +29,7 @@ function harness(db, width = 1280, student = 7, hash = '#/app/lesson-manager/lea
         return {then(cb) {pending = pending.then(cb); return {error(cb) {pending.catch(cb);}};}};
     }
     const services = {
+        LearnerOverview: () => response(() => ({courses: [{id: 4}]})),
         StudentCourses: () => response(() => [{id: 4}]),
         LearningCourse: () => response(() => ({course: {id: 4, title: 'Course'}, student: {id: student}, lessons: lessons()})),
         StartLesson: b => response(() => {db.calls.push(['start', b.lesson_id]); return clone(db.progress[key(b.lesson_id)] || {});}),
@@ -75,6 +76,7 @@ async function open(app) {await settle(); if (!app.d.current) {app.m.openLesson(
 test('Learners Circle keeps its route while opening lessons and returning to its dashboard', async () => {
     const app = harness(store(), 390, 7, '#/app/learners-circle/learn?course_id=4&subject_id=5');
     await open(app);
+    assert.equal(app.d.current.id, 56);
     assert.match(app.location.hash, /^#\/app\/learners-circle\/learn\?course_id=4&subject_id=5$/);
     app.m.go('dashboard');
     assert.equal(app.location.hash, '#/app/learners-circle/dashboard');

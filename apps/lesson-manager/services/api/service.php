@@ -408,16 +408,21 @@ class ApiService {
     }
     public function postLearningCourse($req, $res) {
         $body = $this->body($req); if (empty($body->course_id)) return $this->error($res, "course_id is required.");
-        $student = $this->requestedStudent($body); if(!$this->validProfile($student))return $this->error($res,"An active profile is required.");if (!$this->canAccessCourse($body->course_id, $student->id)) return $this->error($res, "This course is not assigned to you.");
+        $learnerOnly = isset($body->learner_only) && LessonRules::truthy($body->learner_only);
+        if ($learnerOnly && isset($body->student_id)) return $this->error($res, "Personal learning does not accept a student override.");
+        $student = $learnerOnly ? $this->currentProfile() : $this->requestedStudent($body);
+        if(!$this->validProfile($student))return $this->error($res,"An active profile is required.");
+        $courseAllowed = $learnerOnly ? in_array((int)$body->course_id,$this->access()->courseIds($student->id),true) : $this->canAccessCourse($body->course_id, $student->id);
+        if (!$courseAllowed) return $this->error($res, "This course is not assigned to you.");
         $course = $this->byId($this->courseNs, $body->course_id);if(!$course)return $this->error($res,"Course not found."); $lessons = $this->rows($this->lessonNs, "course_id:" . intval($body->course_id), "asc"); usort($lessons, array($this, "sortLessonsBySubject"));
         $progress = $this->rows($this->progressNs, "course_id:" . intval($body->course_id) . ",student_id:" . intval($student->id), "asc"); $progressMap = $this->mapBy($progress, "lesson_id");
         $subjects = $this->mapBy($this->rows($this->subjectNs, "course_id:" . intval($body->course_id), "asc"), "id");
         $previousMet = true; $activeSubjectId = null; $out = array();
         foreach ($lessons as $lesson) {
             if ($this->isDeleted($lesson)) continue;
-            if (isset($lesson->status) && strtolower($lesson->status) !== "published" && !$this->isTeacher()) continue;
+            if (isset($lesson->status) && strtolower($lesson->status) !== "published" && ($learnerOnly || !$this->isTeacher())) continue;
             if (empty($lesson->subject_id)) continue;
-            if (!$this->canAccessLesson($lesson,$student->id)) continue;
+            if ($learnerOnly ? !$this->access()->eligible($lesson,$student->id) : !$this->canAccessLesson($lesson,$student->id)) continue;
             if ($activeSubjectId === null || strval($activeSubjectId) !== strval($lesson->subject_id)) { $activeSubjectId = $lesson->subject_id; $previousMet = true; }
             $p = isset($progressMap[strval($lesson->id)]) ? $progressMap[strval($lesson->id)] : null;
             $available = empty($lesson->available_at) || strtotime($lesson->available_at) <= time();$progressionUnlocked=$this->progressionUnlockedFor($lesson,$student->id);$paidUnlocked=$this->hasPaidLessonAccess($lesson,$student->id); $unlocked = $this->isTeacher() || ($progressionUnlocked && $paidUnlocked);

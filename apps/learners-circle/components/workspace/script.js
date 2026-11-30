@@ -2,7 +2,7 @@ WEBDOCK.component().register(function (exports) {
     'use strict';
     var api, revision = 0;
     var data = { active: 'dashboard', loading: false, error: '', overview: null };
-    var titles = { dashboard: 'Your learning, at a glance', learn: 'My learning', 'my-enrolments': 'My enrolments', catalog: 'Find your next chapter', package: 'Package details' };
+    var titles = { dashboard: 'What would you like to learn?', learn: 'Let’s start learning', 'my-enrolments': 'My enrolments', catalog: 'Find your next chapter', package: 'Package details' };
 
     exports.vue = {
         data: data,
@@ -78,9 +78,9 @@ WEBDOCK.component().register(function (exports) {
         element.innerHTML = '';
     }
 
-    function courseLink(course) {
+    function courseLink(course, resume) {
         var url = '#/app/learners-circle/learn?course_id=' + encodeURIComponent(course.id);
-        if (course.current_lesson) url += '&lesson_id=' + encodeURIComponent(course.current_lesson.id);
+        if (resume && course.current_lesson) url += '&lesson_id=' + encodeURIComponent(course.current_lesson.id);
         return url;
     }
     function number(value) { return Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 1 }); }
