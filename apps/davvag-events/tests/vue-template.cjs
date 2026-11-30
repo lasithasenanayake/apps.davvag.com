@@ -35,6 +35,7 @@ for(const [screen,entry] of Object.entries(manifest.components)){
         instance.form.templateId='wedding-v1';instance.form.templateVersion=1;
         for(const step of ['details','design','review']){instance.editorStep=step;instance.session.actor.admin=true;instance.templateBuilderOpen=true;const rendered=instance._render();if(!rendered||rendered.tag!=='section')throw Error('Editor step failed: '+step);}
     }
+    instance.pendingTemplate={id:'paid-fixture',version:1,name:'Paid preview',priceCredits:25,html:'<article><h1>{{title}}</h1></article>',css:'',design:instance.form.design};const purchaseVNode=instance._render();if(!purchaseVNode||purchaseVNode.tag!=='section')throw Error('Purchase preview failed: '+screen);instance.pendingTemplate=null;
     if(screen==='seating-view'){
         instance.sections=[{id:'front',label:'Front',color:'#446688'}];
         instance.tables=['round','oval','square','rectangle','theatre'].map((shape,i)=>({id:'table'+i,number:i+1,label:shape==='theatre'?'Row A':'Table '+(i+1),shape,sectionId:'front',capacity:2,x:240+i*320,y:240,rotation:0,vip:false,seats:[{id:'seat'+i+'a',label:'1',accessible:true},{id:'seat'+i+'b',label:'2',accessible:false}]}));

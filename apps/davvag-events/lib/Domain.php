@@ -50,13 +50,10 @@ final class Domain {
         if(isset($in['mediaMaxBytes']))$d['mediaMaxBytes']=Support::integer($in['mediaMaxBytes'],1024,536870912);
         if(!empty($in['gateCode']))$d['gateHash']=hash('sha256',Support::text($in['gateCode'],100,true));
         if(isset($in['slug'])){$slug=strtolower(Support::text($in['slug'],100,true));if(!preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D',$slug))Support::fail('SLUG','Use lowercase letters, numbers, and hyphens.');$e['slug']=$slug;}
-        if(isset($in['design'])){
-            $x=$in['design'];foreach(['accent','background'] as $k)if(isset($x[$k])){if(!preg_match('/^#[a-fA-F0-9]{6}$/D',$x[$k]))Support::fail('DESIGN','Use a six digit hex color.');$d['design'][$k]=$x[$k];}
-            if(isset($x['font']))$d['design']['font']=Support::choice($x['font'],['serif','sans','rounded']);
-            if(isset($x['cover'])){ $cover=Support::text($x['cover'],1000);if($cover!==''&&!preg_match('~^assets/davvag-events/[a-zA-Z0-9/_\-.]+\.(png|jpe?g|webp)$~D',$cover))Support::fail('COVER','Choose a local event cover asset.');$d['design']['cover']=$cover; }
-            if(isset($x['sections'])){$allowed=['message','details','agenda','rsvp','seating','greetings','media','tickets'];if(!is_array($x['sections'])||count($x['sections'])>8||count(array_unique($x['sections']))!==count($x['sections']))Support::fail('DESIGN','Invalid sections.');foreach($x['sections'] as $v)Support::choice($v,$allowed);$d['design']['sections']=array_values($x['sections']);}
-        }
+        if(isset($in['design']))$d['design']=CardDesign::normalise($in['design'],$d['design']);
         if(isset($in['agenda'])){if(!is_array($in['agenda'])||count($in['agenda'])>40)Support::fail('AGENDA','Use at most 40 agenda items.');$d['agenda']=[];foreach($in['agenda'] as $i=>$a)$d['agenda'][]=['id'=>Support::text($a['id']??Support::id(),50),'order'=>$i,'time'=>Support::text($a['time']??'',50),'title'=>Support::text($a['title']??'',180,true),'description'=>Support::text($a['description']??'',1000)];}
+        $codes=CardDesign::shortcodes($d['templateSnapshot']['html']??'');
+        if($codes){$enabled=array_values(array_intersect($codes,$d['design']['sections']));$d['design']['sections']=array_merge($enabled,array_values(array_diff($d['design']['sections'],$enabled)));}
         if(self::occupancy($e)>$d['capacity'])Support::fail('CAPACITY','Capacity is below existing RSVP or ticket allocations.',409);
         $e['draft']=$d;$e['draftRevision']++;
     }

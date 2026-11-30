@@ -1,5 +1,8 @@
 # DAVVAG Events
 
+Version 1.3.1 adds the [animated card Template Designer](docs/template-designer.md): visual layouts, background image and gallery thumbnail uploads, previews before purchase, replaceable images/icons, one-page guest shortcodes, and free or paid catalogue templates using Davvag credits. Open **Template Designer** in the Events navigation.
+
+
 Local PHP/Webdock/Vue event management and private invitations. Release 1.1.1 implements the main host and guest flows; live provider verification and visual release QA remain outstanding. See [verification](docs/verification.md) for observed results and limits.
 
 ## This checkout
