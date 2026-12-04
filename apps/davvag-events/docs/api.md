@@ -2,21 +2,21 @@
 
 Base: `/components/davvag-events/{service}/service/{Handler}`. Successful responses keep the framework `{success:true,result:...}` envelope; failures use HTTP status plus `{success:false,result:{code,message}}`. All browser POSTs require the Session CSRF token. OAuth Callback validates state; Stripe webhook validates its raw-body signature instead. No GET performs check-in.
 
-Every event-scoped call requires `eventId`. Owner/staff calls resolve authenticated profile membership on the server. Mutation inputs use explicit field allowlists; owner profile, audit actor, namespaces, provider totals and destination folders cannot be supplied by clients.
+Every event-scoped call requires `eventId`. Management calls require the authenticated event owner; administrator status and saved team memberships do not bypass ownership. Mutation inputs use explicit field allowlists; owner profile, audit actor, namespaces, provider totals and destination folders cannot be supplied by clients.
 
 | Service | Handler | HTTP | Trust boundary |
 | --- | --- | --- | --- |
-| `checkin` | `Attendees` | GET | Assigned staff; owner/guest grant for issuance |
-| `checkin` | `Scan` | POST | Assigned staff; owner/guest grant for issuance |
-| `checkin` | `IssueAdmission` | POST | Assigned staff; owner/guest grant for issuance |
-| `checkin` | `Manual` | POST | Assigned staff; owner/guest grant for issuance |
-| `checkin` | `Reverse` | POST | Assigned staff; owner/guest grant for issuance |
+| `checkin` | `Attendees` | GET | Event owner; guest admission capabilities remain scoped |
+| `checkin` | `Scan` | POST | Event owner; guest admission capabilities remain scoped |
+| `checkin` | `IssueAdmission` | POST | Event owner; guest admission capabilities remain scoped |
+| `checkin` | `Manual` | POST | Event owner; guest admission capabilities remain scoped |
+| `checkin` | `Reverse` | POST | Event owner; guest admission capabilities remain scoped |
 | `events` | `Session` | GET | Authenticated profile; Session is public |
 | `events` | `ListEvents` | GET | Authenticated profile; Session is public |
 | `events` | `Event` | GET | Authenticated profile; Session is public |
 | `events` | `SaveEvent` | POST | Authenticated profile; Session is public |
 | `events` | `Transition` | POST | Authenticated profile; Session is public |
-| `events` | `Member` | POST | Authenticated profile; Session is public |
+| `events` | `Member` | POST | Disabled; returns FORBIDDEN |
 | `events` | `Preview` | GET | Authenticated profile; Session is public |
 | `events` | `Report` | GET | Authenticated profile; Session is public |
 | `events` | `RetryJob` | POST | Authenticated profile; Session is public |
@@ -25,14 +25,14 @@ Every event-scoped call requires `eventId`. Owner/staff calls resolve authentica
 | `greetings` | `Submit` | POST | Event access for Wall/Submit; moderator for queue/actions |
 | `greetings` | `Moderation` | GET | Event access for Wall/Submit; moderator for queue/actions |
 | `greetings` | `Moderate` | POST | Event access for Wall/Submit; moderator for queue/actions |
-| `guests` | `Guests` | GET | Owner / explicit guest or report grant |
-| `guests` | `AddParty` | POST | Owner / explicit guest or report grant |
-| `guests` | `Respond` | POST | Owner / explicit guest or report grant |
-| `guests` | `RotateInvitation` | POST | Owner / explicit guest or report grant |
-| `guests` | `PreviewImport` | POST | Owner / explicit guest or report grant |
-| `guests` | `ApplyImport` | POST | Owner / explicit guest or report grant |
-| `guests` | `Export` | GET | Owner / explicit guest or report grant |
-| `guests` | `QueueInvitation` | POST | Owner / explicit guest or report grant |
+| `guests` | `Guests` | GET | Event owner |
+| `guests` | `AddParty` | POST | Event owner |
+| `guests` | `Respond` | POST | Event owner |
+| `guests` | `RotateInvitation` | POST | Event owner |
+| `guests` | `PreviewImport` | POST | Event owner |
+| `guests` | `ApplyImport` | POST | Event owner |
+| `guests` | `Export` | GET | Event owner |
+| `guests` | `QueueInvitation` | POST | Event owner |
 | `media` | `Queue` | GET | RSVP session for Upload/Cancel; media grant for Queue |
 | `media` | `Upload` | POST | RSVP session for Upload/Cancel; media grant for Queue |
 | `media` | `Cancel` | POST | RSVP session for Upload/Cancel; media grant for Queue |
@@ -88,7 +88,7 @@ Mutations use revision CAS. Checkout operation keys, RSVP operations, job keys, 
 
 ## 1.1.0 editor additions
 
-`SaveEvent` accepts localStart, localEnd, localRsvpDeadline and timezone for date-picker input, plus templateId/templateVersion. Dates are converted server-side and event snapshots come from the installed template library. `Session` supplies supported timezones and available templates. `POST events/SaveTemplate` is tenant-admin-only and CSRF protected; it saves a new version of an app-owned HTML/CSS card. See [template guide](invitation-templates.md) for inputs, placeholders and rendering constraints.
+`SaveEvent` accepts localStart, localEnd, localRsvpDeadline and timezone for date-picker input, plus templateId/templateVersion. Dates are converted server-side and event snapshots come from the installed template library. `Session` supplies supported timezones and available templates. `POST events/SaveTemplate` is authenticated and CSRF protected. Creators edit only their own versions. A source template used on an owned event or purchased through the wallet may be copied with sourceTemplateId/sourceTemplateVersion; foreign-source copies inherit immutable privateOnly provenance, private visibility, and zero price. Private templates cannot be fetched or selected by another profile. `TemplateWallet` also returns usedTemplates from owner-scoped event snapshots. See [template guide](invitation-templates.md) for inputs, placeholders and rendering constraints.
 
 
 ## 1.2.0 seating additions

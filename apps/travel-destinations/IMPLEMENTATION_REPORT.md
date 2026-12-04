@@ -255,3 +255,8 @@ Verification completed on 2026-07-28:
 - Public live checks: search suggestions, featured collections, routes, offline bundle, visit summary, availability, guides and translations all returned successful framework responses. Anonymous traveler mutations were denied by the permission layer.
 
 Remaining QA limitation: the connected in-app browser backend was unavailable. A local headless browser reached DAVVAG CMS but that browser session could not load its CMS configuration, so authenticated interactive traveler/admin visual QA still requires a configured browser session and test accounts.
+
+
+## Theme compatibility (0.7.2)
+
+Travel screens consume the dock `--cms-*` colors and font through aliases scoped to `.td-app`, with fallback values for other docks. Hero art, cards, destination details, forms, tables, weather panels, placeholders, focus, disabled states, and alerts follow the active palette. Main screens load the versioned shared stylesheet when embedded outside normal app startup. Google Maps markers and route overlays refresh on `cms-v7-theme-changed`; map disposal removes theme listeners and resize observers. Provider basemap styling remains controlled by Google Maps configuration.

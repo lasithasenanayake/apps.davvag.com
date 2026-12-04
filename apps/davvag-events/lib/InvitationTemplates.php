@@ -21,15 +21,52 @@ final class InvitationTemplates {
         if(!is_array($data)||!isset($data['templates'])||!is_array($data['templates']))Support::fail('TEMPLATES','The invitation library is unavailable.',503);
         return $data['templates'];
     }
-    public static function listing($admin=false){
-        $latest=[];foreach(self::read() as $t){if(!isset($latest[$t['id']])||$latest[$t['id']]['version']<$t['version'])$latest[$t['id']]=$t;}
-        $out=Domain::templates();foreach($latest as $t)if($admin||$t['active']){unset($t['createdBy'],$t['createdAt']);$t['priceCredits']=(int)($t['priceCredits']??0);$t['thumbnail']=$t['thumbnail']??'';$out[]=$t;}return $out;
+    private static function records() {
+        $rows=self::read();$owners=[];$first=[];
+        foreach($rows as $row)if(!isset($first[$row['id']])||$row['version']<$first[$row['id']]){$first[$row['id']]=$row['version'];$owners[$row['id']]=(string)($row['createdBy']??'');}
+        foreach($rows as &$row){$row['createdBy']=$owners[$row['id']];$row['visibility']=$row['visibility']??'market';$row['privateOnly']=!empty($row['privateOnly']);if($row['privateOnly']){$row['visibility']='private';$row['priceCredits']=0;}}unset($row);
+        return $rows;
     }
-    public static function find($id,$version){
+    private static function present($template,$actor=null) {
+        $template['priceCredits']=(int)($template['priceCredits']??0);$template['thumbnail']=$template['thumbnail']??'';
+        $template['visibility']=$template['visibility']??'market';$template['privateOnly']=!empty($template['privateOnly']);
+        $template['ownedByMe']=is_array($actor)&&!empty($template['createdBy'])&&(string)$template['createdBy']===(string)$actor['id'];
+        $template['inLibrary']=$template['ownedByMe'];unset($template['createdAt']);return $template;
+    }
+    public static function listing($actor=null) {
+        $actor=is_array($actor)?$actor:null;$latest=[];
+        foreach(self::records() as $t)if(!isset($latest[$t['id']])||$latest[$t['id']]['version']<$t['version'])$latest[$t['id']]=$t;
+        $out=[];foreach(Domain::templates() as $t)$out[]=self::present($t,$actor);
+        foreach($latest as $t)if(($t['visibility']==='market'&&!empty($t['active']))||($actor&&(string)$t['createdBy']===(string)$actor['id']))$out[]=self::present($t,$actor);
+        return $out;
+    }
+    private static function lookup($id,$version) {
         foreach(Domain::templates() as $t)if($t['id']===$id&&$t['version']===$version)return $t;
-        $versions=self::read();$latest=null;foreach($versions as $t)if($t['id']===$id&&(!$latest||$t['version']>$latest['version']))$latest=$t;
-        if($latest&&$latest['active'])foreach($versions as $t)if($t['id']===$id&&$t['version']===$version)return $t;
+        foreach(self::records() as $t)if($t['id']===$id&&$t['version']===$version)return $t;
+        return null;
+    }
+    public static function find($id,$version,$actor=null) {
+        foreach(Domain::templates() as $t)if($t['id']===$id&&$t['version']===$version)return self::present($t,$actor);
+        $latest=null;foreach(self::records() as $t)if($t['id']===$id&&(!$latest||$t['version']>$latest['version']))$latest=$t;
+        if($latest&&!empty($latest['active'])&&($latest['visibility']==='market'||(is_array($actor)&&(string)$latest['createdBy']===(string)$actor['id']))){$t=self::lookup($id,$version);if($t)return self::present($t,$actor);}
         Support::fail('TEMPLATE','Choose an available invitation template again.',409);
+    }
+    /** Only snapshots from events owned by this actor can enter their editing library. */
+    public static function used($actor) {
+        $out=[];if(empty($actor['id']))return $out;
+        for($offset=0;;$offset+=1000){
+            $rows=Store::rows('davvag_events_events',[['column'=>'ownerProfile','operator'=>'=','value'=>(string)$actor['id']]],1000,$offset);
+            foreach($rows as $row){
+                $e=is_string($row->state)?json_decode($row->state,true):json_decode(json_encode($row->state),true);
+                if(!is_array($e)||(string)($e['ownerProfile']??'')!==(string)$actor['id']||!empty($e['deletedAt']))continue;
+                foreach(['published','draft'] as $key){$d=$e[$key]??[];$snapshot=$d['templateSnapshot']??null;if(!$snapshot||empty($snapshot['id'])||empty($snapshot['version']))continue;
+                    $t=array_merge($snapshot,['occasion'=>$d['occasion']??'all','design'=>$d['design']??[],'heading'=>$d['heading']??'You are invited','message'=>$d['message']??'','custom'=>str_starts_with($snapshot['id'],'custom-'),'active'=>true,'priceCredits'=>0,'thumbnail'=>'','visibility'=>'private','privateOnly'=>true,'ownedByMe'=>false,'inLibrary'=>true]);
+                    $out[$t['id'].':'.$t['version']]=$t;
+                }
+            }
+            if(count($rows)<1000)break;
+        }
+        return $out;
     }
     public static function validate($in){
         $html=Support::text($in['html']??'',24000,true);$css=Support::text($in['css']??'',16000);
@@ -48,13 +85,38 @@ final class InvitationTemplates {
         $price=Support::integer($in['priceCredits']??0,0,1000000);
         return ['name'=>Support::text($in['name']??'',100,true),'occasion'=>Support::choice($in['occasion']??'all',array_merge(['all'],Domain::OCCASIONS)),'heading'=>Support::text($in['heading']??'You are invited',240),'message'=>Support::text($in['message']??'',4000),'html'=>$html,'css'=>$css,'design'=>$design,'priceCredits'=>$price,'thumbnail'=>CardDesign::image($in['thumbnail']??''),'custom'=>true,'active'=>!empty($in['active'])];
     }
-    public static function save($actor,$in){
-        if(empty($actor['admin']))Support::fail('FORBIDDEN','Only tenant administrators can create invitation templates.',403);
-        $next=self::validate($in);$id=$in['id']??null;if($id!==null&&(!is_string($id)||!preg_match('/^custom-[a-f0-9]{32}$/D',$id)))Support::fail('TEMPLATE','Invalid custom template ID.');
+    public static function save($actor,$in,$credits=null) {
+        if(empty($actor['id']))Support::fail('AUTH_REQUIRED','Sign in to save your templates.',401);
+        $next=self::validate($in);$id=$in['id']??null;
+        if($id!==null&&(!is_string($id)||!preg_match('/^custom-[a-f0-9]{32}$/D',$id)))Support::fail('TEMPLATE','Invalid custom template ID.');
         $path=self::path();$lock=fopen($path.'.lock','c');if(!$lock||!flock($lock,LOCK_EX))Support::fail('TEMPLATES','Could not lock the invitation library.',503);
-        try{$all=self::read();$version=0;$ids=[];foreach($all as $t){$ids[$t['id']]=true;if($t['id']===$id)$version=max($version,$t['version']);}if($id!==null&&$version===0)Support::fail('TEMPLATE','Template not found.',404);if(isset($in['version'])&&(int)$in['version']!==$version)Support::fail('CONFLICT','This template changed. Reload it before saving.',409);if($id===null&&count($ids)>=40)Support::fail('TEMPLATES','The library supports up to 40 custom templates.',409);
-            $next['id']=$id??'custom-'.Support::id();$next['version']=$version+1;$next['createdBy']=$actor['id'];$next['createdAt']=Support::now();$all[]=$next;$encoded=json_encode(['templates'=>$all],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);if(strlen($encoded)>16000000)Support::fail('TEMPLATES','The template library has reached its size limit.',409);
-            $temp=$path.'.'.Support::id().'.tmp';if(file_put_contents($temp,$encoded,LOCK_EX)===false)Support::fail('TEMPLATES','The template library is not writable.',503);if(!rename($temp,$path)){@unlink($temp);Support::fail('TEMPLATES','Unable to commit this template version.',503);}unset($next['createdBy'],$next['createdAt']);return $next;
+        try{
+            $all=self::records();$existing=null;$ids=[];
+            foreach($all as $t){if((string)$t['createdBy']===(string)$actor['id'])$ids[$t['id']]=true;if($t['id']===$id&&(!$existing||$t['version']>$existing['version']))$existing=$t;}
+            if($id!==null&&!$existing)Support::fail('TEMPLATE','Template not found.',404);
+            if($existing&&(string)$existing['createdBy']!==(string)$actor['id'])Support::fail('FORBIDDEN','Save a private copy instead of changing another user\'s template.',403);
+            $version=$existing['version']??0;
+            if(isset($in['version'])&&(int)$in['version']!==$version)Support::fail('CONFLICT','This template changed. Reload it before saving.',409);
+            if($id===null&&count($ids)>=40)Support::fail('TEMPLATES','Your library supports up to 40 custom templates.',409);
+            $sourceId=$existing['sourceTemplateId']??($in['sourceTemplateId']??null);$sourceVersion=$existing['sourceTemplateVersion']??($in['sourceTemplateVersion']??null);
+            $privateOnly=!empty($existing['privateOnly']);
+            if($existing&&isset($in['sourceTemplateId'])&&$in['sourceTemplateId']!==($existing['sourceTemplateId']??null))Support::fail('TEMPLATE','A saved template\'s origin cannot be changed.');
+            if(!$existing&&$sourceId!==null){
+                $sourceId=Support::text($sourceId,80,true);$sourceVersion=Support::integer($sourceVersion??0,1,100000);
+                $source=self::lookup($sourceId,$sourceVersion);$used=null;$own=$source&&(string)($source['createdBy']??'')===(string)$actor['id'];
+                if(!$own){$used=self::used($actor)[$sourceId.':'.$sourceVersion]??null;}
+                if(!$source&&!$used)Support::fail('TEMPLATE','The source template is unavailable.',409);
+                $licensed=false;
+                if(!$own&&!$used&&$source&&($source['visibility']??'market')==='market'&&!empty($source['active'])&&($source['priceCredits']??0)>0)$licensed=($credits??new TemplateCredits())->owns($actor['id'],$sourceId);
+                if(!$own&&!$used&&!$licensed)Support::fail('FORBIDDEN','Edit only templates you created, used on your events, or purchased.',403);
+                $privateOnly=!$own||!empty($source['privateOnly']);
+            }
+            $next['visibility']=$privateOnly?'private':Support::choice($in['visibility']??'private',['private','market']);
+            $next['privateOnly']=$privateOnly;if($next['visibility']==='private')$next['priceCredits']=0;
+            if($sourceId!==null){$next['sourceTemplateId']=$sourceId;$next['sourceTemplateVersion']=$sourceVersion;}
+            $next['id']=$id??'custom-'.Support::id();$next['version']=$version+1;$next['createdBy']=(string)$actor['id'];$next['createdAt']=Support::now();$all[]=$next;
+            $encoded=json_encode(['templates'=>$all],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);if(strlen($encoded)>16000000)Support::fail('TEMPLATES','The template library has reached its size limit.',409);
+            $temp=$path.'.'.Support::id().'.tmp';if(file_put_contents($temp,$encoded,LOCK_EX)===false)Support::fail('TEMPLATES','The template library is not writable.',503);if(!rename($temp,$path)){@unlink($temp);Support::fail('TEMPLATES','Unable to commit this template version.',503);}return self::present($next,$actor);
         }finally{flock($lock,LOCK_UN);fclose($lock);}
     }
     public static function snapshot($template){return array_intersect_key($template,array_flip(['id','version','name','html','css']));}

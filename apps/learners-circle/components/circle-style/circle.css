@@ -1,10 +1,25 @@
+/* Consume the active dock palette without changing document-level theme values. */
 .lc {
-    --lc-ink:#172c34;
-    --lc-green:#286655;
-    --lc-line:#dce7e1;
+    --lc-bg:var(--cms-bg,#ffffff);
+    --lc-surface:var(--cms-surface,#f6f8fb);
+    --lc-ink:var(--cms-text,#18202f);
+    --lc-muted:var(--cms-muted,#647083);
+    --lc-primary:var(--cms-primary,#0f766e);
+    --lc-secondary:var(--cms-secondary,#2563eb);
+    --lc-accent:var(--cms-accent,#e11d48);
+    --lc-on-primary:var(--cms-on-primary,var(--lc-bg));
+    /* Mix the text and background so boundaries remain visible in dark palettes. */
+    --lc-line:color-mix(in srgb,var(--lc-ink) 22%,var(--lc-bg));
+    --lc-tint:color-mix(in srgb,var(--lc-primary) 10%,var(--lc-bg));
+    --lc-hover:color-mix(in srgb,var(--lc-primary) 16%,var(--lc-bg));
+    --lc-primary-hover:color-mix(in srgb,var(--lc-primary) 88%,var(--lc-ink));
+    --lc-accent-tint:color-mix(in srgb,var(--lc-accent) 10%,var(--lc-bg));
+    --lc-secondary-tint:color-mix(in srgb,var(--lc-secondary) 10%,var(--lc-bg));
+    --lc-shadow:var(--cms-shadow,0 7px 24px rgba(15,23,42,.10));
+    --lc-font:var(--cms-font,Arial,Helvetica,sans-serif);
     color:var(--lc-ink);
-    background:#f4f7f4;
-    font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif;
+    background:var(--lc-bg);
+    font:16px/1.55 var(--lc-font);
     min-height:80vh;
     box-sizing:border-box
 }
@@ -12,13 +27,13 @@
     box-sizing:border-box
 }
 .lc a {
-    color:var(--lc-green)
+    color:var(--lc-primary)
 }
 .lc button,.lc input,.lc select {
     font:inherit
 }
 .lc-header {
-    background:#fff;
+    background:var(--lc-bg);
     border-bottom:1px solid var(--lc-line);
     padding:24px clamp(18px,4vw,64px);
     display:flex;
@@ -38,7 +53,7 @@
 }
 .lc-brand small {
     display:block;
-    color:#718078;
+    color:var(--lc-muted);
     font-size:12px;
     font-weight:450;
     letter-spacing:.02em
@@ -49,8 +64,8 @@
     width:52px;
     height:52px;
     border-radius:17px;
-    background:#286655;
-    color:white;
+    background:var(--lc-primary);
+    color:var(--lc-on-primary);
     font-size:39px;
     line-height:1
 }
@@ -65,15 +80,17 @@
     text-decoration:none!important;
     padding:10px 15px;
     border-radius:10px;
-    color:#65746d;
+    color:var(--lc-muted);
     white-space:nowrap
 }
 .lc-nav a.active {
-    background:#e7f0e9;
-    color:#215b49
+    background:var(--lc-tint);
+    color:var(--lc-primary);
+    box-shadow:inset 0 -2px var(--lc-primary)
 }
 .lc-nav a:hover {
-    background:#eff5f0
+    background:var(--lc-hover);
+    color:var(--lc-ink)
 }
 .lc-main {
     max-width:1460px;
@@ -100,12 +117,12 @@
     font-size:11px;
     font-weight:750;
     letter-spacing:.14em;
-    color:#6b8776;
+    color:var(--lc-muted);
     margin-bottom:9px!important
 }
 .lc-subtitle {
     font-size:14px;
-    color:#6d7d73;
+    color:var(--lc-muted);
     margin-top:10px!important
 }
 .lc-stats {
@@ -117,14 +134,14 @@
     padding:24px;
     border:1px solid var(--lc-line);
     border-radius:18px;
-    background:white;
+    background:var(--lc-surface);
     display:flex;
     flex-direction:column;
     gap:10px
 }
 .lc-stat>span {
     font-size:13px;
-    color:#61746a;
+    color:var(--lc-muted);
     font-weight:550
 }
 .lc-stat>strong {
@@ -136,20 +153,20 @@
 .lc-stat em {
     font-size:21px;
     font-style:normal;
-    color:#86978a;
+    color:var(--lc-muted);
     font-weight:450;
     letter-spacing:0
 }
 .lc-stat small {
     font-size:11px;
-    color:#839084
+    color:var(--lc-muted)
 }
 .lc-stat-progress {
-    background:#e7eee5
+    background:var(--lc-tint)
 }
 .lc-progress {
     height:7px;
-    background:#e5ece6;
+    background:var(--lc-line);
     border-radius:12px;
     overflow:hidden
 }
@@ -157,11 +174,11 @@
     display:block;
     height:100%;
     border-radius:12px;
-    background:#438468;
+    background:var(--lc-primary);
     transition:width .2s
 }
 .lc-stat-progress .lc-progress {
-    background:#cddcca;
+    background:var(--lc-line);
     margin-top:6px
 }
 .lc-section {
@@ -192,7 +209,7 @@
 }
 .lc-course {
     padding:24px;
-    background:#fff;
+    background:var(--lc-surface);
     border:1px solid var(--lc-line);
     border-radius:18px;
     display:flex;
@@ -208,23 +225,23 @@
     flex-wrap:wrap
 }
 .lc-course-code {
-    color:#6e8977;
+    color:var(--lc-muted);
     letter-spacing:.1em;
     font-size:10px;
     font-weight:750;
     overflow-wrap:anywhere
 }
 .lc-badge {
-    background:#f1f0e7;
-    color:#887136;
+    background:var(--lc-bg);
+    color:var(--lc-ink);
     border-radius:7px;
     font-size:10px;
     padding:5px 9px;
     white-space:nowrap
 }
 .lc-badge.complete {
-    background:#e5f2e8;
-    color:#286655
+    background:var(--lc-tint);
+    color:var(--lc-primary)
 }
 .lc-course h3 {
     font-size:20px;
@@ -234,7 +251,7 @@
 }
 .lc-teachers {
     font-size:12px;
-    color:#7c8a80;
+    color:var(--lc-muted);
     margin-top:-8px!important
 }
 .lc-progress-label,.lc-course-result {
@@ -243,10 +260,10 @@
     gap:10px;
     flex-wrap:wrap;
     font-size:12px;
-    color:#7b8b80
+    color:var(--lc-muted)
 }
 .lc-progress-label strong,.lc-course-result strong {
-    color:#365b48;
+    color:var(--lc-ink);
     font-weight:600
 }
 .lc-course>.lc-progress {
@@ -254,11 +271,11 @@
 }
 .lc-course-result {
     padding-top:15px;
-    border-top:1px solid #eaf0eb
+    border-top:1px solid var(--lc-line)
 }
 .lc-pending {
     font-size:11px;
-    color:#8a784a;
+    color:var(--lc-muted);
     display:flex;
     gap:12px;
     flex-wrap:wrap
@@ -269,9 +286,9 @@
     justify-content:center;
     gap:14px;
     padding:11px 17px;
-    background:#286655;
-    color:white!important;
-    border:1px solid transparent;
+    background:var(--lc-primary);
+    color:var(--lc-on-primary)!important;
+    border:1px solid var(--lc-primary);
     border-radius:9px;
     font-size:13px;
     font-weight:600;
@@ -284,52 +301,55 @@
     align-self:flex-start
 }
 .lc-button:hover {
-    background:#1f5143
+    background:var(--lc-primary-hover)
 }
 .lc-button-light {
-    background:#fff;
-    color:#365d49!important;
-    border-color:#dbe5dc
+    background:var(--lc-bg);
+    color:var(--lc-ink)!important;
+    border-color:var(--lc-line)
 }
 .lc-button-light:hover {
-    background:#e9f0e9
+    background:var(--lc-hover)
 }
 .lc-button:disabled {
     opacity:.55;
     cursor:wait
 }
-.lc a:focus-visible,.lc button:focus-visible {
-    outline:3px solid #c29449;
+.lc a:focus-visible,.lc button:focus-visible,.lc input:focus-visible,.lc select:focus-visible,.lc textarea:focus-visible {
+    outline:3px solid var(--lc-primary);
     outline-offset:3px
 }
 .lc-empty {
     padding:45px 24px;
-    border:1px dashed #c8d8cb;
-    background:#edf3ec;
+    border:1px dashed var(--lc-line);
+    background:var(--lc-surface);
     border-radius:18px;
     text-align:center
 }
 .lc-empty>span {
     font-size:32px;
-    color:#699472
+    color:var(--lc-primary)
 }
 .lc-empty h3 {
     font-size:22px;
     margin:10px 0
 }
 .lc-empty p {
-    color:#768779;
+    color:var(--lc-muted);
     margin-bottom:20px
 }
 .lc-notice,.lc-error {
     padding:18px 22px;
     border-radius:12px;
-    background:#e8efe9;
+    background:var(--lc-surface);
+    color:var(--lc-ink);
+    border:1px solid var(--lc-line);
     margin-bottom:24px!important
 }
 .lc-error {
-    background:#fff1ec;
-    color:#8b4434
+    background:var(--lc-accent-tint);
+    color:var(--lc-ink);
+    border-inline-start:4px solid var(--lc-accent)
 }
 .lc-error button {
     margin:12px 8px 0 0
@@ -380,8 +400,8 @@
 .lc-start-learning {margin-top:0}
 .lc-course h3 a {color:var(--lc-ink);text-decoration:none}
 .lc-course h3 a:hover {text-decoration:underline}
-.lc-course-symbol,.lc-learning-symbol {display:grid;place-items:center;width:48px;height:48px;background:#e7f1eb;border-radius:14px;color:var(--lc-green);font-size:29px}
-.lc-enrolled-count {color:#42614f;font-size:14px;white-space:nowrap}
+.lc-course-symbol,.lc-learning-symbol {display:grid;place-items:center;width:48px;height:48px;background:var(--lc-tint);border-radius:14px;color:var(--lc-primary);font-size:29px}
+.lc-enrolled-count {color:var(--lc-muted);font-size:14px;white-space:nowrap}
 .lc-course-actions {display:flex;align-items:center;flex-wrap:wrap;gap:16px;margin-top:auto}
 .lc-resume-link {font-size:14px;font-weight:650;text-underline-offset:4px}
 .lc .lc-button {font-size:16px;min-height:46px}
@@ -390,34 +410,213 @@
 .lc .lc-course-code,.lc .lc-badge {font-size:12px}
 .lc .lc-teachers,.lc .lc-progress-label,.lc .lc-stat>span {font-size:14px}
 .lc .lc-course {gap:16px;transition:border-color .16s,box-shadow .16s}
-.lc .lc-course:hover {border-color:#8ba99a;box-shadow:0 7px 24px #173c2d0d}
+.lc .lc-course:hover {border-color:var(--lc-primary);box-shadow:var(--lc-shadow)}
 .lc .lc-course h3 {font-size:23px}
 .lc .lm-learning-picker>.lm-card-head {display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
 .lc .lm-learning-picker>.lm-card-head h3 {font-size:26px;line-height:1.3;overflow-wrap:anywhere}
 .lc .lc-picker-help {font-size:16px;line-height:1.6;margin-top:8px}
-.lc .lm-learning-picker {border-color:var(--lc-line);border-radius:18px;overflow:hidden;background:#fff}
+.lc .lm-learning-picker {border-color:var(--lc-line);border-radius:18px;overflow:hidden;background:var(--lc-surface)}
 .lc .lc-learning-courses {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-.lc .lc-learning-card {display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:23px;border:1px solid var(--lc-line);border-radius:16px;background:#fff;color:var(--lc-ink);text-align:left;min-width:0;cursor:pointer;font:inherit;transition:border-color .16s,box-shadow .16s}
-.lc .lc-learning-card:hover,.lc .lm-subject-choice:hover {border-color:#5e8a75;box-shadow:0 4px 18px #173c2d0d;background:#f6faf7}
-.lc .lc-learning-card:focus-visible,.lc .lm-subject-choice:focus-visible {outline:3px solid #c29449;outline-offset:3px}
+.lc .lc-learning-card {display:flex;flex-direction:column;align-items:stretch;gap:14px;padding:23px;border:1px solid var(--lc-line);border-radius:16px;background:var(--lc-surface);color:var(--lc-ink);text-align:left;min-width:0;cursor:pointer;font:inherit;transition:border-color .16s,box-shadow .16s}
+.lc .lc-learning-card:hover,.lc .lm-subject-choice:hover {border-color:var(--lc-primary);box-shadow:var(--lc-shadow);background:var(--lc-hover)}
+.lc .lc-learning-card:focus-visible,.lc .lm-subject-choice:focus-visible {outline:3px solid var(--lc-primary);outline-offset:3px}
 .lc .lc-learning-card:disabled,.lc .lm-subject-choice:disabled {opacity:.6;cursor:wait}
 .lc .lc-learning-card-top {display:flex;justify-content:space-between;align-items:center;gap:12px}
 .lc .lc-learning-card>strong {font-size:23px;line-height:1.35;overflow-wrap:anywhere}
-.lc .lc-learning-card-meta {color:#61746a;font-size:14px;line-height:1.5}
-.lc .lc-learning-card-action {font-size:16px;font-weight:650;color:var(--lc-green);margin-top:auto;padding-top:8px}
+.lc .lc-learning-card-meta {color:var(--lc-muted);font-size:14px;line-height:1.5}
+.lc .lc-learning-card-action {font-size:16px;font-weight:650;color:var(--lc-primary);margin-top:auto;padding-top:8px}
 .lc .lm-subject-picker {border-top:0;padding-top:12px;margin-top:15px}
 .lc .lm-subject-grid {grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
 .lc .lm-subject-choice {padding:24px;border-color:var(--lc-line);border-radius:16px;gap:15px;min-height:210px;font:inherit}
-.lc .lm-subject-choice strong {font:650 23px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
-.lc .lm-subject-choice>span:last-child {color:var(--lc-green);font-size:16px;font-weight:650}
+.lc .lm-subject-choice strong {font:650 23px/1.35 var(--lc-font);overflow-wrap:anywhere}
+.lc .lm-subject-choice>span:last-child {color:var(--lc-primary);font-size:16px;font-weight:650}
 .lc .lm-subject-code {font-size:12px}
 .lc .lm-progress {min-height:7px}
 .lc .lm-learning-progress .lm-muted,.lc .lm-section-heading .lm-badge {font-size:14px}
-.lc .lm-mobile-back {display:inline-flex;align-items:center;min-height:44px;font:650 16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.lc .lm-mobile-back {display:inline-flex;align-items:center;min-height:44px;font:650 16px/1.4 var(--lc-font)}
 .lc .lm-sidebar-title h3 {font-size:24px}
 .lc .lm-lesson-link {min-height:76px}
 .lc .lm-lesson-link strong {font-size:17px}
 .lc .lm-lesson-link small {font-size:14px}
+/* Embedded apps keep their own behavior; adapt their palette only inside the circle.
+   The .lc prefix also wins when source styles are downloaded after this sheet. */
+.lc .lm-page {
+    --ink:var(--lc-ink);
+    --muted:var(--lc-muted);
+    --line:var(--lc-line);
+    --paper:var(--lc-surface);
+    --wash:var(--lc-bg);
+    --brand:var(--lc-primary);
+    --brand2:var(--lc-primary-hover);
+    --accent:var(--lc-accent);
+    color:var(--lc-ink);
+    font-family:var(--lc-font)
+}
+.lc .lmp {
+    color:var(--lc-ink);
+    font-family:var(--lc-font)
+}
+.lc .lm-page :is(h1,h2,h3,h4),.lc .lmp :is(h1,h2,h3,h4) {
+    font-family:var(--lc-font)
+}
+.lc .lm-page :is(input,select,textarea),.lc .lmp :is(input,select,textarea),.lc .lmp .lmp-editor {
+    background:var(--lc-bg);
+    color:var(--lc-ink);
+    border-color:var(--lc-line);
+    accent-color:var(--lc-primary)
+}
+.lc :is(.lm-page,.lmp) :is(input,textarea)::placeholder {
+    color:var(--lc-muted);
+    opacity:1
+}
+.lc :is(.lm-page,.lmp) :is(input,select,textarea):disabled {
+    background:var(--lc-surface);
+    color:var(--lc-muted)
+}
+.lc .lm-form label,.lc .lmp label {
+    color:var(--lc-ink)
+}
+.lc .lm-page :is(a,.lm-step-label,.lm-subject-code,.lm-mobile-back),.lc .lmp a {
+    color:var(--lc-primary)
+}
+/* The learning template currently supplies fixed inline eyebrow colors. */
+.lc .lm-learning .lm-eyebrow[style] {
+    color:var(--lc-primary)!important
+}
+.lc .lm-page :is(.lm-card,.lm-sidebar,.lm-content,.lm-course-card,.lm-subject-choice,.lm-option,.lm-requirement,.lm-modal),
+.lc .lmp-panel {
+    background:var(--lc-surface);
+    color:var(--lc-ink);
+    border-color:var(--lc-line)
+}
+.lc .lmp-panel,.lc .lm-card {
+    box-shadow:none
+}
+.lc .lm-page :is(.lm-card-head,.lm-sidebar-title,.lm-content-head,.lm-question,.lm-modal-head,.lm-modal-foot),
+.lc .lmp :is(th,td,.lmp-editor) {
+    border-color:var(--lc-line)
+}
+.lc .lm-page :is(.lm-article,.lm-learning-placeholder h2),.lc .lmp :is(th,td) {
+    color:var(--lc-ink)
+}
+.lc .lm-page :is(.lm-muted,.lm-lesson-link:disabled,.lm-requirement small),.lc .lmp-muted {
+    color:var(--lc-muted)
+}
+.lc .lm-page :is(.lm-resource,.lm-quiz-box,.lm-assignment-box,.lm-requirements,.lm-lock,.lm-material-embed,.lm-lesson-navigation,.lm-modal-foot),
+.lc .lmp :is(.lmp-empty,th) {
+    background:var(--lc-surface);
+    color:var(--lc-ink);
+    border-color:var(--lc-line)
+}
+.lc .lm-page :is(.lm-learning-placeholder,.lm-lesson-link,.lm-option,.lm-requirement) {
+    background:var(--lc-bg);
+    color:var(--lc-ink);
+    border-color:var(--lc-line)
+}
+.lc .lm-learning .lm-lesson-link.active,.lc .lm-page .lm-subject-choice.active,
+.lc .lm-page .lm-requirement.done {
+    background:var(--lc-tint);
+    color:var(--lc-ink);
+    border-color:var(--lc-primary)
+}
+.lc .lm-page .lm-subject-choice.active {
+    box-shadow:inset 0 -2px var(--lc-primary)
+}
+.lc .lm-learning .lm-lesson-link:not(:disabled):hover,.lc .lm-page .lm-subject-choice:hover {
+    background:var(--lc-hover)
+}
+.lc .lm-page :is(.lm-lesson-link .num,.lm-requirement>span) {
+    background:var(--lc-surface);
+    color:var(--lc-ink)
+}
+.lc .lm-page .lm-requirement.done>span {
+    background:var(--lc-primary);
+    color:var(--lc-on-primary)
+}
+.lc .lm-page .lm-progress {
+    background:var(--lc-line)
+}
+.lc .lm-page .lm-progress>span {
+    background:var(--lc-primary)
+}
+.lc .lm-page .lm-btn-primary,.lc .lmp .lmp-primary {
+    background:var(--lc-primary);
+    color:var(--lc-on-primary);
+    border-color:var(--lc-primary)
+}
+.lc .lm-page .lm-btn-primary:hover,.lc .lmp .lmp-primary:hover {
+    background:var(--lc-primary-hover);
+    color:var(--lc-on-primary)
+}
+.lc .lm-page :is(.lm-btn-light,.lm-btn-ghost,.lm-modal-close),.lc .lmp button:not(.lmp-primary),
+.lc .lm-learning .lm-mobile-back {
+    background:var(--lc-surface);
+    color:var(--lc-ink);
+    border-color:var(--lc-line)
+}
+.lc .lm-page :is(.lm-btn-light,.lm-btn-ghost,.lm-modal-close):hover,
+.lc .lmp button:not(.lmp-primary):hover,.lc .lm-learning .lm-mobile-back:hover {
+    background:var(--lc-hover);
+    color:var(--lc-ink);
+    border-color:var(--lc-primary)
+}
+.lc .lm-learning .lm-badge,.lc .lm-learning .lm-badge.locked {
+    background:var(--lc-bg);
+    color:var(--lc-ink);
+    border:1px solid var(--lc-line)
+}
+.lc .lm-learning .lm-badge:is(.published,.passed,.completed,.graded) {
+    background:var(--lc-tint);
+    border-color:var(--lc-primary)
+}
+.lc .lm-learning .lm-badge:is(.draft,.in_progress,.pending_manual_marking) {
+    background:var(--lc-secondary-tint);
+    border-color:var(--lc-secondary)
+}
+.lc .lm-learning .lm-badge:is(.failed,.resubmission_requested,.error) {
+    background:var(--lc-accent-tint);
+    border-color:var(--lc-accent)
+}
+.lc .lm-page :is(.lm-note,.lm-learning-loading,.lm-alert.info),.lc .lmp :is(.lmp-confirm,.lmp-success) {
+    background:var(--lc-tint);
+    color:var(--lc-ink);
+    border-color:var(--lc-primary)
+}
+.lc .lm-page :is(.lm-alert.error,.lm-btn-danger),.lc .lmp-error {
+    background:var(--lc-accent-tint);
+    color:var(--lc-ink);
+    border-inline-start:4px solid var(--lc-accent)
+}
+.lc .lm-page .lm-video {
+    background:var(--lc-bg);
+    color:var(--lc-ink);
+    border:1px solid var(--lc-line)
+}
+.lc .lm-page .lm-video a {
+    color:var(--lc-primary)
+}
+.lc .lmp-eyebrow {
+    color:var(--lc-muted)
+}
+.lc .lm-learning :is(button,a,input,select,textarea,[data-lm-stage-heading],[data-lm-section-heading]):focus-visible,
+.lc .lmp :is(button,a,input,select,textarea):focus-visible {
+    outline:3px solid var(--lc-primary);
+    outline-offset:3px;
+    box-shadow:none
+}
+.lc .lc-button:disabled,.lc .lc-learning-card:disabled,.lc .lm-subject-choice:disabled,
+.lc .lm-page :is(.lm-btn,.lm-mobile-back):disabled,.lc .lmp button:disabled,.lc .lmp .lmp-primary:disabled {
+    background:var(--lc-surface);
+    color:var(--lc-muted)!important;
+    border-color:var(--lc-line);
+    box-shadow:none;
+    cursor:not-allowed
+}
+@media (prefers-reduced-motion:reduce) {
+    .lc .lc-course,.lc .lc-learning-card,.lc .lc-progress i,.lc .lm-progress>span {
+        transition:none
+    }
+}
 @media(max-width:1100px) {
     .lc .lc-learning-courses,.lc .lm-subject-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
 }

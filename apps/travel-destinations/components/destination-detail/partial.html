@@ -16,7 +16,7 @@
                     <p>{{ destination.short_summary }}</p>
                     <div class="td-actions" style="margin-top:20px">
                         <a v-if="directionsUrl" class="td-button" :href="directionsUrl" target="_blank" rel="noopener noreferrer">Open directions</a>
-                        <button class="td-button ghost" style="color:white" @click="share">Share</button><button class="td-button ghost" style="color:white" @click="saveOffline">{{ offlineSaved ? 'Saved offline' : 'Save offline' }}</button>
+                        <button class="td-button ghost" style="color:var(--td-on-primary)" @click="share">Share</button><button class="td-button ghost" style="color:var(--td-on-primary)" @click="saveOffline">{{ offlineSaved ? 'Saved offline' : 'Save offline' }}</button>
                     </div>
                 </div>
             </header>

@@ -24,7 +24,7 @@ All schema JSON uses installed data types, supported annotations, and relation m
 ## Atomic writes
 
 1. Load the event through normal SOSSData view-object filtering (no disabling of that filter).
-2. Authorize the authenticated profile/role or scoped guest capability.
+2. Authorize the authenticated event owner or the separately scoped guest capability.
 3. Validate input allowlists, references within the event, capacity, lifecycle, and invariants in PHP.
 4. Send the expected revision and complete next state through bound scalar `ExecuteRaw` parameters.
 5. The InnoDB procedure locks the event, verifies the revision and immutable owner, writes the next revision, replaces uniqueness projections, and commits on the same connection. Errors roll back the whole operation.
@@ -35,7 +35,7 @@ The event raw procedure accepts only trusted server-built projections. Namespace
 
 ## Authentication and public capabilities
 
-`Auth::Autendicate()` provides the user. A bounded profile lookup resolves `profile.linkeduserid`; multiple linked profiles are supported, with stable selection of the oldest accessible primary profile (or oldest linked legacy profile). Owner IDs and audit actors come from that identity. Membership is event-local and distinct from framework groups. `Auth::GetAccess()` remains an outer check; the installed `phpauth` connector requires database permission records in addition to launcher JSON.
+`Auth::Autendicate()` provides the user. A bounded profile lookup resolves `profile.linkeduserid`; multiple linked profiles are supported, with stable selection of the oldest accessible primary profile (or oldest linked legacy profile). Owner IDs and audit actors come from that identity. All management operations authorize only the event owner. Administrator status and legacy membership records do not grant access. List queries constrain ownerProfile before pagination. `Auth::GetAccess()` remains an outer check; the installed `phpauth` connector requires database permission records in addition to launcher JSON.
 
 Public invitations carry no PII in their QR URL. An RSVP credential is exchanged by CSRF-protected POST for a 30 minute scoped PHP session. Token expiry/revocation is rechecked against current state on every request. Private invitation/wall/seat data is projected narrowly; contacts, notes, the registry, pending greetings, connection secrets, staging references, and upload sessions never appear in public responses. CSV export defuses leading spreadsheet formula characters.
 
@@ -80,3 +80,6 @@ Each HTTP handler lives in the service file declared by its own component descri
 | `services/checkin/service.php` | `davvag_events\CheckinService` |
 
 `lib/bootstrap.php` loads reusable support, domain, seating, ticketing, provider and job helpers. It does not load HTTP handler classes. CLI jobs and domain tests load that reusable bootstrap; handler tests explicitly load the relevant service file. The former `lib/Services.php` monolith has been removed. Handler bodies, namespaces, routes, authorization and method mappings are unchanged.
+
+
+Templates use creator-owned version records with explicit private/market visibility. Derived copies store sourceTemplateId/sourceTemplateVersion and immutable privateOnly provenance. Private templates are excluded from other profiles? catalogue and direct-ID selection. Existing legacy records retain their original creator and market visibility. No schema migration is needed.

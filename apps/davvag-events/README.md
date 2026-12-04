@@ -1,5 +1,8 @@
 # DAVVAG Events
 
+Version 1.4.0 uses owner-only event workspaces and a personal template designer. The branded app header is removed. Event actions appear after opening or saving an owned event; global navigation offers My events and My templates. The designer lists only templates created, used, or purchased by the current profile. Edited copies of another creator's design are private and cannot be sold or published in the template market. Original creators can choose to publish their own designs.
+
+
 Version 1.3.1 adds the [animated card Template Designer](docs/template-designer.md): visual layouts, background image and gallery thumbnail uploads, previews before purchase, replaceable images/icons, one-page guest shortcodes, and free or paid catalogue templates using Davvag credits. Open **Template Designer** in the Events navigation.
 
 
@@ -35,7 +38,7 @@ Windows Task Scheduler: run `C:\xampp\php\php.exe` with arguments `C:\xampp\htdo
 
 ## Roles and privacy
 
-Users need an accessible existing DAVVAG `profile.linkeduserid` associated with their authenticated account. Multiple linked profiles are supported: the oldest primary profile is selected consistently, with a fallback to the oldest accessible linked profile for legacy records. No account or profile records are changed during resolution. Owners control their events. Tenant `sysadmin` can access events and writes are audited; privileged Event reads are also audited. Managers receive event-specific grants. Check-in staff receive operational attendee data; moderators receive greeting queues. Managers cannot use owner credential, payment, membership, or deletion operations.
+Users need an accessible existing DAVVAG `profile.linkeduserid` associated with their authenticated account. Multiple linked profiles are supported: the oldest primary profile is selected consistently, with a fallback to the oldest accessible linked profile for legacy records. No account or profile records are changed during resolution. Only the event owner can list, open, edit, invite guests, manage seating, check in attendees, or use the other management operations. Tenant administrator status and legacy team memberships do not grant access to another profile?s event. Event lists filter by owner before pagination. Legacy member records remain stored but delegation is disabled.
 
 Guests use RSVP capabilities scoped to one invitation party. Individual attendees are separate records, including plus-ones. Admission capabilities are separate from RSVP. The database stores only hashes; invitation resend and ticket redisplay deliberately rotate credentials. Private links should be shared only with the intended party. Public endpoints return projections, never the aggregate or a guest directory.
 
@@ -92,6 +95,12 @@ SMTP has no universal delivery idempotency key. A worker crash during email deli
 - Cancellation/archival revokes guest actions and admissions immediately. Hosts retain authorized export/audit access.
 - Deletion requires an archived event and exact title confirmation; private records are removed and a minimal audit tombstone remains. Host Drive files are retained by default; remove unwanted app-created files in the host's Drive. The application does not delete unrelated Drive content.
 
+## Application theme (1.3.2)
+
+App controls consume the dock `--cms-*` colors and font through variables scoped to `.de-app`, with light fallback values for other docks. Cards, forms, tables, template-library controls, seating plans, dialogs, status messages, focus, disabled states, and print output use the appropriate palette. Component-only entry points ensure the versioned shared stylesheet is loaded.
+
+Saved invitation documents retain their authored colors and font; invitation form controls use the authored foreground/background pair. Seat section and guest-group colors retain their saved values, with themed seat-label outlines for readability. QR codes keep their white backing. Theme switches update the app through CSS without writing browser preferences or saved event designs.
+
 ## Verification and release
 
 ```powershell
@@ -118,3 +127,13 @@ Service handlers are organized in their respective `services/*/service.php` file
 Version 1.2.0 adds seating popups, numbered tables in four shapes, numbered rows, room sections and guest grouping. See the [seating guide](docs/seating.md). Refresh the app with Ctrl+F5 after updating.
 
 Version 1.2.1 fixes the seating viewport with full-width content fitting, a taller map, Fit plan and Expand controls. Use Ctrl+F5 to refresh cached components.
+
+
+Owner/privacy checks from the framework root:
+
+```powershell
+& C:\xampp\php\php.exe -d xdebug.mode=off davvag-core/localhost/apps/davvag-events/tests/ownership_templates_test.php
+node --test davvag-core/localhost/apps/davvag-events/tests/workspace-privacy.test.cjs
+```
+
+The DOM test requires the `jsdom` dependency declared in `tests/package.json`. Run the narrow `bin/install-template-designer.php` installer after deployment so `web_user` has SaveTemplate, TemplateWallet, and UnlockTemplate method grants; the service enforces creator ownership and private-copy restrictions independently of framework grants. No event, template-library, schema, or credit records are migrated by this code update.

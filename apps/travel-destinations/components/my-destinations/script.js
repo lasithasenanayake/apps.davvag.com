@@ -1,4 +1,13 @@
 WEBDOCK.component().register(function(exports){
+    exports.onReady = function () {
+        var id = "travel-destinations-common-css", href = "components/travel-destinations/travel-style/file/travel-destinations.css?v=0.7.2";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
+
     var api,router;var state={items:[],loading:true,error:""};
     exports.vue={data:state,methods:{navigate:navigate,edit:edit,view:view,editable:editable},onReady:function(scope){
         api=exports.getComponent("api");router=exports.getShellComponent("soss-routes");

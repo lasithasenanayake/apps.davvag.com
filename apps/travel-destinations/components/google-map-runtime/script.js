@@ -42,11 +42,29 @@
             var markers = displayPoints.map(function (point, index) {
                 return addMarker(map, point, index, options, AdvancedMarkerClass, PinClass);
             });
+            if (container.__tdMapHandle) { container.__tdMapHandle.destroy(); }
+            var disposed = false;
+            function applyMapTheme() {
+                if (disposed) { return; }
+                var style = window.getComputedStyle(container.closest('.td-app') || container);
+                var primary = style.getPropertyValue('--td-leaf').trim() || '#0f766e';
+                var accent = style.getPropertyValue('--td-clay').trim() || '#e11d48';
+                var foreground = style.getPropertyValue('--td-on-primary').trim() || '#ffffff';
+                if (PinClass) {
+                    markers.forEach(function (marker, index) {
+                        var point = displayPoints[index];
+                        var pin = new PinClass({glyph:String(point.markerLabel || index + 1), background:accent, borderColor:primary, glyphColor:foreground, scale:1.08});
+                        marker.content = pin.element;
+                    });
+                }
+                if (map.data) { map.data.setStyle({strokeColor:accent,strokeWeight:4,strokeOpacity:0.9,fillColor:accent,fillOpacity:0.16}); }
+            }
+            window.addEventListener('cms-v7-theme-changed', applyMapTheme);
             (Array.isArray(options.routes) ? options.routes : []).forEach(function(route){
                 var geojson=route&&route.geojson?route.geojson:route;if(!geojson||!map.data){return;}
                 try{if(typeof geojson==="string"){geojson=JSON.parse(geojson);}map.data.addGeoJson(geojson);}catch(ignore){}
             });
-            if(map.data){map.data.setStyle({strokeColor:"#c76443",strokeWeight:4,strokeOpacity:0.9,fillColor:"#c76443",fillOpacity:0.16});}
+            applyMapTheme();
             if (uniquePositionCount(points) > 1) {
                 var bounds = new window.google.maps.LatLngBounds();
                 points.forEach(function (point) { bounds.extend(position(point)); });
@@ -68,9 +86,17 @@
                 observer.observe(container);
                 map.__tdResizeObserver = observer;
             }
-            return {
+            var handle = {
                 map: map,
                 markers: markers,
+                destroy: function () {
+                    if (disposed) { return; }
+                    disposed = true;
+                    window.removeEventListener('cms-v7-theme-changed', applyMapTheme);
+                    if (map.__tdResizeObserver) { map.__tdResizeObserver.disconnect(); }
+                    markers.forEach(function (marker) { marker.map = null; });
+                    if (container.__tdMapHandle === handle) { delete container.__tdMapHandle; }
+                },
                 setPosition: function (index, point) {
                     var marker = markers[index || 0];
                     if (!marker || !validPoint(point)) { return; }
@@ -78,6 +104,9 @@
                     if (marker.setPosition) { marker.setPosition(position(point)); }
                 }
             };
+            container.__tdMapHandle = handle;
+            if (!document.documentElement.contains(container)) { handle.destroy(); }
+            return handle;
             });
         });
     };
@@ -184,8 +213,8 @@
         if (PinClass) {
             var pin = new PinClass({
                 glyph:String(point.markerLabel || index + 1),
-                background:"#c76443",
-                borderColor:"#8f3d28",
+                background:"#e11d48",
+                borderColor:"#0f766e",
                 glyphColor:"#ffffff",
                 scale:1.08
             });

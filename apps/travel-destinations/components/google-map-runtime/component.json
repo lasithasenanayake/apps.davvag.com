@@ -2,7 +2,7 @@
     "name": "google-map-runtime",
     "description": "Reusable Google Maps loader with marker clustering and GeoJSON route rendering",
     "author": "DAVVAG",
-    "version": "0.6.0",
+    "version": "0.7.2",
     "resources": {
         "files": [
             {"type": "mainScript", "location": "script.js"}

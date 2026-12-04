@@ -1,18 +1,14 @@
-# Animated card template designer (1.3.1)
+# Animated card template designer (1.4.0)
 
 Open **Template Designer** in the Events navigation, or use
 `#/app/davvag-events/template-designer`. The requested legacy spelling
 `#/app/davvag-events/Templete-Desinger` opens the same page.
 
-Administrators create and version reusable catalogue templates. Hosts browse free
-and paid designs, try colours, lettering, card styles and animations, and use the
-design on an event. Personal choices carry over to the event editor in the same
-browser tab for 15 minutes. Event details, personal images and colours are saved
-with the invitation. Existing published invitation snapshots remain unchanged.
+The designer is a personal library of created, used, and purchased templates. The invitation-selection step can browse the market. Editing another creator?s design creates a new private copy; its source and private-only status remain immutable on the server. It cannot be published or sold. A creator?s own original designs can be kept private or explicitly published to the market. Saved event snapshots keep their existing content.
 
 ## Visual editing
 
-1. Choose a design, or select **Create a template** as a tenant sysadmin.
+1. Choose a design, or select **Create a template** as a signed-in creator.
 2. Set the name and occasion, choose a layout, colours, lettering and animation.
 3. Upload a background image behind the card and a separate template thumbnail
    for users browsing either template gallery. Add or replace the cover and decorative icon. Images are resized in the browser;
@@ -73,7 +69,7 @@ template ID. The deterministic key prevents duplicate charges on retries or
 concurrent requests. The licence covers future versions of that template for the
 same profile. Reversed transactions cannot grant new selections; contact an
 administrator to restore a reversed purchase. Saved event snapshots remain usable
-by the event team. There is no creator payout or marketplace revenue split.
+by the event owner. There is no creator payout or marketplace revenue split.
 
 `SaveEvent` checks paid selections on the server and uses only server-owned HTML
 and CSS. The client cannot submit trusted template HTML or bypass the licence by
@@ -85,7 +81,7 @@ After copying the update, run from the framework root:
 & C:\xampp\php\php.exe -d xdebug.mode=off davvag-core/localhost/apps/davvag-events/bin/install-template-designer.php
 ```
 
-This idempotently adds only `TemplateWallet` and `UnlockTemplate` grants for
+This idempotently adds `SaveTemplate`, `TemplateWallet`, and `UnlockTemplate` grants for
 `web_user`. Sysadmins retain their existing framework access. No anonymous wallet
 or purchase permission is added. No event or credit schema changes are required.
 

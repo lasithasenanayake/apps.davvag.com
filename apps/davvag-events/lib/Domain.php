@@ -36,7 +36,7 @@ final class Domain {
         }
         if(isset($in['templateId'])){
             $id=Support::text($in['templateId'],80,true);$version=Support::integer($in['templateVersion']??1,1,100000);
-            if(($d['templateSnapshot']['id']??'')!==$id||($d['templateSnapshot']['version']??0)!==$version){$template=InvitationTemplates::find($id,$version);if(!empty($template['custom'])&&$template['occasion']!=='all'&&$template['occasion']!==$d['occasion'])Support::fail('TEMPLATE','Choose a template for this occasion.');$d['templateSnapshot']=InvitationTemplates::snapshot($template);}
+            if(($d['templateSnapshot']['id']??'')!==$id||($d['templateSnapshot']['version']??0)!==$version){$template=InvitationTemplates::find($id,$version,['id'=>(string)$e['ownerProfile']]);if(!empty($template['custom'])&&$template['occasion']!=='all'&&$template['occasion']!==$d['occasion'])Support::fail('TEMPLATE','Choose a template for this occasion.');$d['templateSnapshot']=InvitationTemplates::snapshot($template);}
             $d['templateId']=$id;$d['templateVersion']=$version;
         }
         if($d['start']&&$d['end']&&$d['end']<=$d['start'])Support::fail('DATE','The event must end after it starts.');

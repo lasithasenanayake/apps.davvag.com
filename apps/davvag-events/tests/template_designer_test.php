@@ -14,7 +14,7 @@ class DesignerLedgerFixture {
 }
 $path=__DIR__.'/template-test-'.Support::id().'.json';InvitationTemplates::useTestLibrary($path);
 try{
-    $base=Domain::templates()[0];$base['name']='Visual fixture';$base['priceCredits']=25;$base['html'].='[participation][greeting][media]';unset($base['id'],$base['version']);
+    $base=Domain::templates()[0];$base['visibility']='market';$base['name']='Visual fixture';$base['priceCredits']=25;$base['html'].='[participation][greeting][media]';unset($base['id'],$base['version']);
     $image='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jN1sAAAAASUVORK5CYII=';
     okDesign(CardDesign::image($image)===$image,'raster image accepted');
     foreach(['data:image/svg+xml;base64,PHN2Zy8+','https://example.org/image.png','assets/davvag-events/../private.png','data:image/png;base64,PHNjcmlwdD4='] as $bad)rejectsDesign('IMAGE',function()use($bad){CardDesign::image($bad);});
@@ -38,7 +38,7 @@ try{
     $e=Domain::create(['occasion'=>'wedding','title'=>'Fixture'],'101');Domain::edit($e,['templateId'=>$t['id'],'templateVersion'=>1,'design'=>$t['design']]);
     okDesign($e['draft']['design']['backgroundImage']===$image,'event draft retains its chosen background image');
     okDesign(array_slice($e['draft']['design']['sections'],0,3)===['rsvp','greetings','media'],'saved invitation orders live shortcode sections');
-    TemplateCredits::assertSelection(['id'=>'202'],$in,$e,$credit);okDesign(true,'existing licensed snapshot remains editable by event team');
+    rejectsDesign('FORBIDDEN',function()use($in,$e,$credit){TemplateCredits::assertSelection(['id'=>'202'],$in,$e,$credit);});
     $edit=$base;$edit['id']=$t['id'];$edit['version']=1;$edit['priceCredits']=50;InvitationTemplates::save(['id'=>'1','admin'=>true],$edit);
     rejectsDesign('PRICE_CHANGED',function()use($in,$credit){$credit->unlock(['id'=>'202'],$in);});okDesign($ledger->calls===1,'superseded version cannot buy an old quote');
     $legacy=json_decode(file_get_contents($path),true);foreach($legacy['templates'] as &$row)unset($row['thumbnail']);unset($row);file_put_contents($path,json_encode($legacy));

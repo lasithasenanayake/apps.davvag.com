@@ -1,4 +1,13 @@
 WEBDOCK.component().register(function (exports) {
+    exports.onReady = function () {
+        var id = "travel-destinations-common-css", href = "components/travel-destinations/travel-style/file/travel-destinations.css?v=0.7.2";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
+
     var api, maps, router, selectedFiles = [], rootElement, mapHandle, lastAiLookupName = "";
     var state = {
         step: 1, categories: [], amenities: [], capabilities: {}, files: [], savedMedia: [],
@@ -9,6 +18,10 @@ WEBDOCK.component().register(function (exports) {
     };
     var viewState = state;
     exports.vue = {
+        beforeDestroy: function () {
+            if (mapHandle && mapHandle.destroy) { mapHandle.destroy(); }
+            mapHandle = null;
+        },
         data: state,
         methods: {next: next, previous: previous, saveDraft: saveDraft, submitForReview: submitForReview, fillWithAi:fillWithAi, autoFillWithAi:autoFillWithAi, useCurrentLocation: useCurrentLocation, searchAddress:searchAddress, extractMapUrl:extractMapUrl, mapUrlPasted:mapUrlPasted, refreshMap:scheduleMap, chooseFiles: chooseFiles, uploadPhotos: uploadPhotos, navigate: navigate},
         onReady: function (scope, element) {

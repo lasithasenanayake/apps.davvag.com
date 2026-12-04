@@ -30,7 +30,7 @@
             extras+='.card-page{position:relative;isolation:isolate;min-height:100vh}.card-background-layer{position:absolute;inset:0;overflow:hidden;z-index:-1;pointer-events:none}.card-background{display:block;width:100%;height:100%;object-fit:cover}.card-background-layer::after{content:"";position:absolute;inset:0;background:var(--background);opacity:.55}.card-page .card{background:transparent}.card-page .card-activity{background:transparent}';
             html='<div class="card-page"><div class="card-background-layer" aria-hidden="true">'+backgroundImage+'</div>'+html+'</div>';
         }
-        return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; connect-src &#39;none&#39;; font-src &#39;none&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;"><style>:root{--accent:'+accent+';--background:'+background+';--font:'+font+'}'+css+extras+'\n@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style></head><body class="motion-'+motion+' layout-'+layout+'">'+html+'</body></html>';
+        return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; script-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; img-src data:; connect-src &#39;none&#39;; font-src &#39;none&#39;; form-action &#39;none&#39;; base-uri &#39;none&#39;"><style>:root{--accent:'+accent+';--background:'+background+';--font:'+font+'}html,body{margin:0;background:var(--background);color:var(--accent);font-family:var(--font)}'+css+extras+'\n@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}</style></head><body class="motion-'+motion+' layout-'+layout+'">'+html+'</body></html>';
     }
     window.DavvagEventCards={localDate:localDate,readableLocal:readableLocal,document:cardDocument};
     window.DavvagEventsUI = function (exports, screen) {
@@ -41,7 +41,7 @@
         var data = {
             editorStep: 'details', pickerDates: {start:'',end:'',rsvpDeadline:''}, timezones: [], templateForm: {id:null,version:0,name:'',thumbnail:'',occasion:'all',html:'',css:'',active:true,design:{accent:'#264b42',background:'#f4f9f6',font:'serif'}}, templateBuilderOpen:false, templateSearch:'', templateFilter:'all', previewWidth:'phone', pendingTemplate:null, wallet:{available:false,balance:null,owned:[]}, walletLoaded:false, designerCodes:['participation','greeting','media'], imageBusy:false,
             screen: screen, eventId: eventId, publicScreen: publicScreen, loading: true, busy: false, error: '', notice: '', session: null,
-            events: [], nextOffset: null, event: null, form: {}, templates: [], partyForm: { names: '', email: '', whatsapp: '', group: '', vip: false, plusOnes: 0, emailConsent: false },
+            usedTemplates: [], events: [], nextOffset: null, event: null, form: {}, templates: [], partyForm: { names: '', email: '', whatsapp: '', group: '', vip: false, plusOnes: 0, emailConsent: false },
             party: null, selectedParty: '', csv: '', duplicatePolicy: 'reject', importPreview: null, link: '', qr: '',
             tables: [], assignments: [], guests: [], layoutRevision: 0, revision: 0, zoom: 1, planExpanded: false, dragPlanBox: '',
             sections: [], groupRules: [], activeSection: '', selectedTableId: '', nextTableNumber: 1, seatingView: 'map', seatingModal: '', confirmSeatingDelete: false, groupGuestSearch: '',
@@ -60,8 +60,10 @@
         exports.vue = {
             data: data,
             computed: {
-                filteredTemplates: function(){return data.templates.filter(function(t){return (!data.templateSearch||(t.name||'').toLowerCase().indexOf(data.templateSearch.toLowerCase())>=0)&&(data.templateFilter==='all'||(data.templateFilter==='free'?!(t.priceCredits>0):t.priceCredits>0));});},
-                isTemplateAdmin: function(){return !!(data.session&&data.session.actor&&data.session.actor.admin);},
+                filteredTemplates: function(){return personalTemplates().filter(function(t){return (!data.templateSearch||(t.name||'').toLowerCase().indexOf(data.templateSearch.toLowerCase())>=0)&&(data.templateFilter==='all'||(data.templateFilter==='free'?!(t.priceCredits>0):t.priceCredits>0));});},
+                canManageTemplates: function(){return !!(data.session&&data.session.actor);},
+                canPublishTemplate: function(){return !!(data.session&&data.session.actor&&!data.templateForm.privateOnly&&!data.templateForm.sourceTemplateId);},
+                hasEventWorkspace: function(){return !publicScreen&&!!data.event&&data.event.role==='owner';},
                 matchingTemplates: function () { return data.templates.filter(function(t){return t.active!==false&&(!t.custom||t.occasion==='all'||t.occasion===data.form.occasion);}); },
                 selectedTemplate: function () { return selectedTemplate(); },
                 cardDocument: function () { return cardDocument(selectedTemplate(),cardFields(),data.form.design||{},publicScreen); },
@@ -77,7 +79,19 @@
                 sectionAreas: function(){return sectionAreas();},
                 planBox: function(){return data.dragPlanBox||planBox();},
                 availableSeatOptions: function(){var out=[],g=data.guests.filter(function(g){return g.id===data.assignForm.guestId;})[0];data.tables.forEach(function(t){t.seats.forEach(function(seat){var a=seatAssignment(seat.id);out.push({id:seat.id,label:(sectionName(t.sectionId)?sectionName(t.sectionId)+' ? ':'')+tableTitle(t)+' ? Seat '+seat.label+(seat.accessible?' ? accessible':'')+(a&&a.guestId!==data.assignForm.guestId?' ? occupied':''),disabled:!!(a&&a.guestId!==data.assignForm.guestId)||!!(g&&g.accessible&&!seat.accessible)});});});return out;},
-                invitationStyle: function () { var d = data.form.design || {}; return { '--de-accent': d.accent || '#264b42', backgroundColor: d.background || '#f4f9f6', fontFamily: d.font === 'serif' ? 'Georgia, serif' : d.font === 'rounded' ? 'Trebuchet MS, sans-serif' : 'Arial, sans-serif' }; },
+                invitationStyle: function () {
+                    var d = data.form.design || {}, accent = d.accent || '#264b42', background = d.background || '#f4f9f6';
+                    var font = d.font === 'serif' ? 'Georgia, serif' : d.font === 'rounded' ? 'Trebuchet MS, sans-serif' : 'Arial, sans-serif';
+                    return {
+                        '--de-accent': accent, '--de-bg': background, '--de-surface': background,
+                        '--de-ink': accent, '--de-muted': accent, '--de-on-primary': background, '--de-font': font,
+                        '--de-line': 'color-mix(in srgb, var(--de-ink) 22%, var(--de-bg))',
+                        '--de-tint': 'color-mix(in srgb, var(--de-accent) 10%, var(--de-bg))',
+                        '--de-hover': 'color-mix(in srgb, var(--de-accent) 16%, var(--de-bg))',
+                        '--de-primary-hover': 'color-mix(in srgb, var(--de-accent) 88%, var(--de-ink))',
+                        backgroundColor: background, fontFamily: font
+                    };
+                },
                 title: function () { return screen === 'template-designer' ? 'Make every invitation feel personal.' : screen === 'seating' ? 'Arrange a place for everyone.' : screen === 'dashboard' ? 'Make room for a great occasion.' : screen === 'editor' ? (data.editorStep === 'details' ? 'Tell us about your event.' : data.editorStep === 'design' ? 'Choose your invitation.' : 'Ready to invite everyone?') : screen.charAt(0).toUpperCase() + screen.slice(1); }
             },
             methods: {
@@ -103,7 +117,14 @@
             onReady: function (app) { vm = app; router = exports.getShellComponent('soss-routes'); bootstrap(); },
             beforeDestroy: function () { disposed = true; clearTimeout(timer); stopCamera(); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
-        exports.onReady = function () {};
+        exports.onReady = function () {
+        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.4.0";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
         function randomKey() { var bytes = new Uint8Array(16); crypto.getRandomValues(bytes); return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
         function clone(v) { return JSON.parse(JSON.stringify(v)); }
         function errorMessage(e) { var r = e && (e.responseJSON || e); if (r && r.result && r.result.message) return r.result.message; if (r && r.message) return r.message; return 'The request failed. Check your connection and retry.'; }
@@ -121,16 +142,16 @@
             document.addEventListener('visibilitychange', visibility);
         }
         function visibility() { clearTimeout(timer); if (!document.hidden && (screen === 'wall' || screen === 'invitation')) pollWall(); }
-        function navigate(tab, id) { var tail = tab + ((id || eventId) ? '?eventId=' + encodeURIComponent(id || eventId) : ''); if (tab === 'editor' && id === '') tail = tab; if (router && router.appNavigate) router.appNavigate('../' + tail); else location.hash = '#/app/davvag-events/' + tail; }
+        function navigate(tab, id) { var targetId = typeof id === 'string' ? id : eventId; var tail = tab + (targetId ? '?eventId=' + encodeURIComponent(targetId) : ''); if (router && router.appNavigate) router.appNavigate('../' + tail); else location.hash = '#/app/davvag-events/' + tail; }
         function load() {
             data.loading = true; data.error = '';
             var promise;
             if (publicScreen) promise = loadPublic();
-            else if (screen === 'dashboard') promise = listEvents(0);
-            else if(screen === 'template-designer'){openTemplateEditor(data.templates[0]);data.loading=false;return Promise.resolve();}
+            else if (screen === 'dashboard' && !eventId) { data.event=null; promise = listEvents(0); }
+            else if(screen === 'template-designer'&&!eventId){data.event=null;data.templateBuilderOpen=false;data.loading=false;return Promise.resolve();}
             else if (!eventId && screen === 'editor') { initializeEventForm(data.templates[0]);applyRequestedTemplate(); data.loading = false; return Promise.resolve(); }
             else if (!eventId) { promise = listEvents(0); data.notice = 'Choose an event to continue.'; }
-            else promise = call('events', 'Event').then(function (e) { data.event = e; data.revision = e.revision; data.form = clone(e.draft || {});if(data.form.design)data.form.design=normalDesign(data.form.design); if(screen === 'editor'){hydrateDates();applyRequestedTemplate();} data.orders = e.orders || []; if (screen === 'editor') return; if (screen === 'guests') return loadGuests(); if (screen === 'seating') return loadPlan(); if (screen === 'greetings') return loadModeration(); if (screen === 'media') return loadMedia(); if (screen === 'ticketing') { data.ticketTypes = e.ticketTypes || []; data.ticketForm.start = new Date().toISOString().replace(/\.\d+Z$/, 'Z'); data.ticketForm.end = e.draft.end; } if (screen === 'checkin') return findAttendees(); if (screen === 'reports') return call('events', 'Report').then(function (r) { data.report = r; }); });
+            else { data.event=null;data.form={};promise = call('events', 'Event').then(function (e) { data.event = e; data.revision = e.revision; data.form = clone(e.draft || {});if(data.form.design)data.form.design=normalDesign(data.form.design); if(screen === 'editor'){hydrateDates();applyRequestedTemplate();} data.orders = e.orders || []; if(screen==='template-designer'){data.templateBuilderOpen=false;return;} if (screen === 'editor') return; if (screen === 'guests') return loadGuests(); if (screen === 'seating') return loadPlan(); if (screen === 'greetings') return loadModeration(); if (screen === 'media') return loadMedia(); if (screen === 'ticketing') { data.ticketTypes = e.ticketTypes || []; data.ticketForm.start = new Date().toISOString().replace(/\.\d+Z$/, 'Z'); data.ticketForm.end = e.draft.end; } if (screen === 'checkin') return findAttendees(); if (screen === 'reports') return call('events', 'Report').then(function (r) { data.report = r; }); }); }
             return Promise.resolve(promise).catch(function (e) { data.error = errorMessage(e); }).then(function () { data.loading = false; });
         }
         function listEvents(offset) { return call('events', 'ListEvents', { offset: offset }).then(function (r) { data.events = offset ? data.events.concat(r.events) : r.events; data.nextOffset = r.nextOffset; if (r.nextOffset !== null) return listEvents(r.nextOffset); }); }
@@ -160,17 +181,32 @@
         }
         function templateThumbnail(t) {return cardDocument(t,{title:'Your celebration',hosts:'Together with you',heading:t.heading,venue:'A beautiful place',start:'Saturday, 12 June',message:t.message},t.design);}
         function normalDesign(d) {return Object.assign({accent:'#264b42',background:'#f4f9f6',font:'serif',cover:'',backgroundImage:'',iconImage:'',icon:'sparkle',animation:'float',layout:'classic',sections:['message','details','agenda','rsvp','seating','greetings','media','tickets']},clone(d||{}));}
-        function openTemplateEditor(t) {var base=t||selectedTemplate()||data.templates[0];if(!base)return;data.templateForm={id:t&&t.custom?t.id:null,version:t&&t.custom?t.version:0,name:t?t.name:'',thumbnail:base.thumbnail||'',occasion:t?t.occasion:(data.form.occasion||'all'),html:base.html||'',css:base.css||'',heading:base.heading||'You are invited',message:base.message||'',priceCredits:base.priceCredits||0,active:t?t.active!==false:true,design:normalDesign(base.design)};data.designerCodes=['participation','greeting','media'].filter(function(key){return data.templateForm.html.indexOf('['+key+']')>=0;});data.templateBuilderOpen=true;}
-        function newVisualTemplate() {openTemplateEditor(null);data.templateForm.id=null;data.templateForm.version=0;data.templateForm.name='My celebration card';data.templateForm.occasion='all';data.templateForm.priceCredits=0;data.designerCodes=['participation','greeting','media'];buildVisualTemplate();}
+        function ownsTemplate(t) {return !!(data.session&&data.session.actor&&t&&((t.createdBy&&String(t.createdBy)===String(data.session.actor.id))||t.ownedByMe));}
+        function canEditTemplate(t) {return ownsTemplate(t)||!!(t&&t.inLibrary)||!!(t&&data.wallet.owned.indexOf(t.id)>=0);}
+        function personalTemplates() {
+            var library={};data.usedTemplates.forEach(function(t){if(!library[t.id]||library[t.id].version<t.version)library[t.id]=t;});
+            data.templates.forEach(function(t){if(ownsTemplate(t)||data.wallet.owned.indexOf(t.id)>=0)library[t.id]=t;});
+            return Object.keys(library).map(function(id){return library[id];});
+        }
+        function openTemplateEditor(t) {
+            if(t&&!canEditTemplate(t)){data.error='Edit a template you created, used on your events, or purchased.';return;}
+            var base=t||data.templates.filter(function(item){return !item.custom;})[0];if(!base)return;
+            var own=ownsTemplate(t),copy=!!t&&!own;
+            data.templateForm={id:own&&t.custom?t.id:null,version:own&&t.custom?t.version:0,name:t?t.name+(copy?' (private copy)':''):'My celebration card',thumbnail:base.thumbnail||'',occasion:t?t.occasion:'all',html:base.html||'',css:base.css||'',heading:base.heading||'You are invited',message:base.message||'',priceCredits:own?base.priceCredits||0:0,visibility:own?base.visibility||'private':'private',privateOnly:copy||!!base.privateOnly,active:t?t.active!==false:true,design:normalDesign(base.design)};
+            if(copy){data.templateForm.sourceTemplateId=base.id;data.templateForm.sourceTemplateVersion=base.version;}
+            else if(own&&base.sourceTemplateId){data.templateForm.sourceTemplateId=base.sourceTemplateId;data.templateForm.sourceTemplateVersion=base.sourceTemplateVersion;}
+            data.designerCodes=['participation','greeting','media'].filter(function(key){return data.templateForm.html.indexOf('['+key+']')>=0;});data.templateBuilderOpen=true;
+        }
+        function newVisualTemplate() {openTemplateEditor(null);data.templateForm.privateOnly=false;data.templateForm.visibility='private';data.designerCodes=['participation','greeting','media'];buildVisualTemplate();}
         function buildVisualTemplate() {
             var base=data.templates.filter(function(t){return !t.custom;})[0];if(!base)return;
             data.templateForm.html=base.html.replace(/\[(media|greeting|participation)\]/g,'')+data.designerCodes.map(function(key){return '['+key+']';}).join('');data.templateForm.css=base.css;
         }
         function updateDesignerCodes(){data.templateForm.html=data.templateForm.html.replace(/\[(media|greeting|participation)\]/g,'')+data.designerCodes.map(function(key){return '['+key+']';}).join('');var map={participation:'rsvp',greeting:'greetings',media:'media'};data.templateForm.design.sections=data.templateForm.design.sections.filter(function(name){return ['rsvp','greetings','media'].indexOf(name)<0;}).concat(data.designerCodes.map(function(key){return map[key];}));}
-        function saveTemplate() {if(data.imageBusy||data.busy)return;return work(call('events','SaveTemplate',clone(data.templateForm)),function(t){data.templates=data.templates.filter(function(old){return old.id!==t.id;});data.templates.push(t);data.templateForm=clone(t);data.notice='Template saved. It is '+(t.active?'available in template selection.':'hidden from template selection.');});}
+        function saveTemplate() {if(data.imageBusy||data.busy)return;var payload=clone(data.templateForm);if(payload.privateOnly||payload.sourceTemplateId){payload.visibility='private';payload.priceCredits=0;}return work(call('events','SaveTemplate',payload),function(t){data.templates=data.templates.filter(function(old){return old.id!==t.id;});data.templates.push(t);data.templateForm=clone(t);data.notice=t.visibility==='market'?'Your original template is published in the market.':'Template saved privately to your library.';});}
         function templatePrice(t){return t.priceCredits>0?(data.wallet.owned.indexOf(t.id)>=0?'Unlocked':t.priceCredits+' credits'):'Free';}
-        function isTemplateLocked(t){return t.priceCredits>0&&data.wallet.owned.indexOf(t.id)<0;}
-        function loadWallet(){return call('events','TemplateWallet').then(function(w){data.wallet=w;data.walletLoaded=true;}).catch(function(){data.wallet={available:false,balance:null,owned:[]};data.walletLoaded=true;});}
+        function isTemplateLocked(t){return t.priceCredits>0&&!ownsTemplate(t)&&data.wallet.owned.indexOf(t.id)<0;}
+        function loadWallet(){return call('events','TemplateWallet').then(function(w){data.wallet=w;data.usedTemplates=w.usedTemplates||[];data.walletLoaded=true;}).catch(function(){data.wallet={available:false,balance:null,owned:[]};data.walletLoaded=true;});}
         function unlockTemplate(){var t=data.pendingTemplate;if(!t||data.busy)return;return work(call('events','UnlockTemplate',{templateId:t.id,templateVersion:t.version,priceCredits:t.priceCredits}),function(){if(data.wallet.owned.indexOf(t.id)<0)data.wallet.owned.push(t.id);closeTemplatePreview(true);if(screen==='editor')chooseTemplate(t);data.notice='Design unlocked. You can reuse it on your events.';loadWallet();});}
         function useDesignerTemplate(){var t=data.templates.filter(function(t){return t.id===data.templateForm.id;})[0];if(!t)t=data.templates.filter(function(t){return t.name===data.templateForm.name&&!t.custom;})[0];if(!t){data.error='Save this reusable template before using it on an event.';return;}if(isTemplateLocked(t)){previewTemplate(t);return;}try{sessionStorage.setItem('davvag-events-card-choice',JSON.stringify({id:t.id,design:data.templateForm.design,heading:data.templateForm.heading,message:data.templateForm.message,at:Date.now()}));}catch(e){}location.hash='#/app/davvag-events/editor?'+(eventId?'eventId='+encodeURIComponent(eventId)+'&':'')+'templateId='+encodeURIComponent(t.id);}
         function applyRequestedTemplate(){var id=query.get('templateId');if(!id)return;var t=data.templates.filter(function(t){return t.id===id;})[0];if(t){if(!eventId&&t.occasion!=='all')data.form.occasion=t.occasion;chooseTemplate(t);try{var choice=JSON.parse(sessionStorage.getItem('davvag-events-card-choice')||'null');sessionStorage.removeItem('davvag-events-card-choice');if(choice&&choice.id===id&&Date.now()-choice.at<900000&&!isTemplateLocked(t)){data.form.design=normalDesign(choice.design);data.form.heading=choice.heading;data.form.message=choice.message;}}catch(e){}if(eventId)data.editorStep='design';}query.delete('templateId');}
@@ -218,7 +254,7 @@
         function selectedCount(t){return t.seats.filter(function(s){return !!seatAssignment(s.id);}).length;}
         function guestGroups(){var groups=Object.create(null);data.groupRules.forEach(function(g){groups[g.label.toLowerCase()]=Object.assign({},g,{members:0,unseated:0});});data.guests.forEach(function(g){if(!g.group)return;var key=g.group.toLowerCase();if(!groups[key])groups[key]={id:null,label:g.group,color:'#53765e',sectionId:'',keepTogether:true,members:0,unseated:0};groups[key].members++;if(g.rsvp==='Attending'&&!data.assignments.some(function(a){return a.guestId===g.id;}))groups[key].unseated++;});return Object.keys(groups).sort().map(function(key){return groups[key];});}
         function groupMemberCount(g){return data.guests.filter(function(guest){return guest.group.toLowerCase()===g.label.toLowerCase();}).length;}
-        function seatColour(id){var a=seatAssignment(id),guest=a&&data.guests.filter(function(g){return g.id===a.guestId;})[0];if(!guest)return '#ffffff';var rule=data.groupRules.filter(function(g){return g.label.toLowerCase()===guest.group.toLowerCase();})[0];return rule?rule.color:'#527b60';}
+        function seatColour(id){var a=seatAssignment(id),guest=a&&data.guests.filter(function(g){return g.id===a.guestId;})[0];if(!guest)return 'var(--de-bg)';var rule=data.groupRules.filter(function(g){return g.label.toLowerCase()===guest.group.toLowerCase();})[0];return rule?rule.color:'var(--de-accent)';}
         function rowWidth(t){return Math.max(110,t.capacity*48+18);}
         function seatPoint(t,index){if(t.shape==='theatre')return {x:(index-(t.capacity-1)/2)*48,y:0};var angle=-Math.PI/2+index*2*Math.PI/t.capacity,r=Math.max(112,t.capacity*7.5),x=Math.cos(angle),y=Math.sin(angle);if(t.shape==='square'||t.shape==='rectangle'){var scale=Math.max(Math.abs(x),Math.abs(y));x/=scale;y/=scale;}return {x:Math.round(x*(r+(t.shape==='oval'||t.shape==='rectangle'?44:0))),y:Math.round(y*r)};}
         function tableBounds(t){

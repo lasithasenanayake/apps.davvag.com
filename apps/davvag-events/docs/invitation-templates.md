@@ -4,9 +4,9 @@ The editor now follows Event details ? Choose invitation ? Review & share. Dates
 
 Switching a design changes its visual theme without clearing names, venue, dates, address or the host's own message. The five starter designs are available for every occasion. Custom designs may be available for all occasions or a specific occasion. Colours and lettering remain host choices. Advanced activities, programme and section settings stay behind optional controls.
 
-## Administrator template builder
+## Personal template builder
 
-In the editor's Choose invitation step, tenant administrators see Create reusable designs. Choose Create a template, add a name, card body HTML and separate CSS, then save. Existing custom templates can be edited there. Saving creates a new version; it does not silently update any event's saved draft or published invitation. Select the new version and save/publish the event to use it.
+Signed-in creators open My templates from the event list or Template Designer inside an owned event. Choose Create a template, add a name, card body HTML and separate CSS, then save. Existing custom templates can be edited there. Saving creates a new version; it does not silently update any event's saved draft or published invitation. Select the new version and save/publish the event to use it.
 
 Supported placeholders: `{{title}}`, `{{hosts}}`, `{{heading}}`, `{{message}}`, `{{venue}}`, `{{address}}`, `{{start}}`, `{{end}}`, `{{rsvpDeadline}}`, `{{timezone}}`. Values render as escaped text. Use `var(--accent)`, `var(--background)` and `var(--font)` so hosts can choose colours and lettering.
 
@@ -41,7 +41,7 @@ Cards support semantic text/layout HTML and self-contained CSS, including keyfra
 
 The versioned library is stored only inside this app at `templates/library.json`, with a separate lock and atomic file replacement. The PHP service account needs write access to that directory. The library contains presentation content, not provider credentials or private guest data. Up to 40 custom designs and a 2 MB total version library are supported. Template HTML is limited to 24 KB and CSS to 16 KB per version. PHP DOM is required for validation.
 
-`POST events/SaveTemplate` requires a session CSRF token and an authenticated tenant administrator. Input: optional id/version, name, occasion (`all` or an event occasion), html, css, active, and design defaults. Stale edits return CONFLICT. `GET events/Session` includes the current selectable templates, hidden templates for administrators, and supported time zones. `SaveEvent` accepts localStart, localEnd and localRsvpDeadline as picker values (`YYYY-MM-DDTHH:mm`), timezone, templateId and templateVersion. Client HTML is never accepted as an event template snapshot.
+`POST events/SaveTemplate` requires a session CSRF token and an authenticated profile. Only the creator can update an existing template. Foreign used/purchased designs require sourceTemplateId/sourceTemplateVersion and save as private, unpriced copies; privateOnly and source provenance cannot be cleared by later edits. New original designs default to private; their creator may explicitly set visibility to market. Input: optional id/version, name, occasion (`all` or an event occasion), html, css, active, and design defaults. Stale edits return CONFLICT. `GET events/Session` includes the current selectable templates, the current creator?s own private or inactive templates, and supported time zones. `SaveEvent` accepts localStart, localEnd and localRsvpDeadline as picker values (`YYYY-MM-DDTHH:mm`), timezone, templateId and templateVersion. Client HTML is never accepted as an event template snapshot.
 
 No framework core, tenant registry or external schema files were changed for this update. Existing event records were not rewritten. Legacy published invitations without a template snapshot keep their previous header until the host saves and republishes a design.
 

@@ -2,7 +2,7 @@
     "name": "destination-explorer",
     "description": "Public destination list and Google map discovery",
     "author": "DAVVAG",
-    "version": "0.6.0",
+    "version": "0.7.2",
     "resources": {
         "files": [
             {"type": "mainScript", "location": "script.js"},

@@ -20,9 +20,9 @@ final class TemplateCredits {
         return ['available'=>true,'balance'=>$this->ledger->summary((int)$actor['id'])->availableBalance,'owned'=>$owned];
     }
     public function unlock($actor,$in) {
-        $t=InvitationTemplates::find(Support::text($in['templateId']??'',80,true),Support::integer($in['templateVersion']??0,1,100000));
+        $t=InvitationTemplates::find(Support::text($in['templateId']??'',80,true),Support::integer($in['templateVersion']??0,1,100000),$actor);
         $price=(int)($t['priceCredits']??0);
-        if($price===0||$this->owns($actor['id'],$t['id']))return ['templateId'=>$t['id'],'alreadyUnlocked'=>true];
+        if($price===0||!empty($t['ownedByMe'])||$this->owns($actor['id'],$t['id']))return ['templateId'=>$t['id'],'alreadyUnlocked'=>true];
         foreach(InvitationTemplates::listing() as $latest)if($latest['id']===$t['id']&&$latest['version']!==$t['version'])Support::fail('PRICE_CHANGED','This design was updated. Refresh and review the current version and price.',409);
         // A changed quote always requires another explicit click on the updated price.
         if(Support::integer($in['priceCredits']??-1,0,1000000)!==$price)Support::fail('PRICE_CHANGED','The template price changed. Refresh and review the price.',409);
@@ -33,9 +33,10 @@ final class TemplateCredits {
     public static function assertSelection($actor,$in,$event=null,$credits=null) {
         if(!isset($in['templateId']))return;
         $id=$in['templateId'];$version=(int)($in['templateVersion']??1);
-        // An existing event keeps its purchased snapshot, including for delegated managers.
+        // A saved snapshot remains available only to its event owner.
+        if($event)Identity::authorize($event,$actor,'edit');
         if($event&&($event['draft']['templateId']??'')===$id&&($event['draft']['templateVersion']??0)===$version)return;
-        $t=InvitationTemplates::find($id,$version);
-        if(($t['priceCredits']??0)>0&&!($credits??new self())->owns($actor['id'],$id))Support::fail('TEMPLATE_LOCKED','Unlock this template with Davvag credits before saving it.',402);
+        $t=InvitationTemplates::find($id,$version,$actor);
+        if(($t['priceCredits']??0)>0&&empty($t['ownedByMe'])&&!($credits??new self())->owns($actor['id'],$id))Support::fail('TEMPLATE_LOCKED','Unlock this template with Davvag credits before saving it.',402);
     }
 }

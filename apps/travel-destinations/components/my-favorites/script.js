@@ -1,4 +1,13 @@
 WEBDOCK.component().register(function(exports){
+    exports.onReady = function () {
+        var id = "travel-destinations-common-css", href = "components/travel-destinations/travel-style/file/travel-destinations.css?v=0.7.2";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
+
     var api,router;var state={tab:"favorites",items:[],lists:[],trips:[],visits:[],recommendations:[],guide:{},preferences:{submission_updates:true,condition_alerts:true,trip_reminders:true,recommendation_updates:true},loading:true,saving:false,error:"",notice:"",listForm:{name:"",description:"",is_public:false},tripForm:{name:"",start_date:"",end_date:"",notes:""},guideForm:{headline:"",bio_markdown:"",languages:"",service_areas:"",public_contact:"",booking_url:"",is_available:true,destination_ids:""}};var viewState=state;
     exports.vue={data:state,methods:{navigate:navigate,view:view,remove:remove,setTab:setTab,saveList:saveList,deleteList:deleteList,saveTrip:saveTrip,deleteTrip:deleteTrip,removeTripItem:removeTripItem,saveGuide:saveGuide,savePreferences:savePreferences},onReady:function(scope){viewState=scope||state;api=exports.getComponent("api");router=exports.getShellComponent("soss-routes");loadAll();}};
     function service(name,payload){return new Promise(function(resolve,reject){if(!api||!api.services||!api.services[name]){reject(new Error("Service unavailable"));return;}api.services[name](payload||{}).then(resolve).error(reject);});}

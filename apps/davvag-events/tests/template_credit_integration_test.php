@@ -10,7 +10,7 @@ try{
     [$db,$name]=testConnection(false);$db->query('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');$created=true;
     $ledger=new CreditLedgerService();$credit=new TemplateCredits($ledger);
     $ledger->credit(101,100,['sourceApp'=>'davvag-events-test','referenceType'=>'fixture','referenceId'=>'1','idempotencyKey'=>'designer-fixture-grant','description'=>'Isolated template test funds']);
-    $base=\davvag_events\Domain::templates()[0];unset($base['id'],$base['version']);$base['name']='Paid fixture';$base['priceCredits']=25;
+    $base=\davvag_events\Domain::templates()[0];unset($base['id'],$base['version']);$base['visibility']='market';$base['name']='Paid fixture';$base['priceCredits']=25;
     $t=InvitationTemplates::save(['id'=>'1','admin'=>true],$base);$in=['templateId'=>$t['id'],'templateVersion'=>1,'priceCredits'=>25];
     $credit->unlock(['id'=>'101'],$in);checkCredit($credit->owns(101,$t['id']),'posted ledger spend grants template access');
     checkCredit(!$credit->owns(202,$t['id']),'licence is scoped to the purchaser profile');

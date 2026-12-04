@@ -1,4 +1,13 @@
 WEBDOCK.component().register(function(exports){
+    exports.onReady = function () {
+        var id = "travel-destinations-common-css", href = "components/travel-destinations/travel-style/file/travel-destinations.css?v=0.7.2";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
+
     var api,router;var state={authorized:false,loading:true,error:"",notice:"",queues:{},actionKey:null,adminForm:"collection",collectionForm:{title:"",slug:"",summary:"",destination_ids:"",is_featured:true,publication_status:"Published"},availabilityForm:{destination_id:"",provider_type:"manual",availability_status:"Contact",inventory_summary:"",price_from:"",currency_code:"LKR",booking_url:""},translationForm:{destination_id:"",language_code:"si",name:"",short_summary:"",description_markdown:""},queueDefinitions:[
         {key:"destinations",title:"Destination submissions",method:"ApproveSubmission",actions:[{label:"Approve",method:"ApproveSubmission"},{label:"Return",method:"ReturnSubmission"},{label:"Reject",method:"RejectSubmission"}]},
         {key:"media",title:"Photos",method:"ApproveMedia",actions:[{label:"Approve",status:"Approved"},{label:"Reject",status:"Rejected"}]},

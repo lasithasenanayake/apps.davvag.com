@@ -69,10 +69,7 @@ final class Identity {
         return ['id'=>(string)$r->result[0]->id,'userId'=>(string)$u->userid,'admin'=>($u->group??'')==='sysadmin'];
     }
     public static function authorize($e,$a,$op) {
-        if($e['ownerProfile']===$a['id'])return 'owner';if(!empty($a['admin']))return 'administrator';$role=null;$grants=[];
-        foreach($e['members'] as $m)if($m['profileId']===$a['id']){$role=$m['role'];$grants=$m['grants'];break;}
-        if(($op==='checkin'&&$role==='checkin')||($op==='moderate'&&$role==='moderator')||($op==='view'&&$role))return $role;
-        if($role==='manager'&&in_array($op,$grants,true)&&!in_array($op,['owner','credentials','payments','members','delete'],true))return $role;
+        if(isset($a['id'])&&(string)$e['ownerProfile']===(string)$a['id'])return 'owner';
         Support::fail('FORBIDDEN','You do not have access to this event operation.',403);
     }
     public static function csrfToken() { if(empty($_SESSION['davvag_events_csrf']))$_SESSION['davvag_events_csrf']=Support::secret();return $_SESSION['davvag_events_csrf']; }

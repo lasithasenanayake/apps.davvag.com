@@ -1,4 +1,13 @@
 WEBDOCK.component().register(function (exports) {
+    exports.onReady = function () {
+        var id = "travel-destinations-common-css", href = "components/travel-destinations/travel-style/file/travel-destinations.css?v=0.7.2";
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
+            link.href = href; document.head.appendChild(link);
+        } else if (link.getAttribute("href") !== href) { link.href = href; }
+    };
+
     var api, maps, router, rootElement, mapHandle, mapRenderTimer;
     var mapRenderAttempts = 0, mapRenderStarted = false;
     var state = {
@@ -10,6 +19,10 @@ WEBDOCK.component().register(function (exports) {
     };
     var viewState = state;
     exports.vue = {
+        beforeDestroy: function () {
+            if (mapHandle && mapHandle.destroy) { mapHandle.destroy(); }
+            mapHandle = null;
+        },
         data: state,
         methods: {back: back, share: share, saveFavorite: saveFavorite, saveOffline:saveOffline, toggleForm:toggleForm, closeForm:closeForm, submitVisit:submitVisit, submitRoute:submitRoute, selectRouteFile:selectRouteFile, addToList:addToList, addToTrip:addToTrip, changeLanguage:changeLanguage, submitReview: submitReview, submitComment: submitComment, submitCondition: submitCondition, markHelpful: markHelpful, reportDestination: reportDestination, number: number},
         computed: {

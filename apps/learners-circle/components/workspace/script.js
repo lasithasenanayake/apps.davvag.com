@@ -25,7 +25,22 @@ WEBDOCK.component().register(function (exports) {
         },
         beforeDestroy: function () { revision++; }
     };
-    exports.onReady = function () {};
+    exports.onReady = ensureCircleStyles;
+
+    function ensureCircleStyles() {
+        var id = 'learners-circle-common-css';
+        var href = 'components/learners-circle/circle-style/file/circle.css?v=1.1.1';
+        var link = document.getElementById(id);
+        if (!link) {
+            link = document.createElement('link');
+            link.id = id;
+            link.rel = 'stylesheet';
+            link.href = href;
+            document.head.appendChild(link);
+        } else if (link.getAttribute('href') !== href) {
+            link.href = href;
+        }
+    }
 
     function load() {
         var request = ++revision;
