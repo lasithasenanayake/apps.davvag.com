@@ -1,5 +1,7 @@
 # DAVVAG Events
 
+Version 1.5.0 adds **Admin settings** for system administrators at `#/app/davvag-events/admin-settings`. Configure the Google Drive OAuth client and manage custom occasions. Custom occasions appear in the event editor and template designer, each with a free starter invitation. See [admin settings](docs/admin-settings.md).
+
 Version 1.4.0 uses owner-only event workspaces and a personal template designer. The branded app header is removed. Event actions appear after opening or saving an owned event; global navigation offers My events and My templates. The designer lists only templates created, used, or purchased by the current profile. Edited copies of another creator's design are private and cannot be sold or published in the template market. Original creators can choose to publish their own designs.
 
 
@@ -46,7 +48,7 @@ Authenticated and guest browser mutations use session CSRF tokens and same-origi
 
 ## Google Drive setup
 
-Configure server environment only, using your own values:
+Sign in as a system administrator, open **Admin settings**, and save the Google OAuth web client ID and secret. The page displays the exact authorized redirect URI to register in Google Cloud. Saved settings take precedence over the following optional server environment defaults:
 
 ```text
 DAVVAG_EVENTS_GOOGLE_CLIENT_ID=YOUR_WEB_CLIENT_ID

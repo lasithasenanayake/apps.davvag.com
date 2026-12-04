@@ -72,6 +72,15 @@ try{
             $conn=Store::connection('101');$credentials=Support::decrypt($conn['state']['credentials']);$credentials['expiresAt']=0;$conn['state']['credentials']=Support::encrypt($credentials);Store::saveConnection($conn);
             \davvag_events\Http::testTransport(function(){return ['status'=>400,'headers'=>[],'data'=>['error'=>'invalid_grant'],'raw'=>''];});rejects('PROVIDER_RETRY',function()use($conn){$copy=$conn;\davvag_events\Drive::access($copy);},'expired authorization requires reconnect');check(Store::connection('101')['state']['status']==='reconnect','Drive reconnect state persists');
             \davvag_events\Http::testTransport(null);
+            $_SESSION['authData']=(object)['userid'=>'fixture-admin','token'=>'fixture','group'=>'sysadmin'];
+            $settings=\davvag_events\AdminSettings::save(['section'=>'occasions','revision'=>0,'occasions'=>[['label'=>'Anniversary','active'=>true]]]);
+            $custom=$settings['occasions'][5];check($settings['revision']===1&&\davvag_events\AdminSettings::view()['occasions'][5]['id']===$custom['id'],'tenant admin settings persist through protected atomic storage');
+            $customEvent=Domain::create(['occasion'=>$custom['id'],'title'=>'Fictional anniversary'],'101');check($customEvent['draft']['templateSnapshot']['name']==='Anniversary','persisted custom occasion creates an event and starter invitation');
+            $google=['clientId'=>'fixture-admin.apps.googleusercontent.com','clientSecret'=>'fixture-admin-secret','redirectUri'=>\davvag_events\Drive::redirectUri()];
+            \davvag_events\AdminSettings::save(['section'=>'google','revision'=>1,'google'=>$google]);
+            check(\davvag_events\AdminSettings::google(null,true)['clientSecret']==='fixture-admin-secret'&&!str_contains(json_encode(Store::connection(\davvag_events\AdminSettings::OWNER)),'fixture-admin-secret'),'admin Google credentials persist encrypted and load for provider use');
+            rejects('CONFLICT',function()use($custom){\davvag_events\AdminSettings::save(['section'=>'occasions','revision'=>1,'occasions'=>[$custom]]);},'stale tenant settings cannot overwrite the atomic revision');
+            unset($_SESSION['authData']);
         }finally{unlink($keyFile);putenv('DAVVAG_EVENTS_KEY_FILE');}
         $_SESSION['davvag_events_csrf']='fixture-csrf';rejects('CSRF',function(){Identity::csrf(['csrf'=>'wrong']);},'CSRF mismatch rejected');Identity::csrf(['csrf'=>'fixture-csrf']);check(true,'session-bound CSRF accepted');
         $cancel=fixture();Domain::transition($cancel,'published');Domain::transition($cancel,'cancelled');rejects('EVENT_CLOSED',function()use($cancel){Domain::window($cancel,'media');},'cancelled event closes guest actions');

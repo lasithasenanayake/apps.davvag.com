@@ -42,6 +42,7 @@
             editorStep: 'details', pickerDates: {start:'',end:'',rsvpDeadline:''}, timezones: [], templateForm: {id:null,version:0,name:'',thumbnail:'',occasion:'all',html:'',css:'',active:true,design:{accent:'#264b42',background:'#f4f9f6',font:'serif'}}, templateBuilderOpen:false, templateSearch:'', templateFilter:'all', previewWidth:'phone', pendingTemplate:null, wallet:{available:false,balance:null,owned:[]}, walletLoaded:false, designerCodes:['participation','greeting','media'], imageBusy:false,
             screen: screen, eventId: eventId, publicScreen: publicScreen, loading: true, busy: false, error: '', notice: '', session: null,
             usedTemplates: [], events: [], nextOffset: null, event: null, form: {}, templates: [], partyForm: { names: '', email: '', whatsapp: '', group: '', vip: false, plusOnes: 0, emailConsent: false },
+            occasions: [], adminSettings: null, customOccasions: [], newOccasion: '',
             party: null, selectedParty: '', csv: '', duplicatePolicy: 'reject', importPreview: null, link: '', qr: '',
             tables: [], assignments: [], guests: [], layoutRevision: 0, revision: 0, zoom: 1, planExpanded: false, dragPlanBox: '',
             sections: [], groupRules: [], activeSection: '', selectedTableId: '', nextTableNumber: 1, seatingView: 'map', seatingModal: '', confirmSeatingDelete: false, groupGuestSearch: '',
@@ -60,6 +61,7 @@
         exports.vue = {
             data: data,
             computed: {
+                canAdmin: function(){return !!(data.session&&data.session.actor&&data.session.actor.admin);},
                 filteredTemplates: function(){return personalTemplates().filter(function(t){return (!data.templateSearch||(t.name||'').toLowerCase().indexOf(data.templateSearch.toLowerCase())>=0)&&(data.templateFilter==='all'||(data.templateFilter==='free'?!(t.priceCredits>0):t.priceCredits>0));});},
                 canManageTemplates: function(){return !!(data.session&&data.session.actor);},
                 canPublishTemplate: function(){return !!(data.session&&data.session.actor&&!data.templateForm.privateOnly&&!data.templateForm.sourceTemplateId);},
@@ -92,9 +94,10 @@
                         backgroundColor: background, fontFamily: font
                     };
                 },
-                title: function () { return screen === 'template-designer' ? 'Make every invitation feel personal.' : screen === 'seating' ? 'Arrange a place for everyone.' : screen === 'dashboard' ? 'Make room for a great occasion.' : screen === 'editor' ? (data.editorStep === 'details' ? 'Tell us about your event.' : data.editorStep === 'design' ? 'Choose your invitation.' : 'Ready to invite everyone?') : screen.charAt(0).toUpperCase() + screen.slice(1); }
+                title: function () { return screen === 'admin-settings' ? 'Admin settings' : screen === 'template-designer' ? 'Make every invitation feel personal.' : screen === 'seating' ? 'Arrange a place for everyone.' : screen === 'dashboard' ? 'Make room for a great occasion.' : screen === 'editor' ? (data.editorStep === 'details' ? 'Tell us about your event.' : data.editorStep === 'design' ? 'Choose your invitation.' : 'Ready to invite everyone?') : screen.charAt(0).toUpperCase() + screen.slice(1); }
             },
             methods: {
+                saveGoogleSettings: function(){return saveAdminSettings('google');}, saveOccasions: function(){if(data.newOccasion.trim()&&!addOccasion())return Promise.resolve();return saveAdminSettings('occasions');}, addOccasion: addOccasion, occasionName: occasionName,
                 previewTemplate:previewTemplate, closeTemplatePreview:closeTemplatePreview, applyPreviewTemplate:applyPreviewTemplate, previewKeys:previewKeys, templateImage:templateImage, inspectTemplate:openTemplateEditor, newVisualTemplate:newVisualTemplate, buildVisualTemplate:buildVisualTemplate, updateDesignerCodes:updateDesignerCodes, uploadCardImage:uploadCardImage, clearCardImage:clearCardImage, templatePrice:templatePrice, isTemplateLocked:isTemplateLocked, unlockTemplate:unlockTemplate, useDesignerTemplate:useDesignerTemplate, scrollToActivity:scrollToActivity,
                 navigate: navigate, refresh: refresh, create: create, saveEvent: saveEvent, transition: transition, chooseTemplate: chooseTemplate, continueToDesign: continueToDesign, reviewInvitation: reviewInvitation, changeTimezone: changeTimezone, templateThumbnail: templateThumbnail, openTemplateEditor: openTemplateEditor, saveTemplate: saveTemplate,
                 addAgenda: function () { data.form.agenda.push({ id: randomKey(), title: '', time: '', description: '' }); },
@@ -118,7 +121,7 @@
             beforeDestroy: function () { disposed = true; clearTimeout(timer); stopCamera(); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
         exports.onReady = function () {
-        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.4.0";
+        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.5.0";
         var link = document.getElementById(id);
         if (!link) {
             link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
@@ -136,7 +139,7 @@
         function refresh() { return !publicScreen && (!data.session || !data.session.actor) ? bootstrap() : load(); }
         function bootstrap() {
             data.loading = true; data.error = '';
-            return call('events', 'Session').then(function (s) { data.session = s; data.templates = s.templates; if (!publicScreen && !s.actor) { data.error = s.identityError ? s.identityError.message : 'Sign in to DAVVAG to manage events.'; data.loading = false; return; }
+            return call('events', 'Session').then(function (s) { data.session = s; data.templates = s.templates; data.occasions=s.occasions||[{id:'wedding',label:'Wedding',active:true},{id:'birthday',label:'Birthday',active:true},{id:'business',label:'Business party',active:true},{id:'corporate',label:'Corporate gathering',active:true},{id:'ticketed',label:'Ticketed event',active:true}]; if (!publicScreen && !s.actor) { data.error = s.identityError ? s.identityError.message : 'Sign in to DAVVAG to manage events.'; data.loading = false; return; }
                 if(!publicScreen&&['editor','template-designer'].indexOf(screen)>=0)loadWallet(); if (query.get('credential')) return exchange(query.get('credential')).then(load); return load();
             }).catch(function (e) { data.error = errorMessage(e); data.loading = false; });
             document.addEventListener('visibilitychange', visibility);
@@ -147,6 +150,7 @@
             data.loading = true; data.error = '';
             var promise;
             if (publicScreen) promise = loadPublic();
+            else if(screen === 'admin-settings'){data.event=null;data.adminSettings=null;if(!data.session.actor.admin)promise=Promise.reject(new Error('Only system administrators can change Events admin settings.'));else promise=call('events','AdminSettings').then(applyAdminSettings);}
             else if (screen === 'dashboard' && !eventId) { data.event=null; promise = listEvents(0); }
             else if(screen === 'template-designer'&&!eventId){data.event=null;data.templateBuilderOpen=false;data.loading=false;return Promise.resolve();}
             else if (!eventId && screen === 'editor') { initializeEventForm(data.templates[0]);applyRequestedTemplate(); data.loading = false; return Promise.resolve(); }
@@ -156,6 +160,20 @@
         }
         function listEvents(offset) { return call('events', 'ListEvents', { offset: offset }).then(function (r) { data.events = offset ? data.events.concat(r.events) : r.events; data.nextOffset = r.nextOffset; if (r.nextOffset !== null) return listEvents(r.nextOffset); }); }
         function create() { navigate('editor', ''); }
+        function occasionName(id){var occasion=data.occasions.filter(function(o){return o.id===id;})[0];return occasion?occasion.label:id;}
+        function applyAdminSettings(settings){data.adminSettings=settings;data.customOccasions=clone(settings.occasions.filter(function(o){return !o.builtin;}));data.occasions=clone(settings.occasions);}
+        function addOccasion(){var label=data.newOccasion.trim();if(!label){data.error='Enter an occasion name.';return;}if(data.occasions.concat(data.customOccasions).some(function(o){return o.label.toLowerCase()===label.toLowerCase();})){data.error='An occasion with this name already exists.';return;}data.customOccasions.push({id:'',label:label,active:true,builtin:false});data.newOccasion='';data.error='';return true;}
+        function saveAdminSettings(section){
+            if(!data.adminSettings||!data.session.actor.admin)return Promise.resolve();
+            var input={section:section,revision:data.adminSettings.revision};
+            if(section==='google')input.google=clone(data.adminSettings.google);else input.occasions=clone(data.customOccasions);
+            return work(call('events','SaveAdminSettings',input),function(settings){
+                // Keep unsaved edits in the other panel while updating the shared revision.
+                var google=clone(data.adminSettings.google),occasions=clone(data.customOccasions);
+                applyAdminSettings(settings);if(section==='google')data.customOccasions=occasions;else data.adminSettings.google=google;
+                data.notice=section==='google'?'Google Drive settings saved. Event owners can connect from Media.':'Custom occasions saved and available for new events and templates.';
+            });
+        }
         function initializeEventForm(t) { var now = new Date(Date.now() + 7 * 86400000); var end = new Date(now.getTime() + 4 * 3600000); data.form = { title: '', occasion: t.occasion, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', start: now.toISOString().replace(/\.\d+Z$/, 'Z'), end: end.toISOString().replace(/\.\d+Z$/, 'Z'), rsvpDeadline: '', venue: '', address: '', maps: '', hosts: '', heading: t.heading, message: t.message, capacity: 100, privacy: 'private', moderation: true, nameLookup: false, gateCode: '', design: normalDesign(t.design), agenda: [], modules: { rsvp: true, seating: true, greetings: true, media: false, tickets: t.occasion === 'ticketed' }, windows: { rsvp: true, checkin: true, greetings: true, media: false, sales: true }, wallSeconds: 10, mediaMaxFiles: 10, mediaMaxBytes: 52428800 }; data.form.templateId=t.id||t.occasion+'-v1';data.form.templateVersion=t.version||1;data.form.templateSnapshot=t.html?clone(t):null;hydrateDates(); }
         function selectedTemplate() { var f=data.form;if(publicScreen&&!f.templateSnapshot)return null;if(f.templateSnapshot)return Object.assign({occasion:f.occasion,design:f.design},f.templateSnapshot);return data.templates.filter(function(t){return t.id===f.templateId&&t.version===(f.templateVersion||1);})[0] || data.templates.filter(function(t){return t.occasion===f.occasion;})[0] || null; }
         function hydrateDates() { data.pickerDates={start:localDate(data.form.start,data.form.timezone),end:localDate(data.form.end,data.form.timezone),rsvpDeadline:localDate(data.form.rsvpDeadline,data.form.timezone)};try{data.timezones=data.session&&data.session.timezones?data.session.timezones:(Intl.supportedValuesOf?Intl.supportedValuesOf('timeZone'):['UTC','Asia/Colombo','Asia/Kolkata','Asia/Dubai','Europe/London','Europe/Paris','America/New_York','America/Los_Angeles','Australia/Sydney']);}catch(e){data.timezones=['UTC'];}if(data.timezones.indexOf(data.form.timezone)<0)data.timezones.unshift(data.form.timezone);if(data.timezones.indexOf('UTC')<0)data.timezones.unshift('UTC'); }

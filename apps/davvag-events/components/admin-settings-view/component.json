@@ -1,0 +1,22 @@
+{
+  "name": "admin-settings-view",
+  "version": "1.5.1",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      },
+      {
+        "type": "mainView",
+        "location": "partial.html"
+      }
+    ],
+    "css": [
+      {
+        "type": "css",
+        "location": "screen.css"
+      }
+    ]
+  }
+}

@@ -12,11 +12,12 @@ final class Domain {
             ['corporate','Great things happen together','An inspiring gathering of people, perspectives, and possibility.','#2445a1','#f3f6ff','sans'],
             ['ticketed','Your next unforgettable experience','Discover the programme, reserve your place, and be part of it.','#6840a8','#f8f3ff','sans']
         ];$out=[];
+        foreach(AdminSettings::occasions() as $occasion)if(empty($occasion['builtin']))$defs[]=[$occasion['id'],'You are invited','Join us for a special occasion.','#264b42','#f4f9f6','serif'];
         foreach($defs as $d)$out[]=['id'=>$d[0].'-v1','occasion'=>$d[0],'version'=>1,'heading'=>$d[1],'message'=>$d[2],'design'=>['accent'=>$d[3],'background'=>$d[4],'font'=>$d[5],'cover'=>'','sections'=>['message','details','agenda','rsvp','seating','greetings','media','tickets']]];
         return InvitationTemplates::enrich($out);
     }
     public static function create($in,$owner) {
-        $occasion=Support::choice($in['occasion']??'',self::OCCASIONS);$t=self::templates()[array_search($occasion,self::OCCASIONS,true)];
+        $occasion=Support::choice($in['occasion']??'',AdminSettings::occasionIds(true));$templates=self::templates();$t=$templates[array_search($occasion,array_column($templates,'occasion'),true)];
         $id=Support::id();$e=['id'=>$id,'slug'=>'event-'.substr($id,0,12),'ownerProfile'=>$owner,'revision'=>0,'status'=>'draft','createdAt'=>Support::now(),'draftRevision'=>1,'publishedRevision'=>0,'published'=>null,'layoutRevision'=>0,
             'draft'=>['title'=>'','occasion'=>$occasion,'timezone'=>'UTC','start'=>'','end'=>'','venue'=>'','address'=>'','maps'=>'','message'=>$t['message'],'heading'=>$t['heading'],'hosts'=>'','rsvpDeadline'=>null,'privacy'=>'private','capacity'=>100,'modules'=>['rsvp'=>true,'seating'=>true,'greetings'=>true,'media'=>false,'tickets'=>$occasion==='ticketed'],'windows'=>['rsvp'=>true,'checkin'=>true,'greetings'=>true,'media'=>false,'sales'=>true],'moderation'=>true,'nameLookup'=>false,'gateHash'=>'','wallSeconds'=>10,'mediaMaxFiles'=>10,'mediaMaxBytes'=>52428800,'templateId'=>$t['id'],'templateVersion'=>1,'templateSnapshot'=>InvitationTemplates::snapshot($t),'design'=>$t['design'],'agenda'=>[]],
             'members'=>[],'groups'=>[],'parties'=>[],'guests'=>[],'tokens'=>[],'seatingSections'=>[],'tables'=>[],'assignments'=>[],'greetings'=>[],'media'=>[],'ticketTypes'=>[],'orders'=>[],'tickets'=>[],'checkins'=>[],'jobs'=>[],'providerEvents'=>[],'operations'=>[],'audit'=>[]];

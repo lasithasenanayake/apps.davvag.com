@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "resources": {
     "files": [
       {
@@ -15,7 +15,8 @@
     "serviceNamespaces": [
       "davvag_events_events",
       "davvag_events_commit",
-      "davvag_events_drive_connections"
+      "davvag_events_drive_connections",
+      "davvag_events_connection_commit"
     ],
     "methods": {
       "Session": {
@@ -81,6 +82,13 @@
         "parameters": []
       },
       "UnlockTemplate": {
+        "method": "POST"
+      },
+      "AdminSettings": {
+        "method": "GET",
+        "parameters": []
+      },
+      "SaveAdminSettings": {
         "method": "POST"
       }
     }

@@ -6,8 +6,9 @@ require_once __DIR__.'/CardDesign.php';
 final class InvitationTemplates {
     public static function enrich($templates) {
         $names=['wedding'=>'Petal & promise','birthday'=>'A little celebration','business'=>'Good company','corporate'=>'Gather & inspire','ticketed'=>'The main event'];
+        $occasions=array_column(AdminSettings::occasions(),null,'id');
         foreach($templates as &$t){
-            $t['name']=$names[$t['occasion']];$t['custom']=false;$t['active']=true;$t['priceCredits']=0;$t['thumbnail']='';
+            $t['name']=$names[$t['occasion']]??$occasions[$t['occasion']]['label'];$t['custom']=false;$t['active']=$occasions[$t['occasion']]['active']??true;$t['priceCredits']=0;$t['thumbnail']='';
             $t['html']='<article class="card '.$t['occasion'].'"><div class="halo halo-a"></div><div class="halo halo-b"></div><div class="content"><p class="eyebrow">{{heading}}</p>{{cover}}<div class="ornament">{{icon}}</div><h1>{{title}}</h1><p class="hosts">{{hosts}}</p><div class="rule"></div><p class="when">{{start}}</p><h2>{{venue}}</h2><p>{{address}}</p><p class="note">{{message}}</p></div></article>[participation][greeting][media]';
             $t['css']='*{box-sizing:border-box}body{margin:0;background:var(--background);color:var(--accent);font-family:var(--font)}.card{min-height:650px;position:relative;overflow:hidden;padding:48px 28px;text-align:center;display:grid;place-items:center;background:var(--background)}.content{position:relative;z-index:1;max-width:550px;animation:arrive 1.1s ease both}.eyebrow{font:600 12px/1.8 Arial,sans-serif;letter-spacing:.18em;text-transform:uppercase}.ornament{font-size:44px;margin:26px 0}h1{font:inherit;font-size:46px;line-height:1.12;margin:20px 0;overflow-wrap:anywhere}h2{font-size:21px;margin:14px 0}p{line-height:1.7;white-space:pre-line}.hosts{font-size:22px}.rule{width:48px;height:1px;margin:28px auto;background:currentColor}.when{font-weight:bold}.note{margin-top:28px;max-width:420px}.halo{position:absolute;width:280px;height:280px;border-radius:50%;border:1px solid currentColor;opacity:.13;animation:float 9s ease-in-out infinite alternate}.halo-a{left:-140px;top:-80px}.halo-b{right:-140px;bottom:-80px;animation-delay:-4s}.birthday .halo{border:22px dotted currentColor;opacity:.12}.business .halo{border-radius:24px;transform:rotate(30deg)}.corporate .halo{border-radius:0;border-width:20px;opacity:.07}.ticketed .content{border:1px dashed currentColor;border-radius:16px;padding:24px}.ticketed .ornament{animation:glow 2.5s ease-in-out infinite alternate}@keyframes arrive{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}@keyframes float{to{transform:translate(20px,25px) rotate(20deg)}}@keyframes glow{to{opacity:.35;transform:scale(1.15)}}';
         }unset($t);return $templates;
@@ -36,7 +37,7 @@ final class InvitationTemplates {
     public static function listing($actor=null) {
         $actor=is_array($actor)?$actor:null;$latest=[];
         foreach(self::records() as $t)if(!isset($latest[$t['id']])||$latest[$t['id']]['version']<$t['version'])$latest[$t['id']]=$t;
-        $out=[];foreach(Domain::templates() as $t)$out[]=self::present($t,$actor);
+        $out=[];foreach(Domain::templates() as $t)if($t['active'])$out[]=self::present($t,$actor);
         foreach($latest as $t)if(($t['visibility']==='market'&&!empty($t['active']))||($actor&&(string)$t['createdBy']===(string)$actor['id']))$out[]=self::present($t,$actor);
         return $out;
     }
@@ -83,7 +84,7 @@ final class InvitationTemplates {
         preg_match_all('/\{\{\s*([^{}]+?)\s*\}\}/',$html,$matches);foreach($matches[1] as $token)if(!in_array($token,$tokens,true))Support::fail('TEMPLATE_TOKEN','Unknown placeholder: '.$token);
         $design=CardDesign::normalise($in['design']??[]);
         $price=Support::integer($in['priceCredits']??0,0,1000000);
-        return ['name'=>Support::text($in['name']??'',100,true),'occasion'=>Support::choice($in['occasion']??'all',array_merge(['all'],Domain::OCCASIONS)),'heading'=>Support::text($in['heading']??'You are invited',240),'message'=>Support::text($in['message']??'',4000),'html'=>$html,'css'=>$css,'design'=>$design,'priceCredits'=>$price,'thumbnail'=>CardDesign::image($in['thumbnail']??''),'custom'=>true,'active'=>!empty($in['active'])];
+        return ['name'=>Support::text($in['name']??'',100,true),'occasion'=>Support::choice($in['occasion']??'all',array_merge(['all'],AdminSettings::occasionIds())),'heading'=>Support::text($in['heading']??'You are invited',240),'message'=>Support::text($in['message']??'',4000),'html'=>$html,'css'=>$css,'design'=>$design,'priceCredits'=>$price,'thumbnail'=>CardDesign::image($in['thumbnail']??''),'custom'=>true,'active'=>!empty($in['active'])];
     }
     public static function save($actor,$in,$credits=null) {
         if(empty($actor['id']))Support::fail('AUTH_REQUIRED','Sign in to save your templates.',401);

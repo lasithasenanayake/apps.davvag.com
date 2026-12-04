@@ -23,29 +23,34 @@ final class Http {
 }
 final class Drive {
     const SCOPE='https://www.googleapis.com/auth/drive.file';
-    public static function configured() { return getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID')&&getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_SECRET')&&getenv('DAVVAG_EVENTS_GOOGLE_REDIRECT_URI')&&getenv('DAVVAG_EVENTS_KEY_FILE'); }
+    public static function redirectUri() { return Support::baseUrl().'components/davvag-events/oauth/service/Callback'; }
+    public static function configured() { $g=AdminSettings::google();return $g['clientId']!==''&&$g['clientSecret']!==''&&$g['redirectUri']!==''&&AdminSettings::keyStatus()['ready']; }
     public static function connect($actor) {
         if(!self::configured())Support::fail('DRIVE_SETUP','Configure the Google web client, redirect URI, and private encryption key.',503);Support::key();
-        $redirect=getenv('DAVVAG_EVENTS_GOOGLE_REDIRECT_URI');$expected=Support::baseUrl().'components/davvag-events/oauth/service/Callback';
+        $google=AdminSettings::google(null,true);$redirect=$google['redirectUri'];$expected=self::redirectUri();
         if($redirect!==$expected)Support::fail('DRIVE_REDIRECT','Register this exact OAuth redirect URI: '.$expected,503);
-        $state=Support::secret();$_SESSION['davvag_events_oauth']=['hash'=>hash('sha256',$state),'owner'=>$actor['id'],'tenant'=>(string)DATASTORE_DOMAIN,'expires'=>time()+600];
-        return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query(['client_id'=>getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID'),'redirect_uri'=>$redirect,'response_type'=>'code','scope'=>self::SCOPE,'access_type'=>'offline','prompt'=>'consent','state'=>$state]);
+        $state=Support::secret();$_SESSION['davvag_events_oauth']=['hash'=>hash('sha256',$state),'owner'=>$actor['id'],'tenant'=>(string)DATASTORE_DOMAIN,'client'=>hash('sha256',$google['clientId'].'|'.$google['clientSecret']),'expires'=>time()+600];
+        return 'https://accounts.google.com/o/oauth2/v2/auth?'.http_build_query(['client_id'=>$google['clientId'],'redirect_uri'=>$redirect,'response_type'=>'code','scope'=>self::SCOPE,'access_type'=>'offline','prompt'=>'consent','state'=>$state]);
     }
     public static function callback($actor,$in) {
         $saved=$_SESSION['davvag_events_oauth']??null;unset($_SESSION['davvag_events_oauth']);
         if(!$saved||$saved['expires']<time()||$saved['owner']!==$actor['id']||$saved['tenant']!==(string)DATASTORE_DOMAIN||!hash_equals($saved['hash'],hash('sha256',$in['state']??'')))Support::fail('OAUTH_STATE','The Google connection request expired. Start again.',403);
         if(!empty($in['error']))Support::fail('OAUTH_DENIED','Google connection was not approved.',409);
-        $data=Http::json('POST','https://oauth2.googleapis.com/token',http_build_query(['code'=>Support::text($in['code']??'',4096,true),'client_id'=>getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID'),'client_secret'=>getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_SECRET'),'redirect_uri'=>getenv('DAVVAG_EVENTS_GOOGLE_REDIRECT_URI'),'grant_type'=>'authorization_code']),['Content-Type: application/x-www-form-urlencoded']);
-        $c=Store::connection($actor['id']);$old=isset($c['state']['credentials'])?Support::decrypt($c['state']['credentials']):[];
+        $google=AdminSettings::google(null,true);
+        if(($saved['client']??'')!==hash('sha256',$google['clientId'].'|'.$google['clientSecret']))Support::fail('OAUTH_STATE','Google settings changed. Start the connection again.',409);
+        $data=Http::json('POST','https://oauth2.googleapis.com/token',http_build_query(['code'=>Support::text($in['code']??'',4096,true),'client_id'=>$google['clientId'],'client_secret'=>$google['clientSecret'],'redirect_uri'=>$google['redirectUri'],'grant_type'=>'authorization_code']),['Content-Type: application/x-www-form-urlencoded']);
+        $c=Store::connection($actor['id']);$old=isset($c['state']['credentials'])&&($c['state']['clientId']??getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID'))===$google['clientId']?Support::decrypt($c['state']['credentials']):[];
         if(empty($data['refresh_token']))$data['refresh_token']=$old['refresh_token']??null;
         if(empty($data['refresh_token'])||empty($data['access_token'])||!in_array(self::SCOPE,explode(' ',$data['scope']??''),true))Support::fail('OAUTH_SCOPE','Google did not grant offline Drive file access. Reconnect.',409);
-        $data['expiresAt']=time()+(int)($data['expires_in']??3600)-60;$c['state']['credentials']=Support::encrypt($data);$c['state']['status']='connected';Store::saveConnection($c);return ['status'=>'connected'];
+        $data['expiresAt']=time()+(int)($data['expires_in']??3600)-60;$c['state']['credentials']=Support::encrypt($data);$c['state']['clientId']=$google['clientId'];$c['state']['status']='connected';Store::saveConnection($c);return ['status'=>'connected'];
     }
     public static function access(&$c) {
         if(($c['state']['status']??'')!=='connected')Support::fail('DRIVE_RECONNECT','The host must reconnect Google Drive.',503);
+        $google=AdminSettings::google(null,true);
+        if(($c['state']['clientId']??getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID'))!==$google['clientId'])Support::fail('DRIVE_RECONNECT','Google settings changed. The host must reconnect Google Drive.',503);
         $data=Support::decrypt($c['state']['credentials']);
         if(($data['expiresAt']??0)<time()){
-            $response=Http::send('POST','https://oauth2.googleapis.com/token',http_build_query(['client_id'=>getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_ID'),'client_secret'=>getenv('DAVVAG_EVENTS_GOOGLE_CLIENT_SECRET'),'refresh_token'=>$data['refresh_token'],'grant_type'=>'refresh_token']),['Content-Type: application/x-www-form-urlencoded']);
+            $response=Http::send('POST','https://oauth2.googleapis.com/token',http_build_query(['client_id'=>$google['clientId'],'client_secret'=>$google['clientSecret'],'refresh_token'=>$data['refresh_token'],'grant_type'=>'refresh_token']),['Content-Type: application/x-www-form-urlencoded']);
             if($response['status']<200||$response['status']>=300){if(in_array($response['data']['error']??'',['invalid_grant','invalid_client'],true)){$c['state']['status']='reconnect';Store::saveConnection($c);}Support::fail('PROVIDER_RETRY','Google token refresh failed. Retry, or reconnect if authorization expired.',503);}
             $next=$response['data'];if(empty($next['access_token']))Support::fail('PROVIDER_RETRY','Google returned an incomplete token response.',503);
             $data=array_merge($data,$next);$data['expiresAt']=time()+(int)($next['expires_in']??3600)-60;$c['state']['credentials']=Support::encrypt($data);Store::saveConnection($c);
