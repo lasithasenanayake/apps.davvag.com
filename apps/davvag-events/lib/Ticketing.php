@@ -3,8 +3,14 @@ namespace davvag_events;
 
 final class Ticketing {
     public static function type(&$e,$in) {
+        OccasionRules::event($e);
         $id=$in['typeId']??Support::id();$currency=strtoupper(Support::text($in['currency']??'',3,true));if(!preg_match('/^[A-Z]{3}$/D',$currency))Support::fail('CURRENCY','Configure an ISO currency code.');
         $t=['id'=>$id,'name'=>Support::text($in['name']??'',120,true),'price'=>Support::integer($in['price']??0,0,99999999),'currency'=>$currency,'capacity'=>Support::integer($in['capacity']??1,1,1000),'limit'=>Support::integer($in['limit']??6,1,20),'start'=>Support::instant($in['start']??''),'end'=>Support::instant($in['end']??'')];
+        $d=OccasionRules::snapshot($e);if(empty($d['legacyAdmission'])){
+            if($d['admissionType']==='invite_only')Support::fail('INVITATION_ONLY','Use personal invitations and RSVP for invites-only events.',403);
+            if($t['price']>0&&$d['admissionType']!=='paid')Support::fail('ADMISSION_PRICE','Choose Paid admission before creating a positive-price ticket.');
+        }
+        if($t['price']>0)HostAccess::requireFeature($e['ownerProfile'],'paid_event');
         if($t['end']<=$t['start'])Support::fail('DATE','Sale end must follow sale start.');
         if(self::typeUsed($e,$id)>$t['capacity'])Support::fail('CAPACITY','This type has more allocations than the new capacity.',409);
         foreach($e['ticketTypes'] as $i=>$old)if($old['id']===$id){$e['ticketTypes'][$i]=$t;return $t;}$e['ticketTypes'][]=$t;return $t;
@@ -14,10 +20,12 @@ final class Ticketing {
         foreach($e['orders'] as $o)if($o['typeId']===$type&&$o['id']!==$except&&in_array($o['status'],['holding','checkout'],true)&&$o['expires']>Support::now())$n+=count($o['attendees']);return $n;
     }
     public static function order(&$e,$in,$partyId=null) {
-        Domain::window($e,'sales');$operation=Support::text($in['operation']??'',80,true);
+        OccasionRules::sales($e,$partyId);Domain::window($e,'sales');$operation=Support::text($in['operation']??'',80,true);
         if(!preg_match('/^[a-zA-Z0-9_-]{16,80}$/D',$operation))Support::fail('IDEMPOTENCY','Supply a stable operation key.');
         foreach($e['orders'] as $o)if($o['operation']===$operation){$sessionHash=$_SESSION['davvag_events_orders'][$e['id']][$o['id']]??'';if(($partyId!==null&&$o['partyId']!==$partyId)||($partyId===null&&!hash_equals($o['retrievalHash'],$sessionHash)))Support::fail('ORDER','Order access denied.',403);return $o;}
         $type=null;foreach($e['ticketTypes'] as $t)if($t['id']===($in['typeId']??''))$type=$t;if(!$type)Support::fail('TYPE','Ticket type not found.',404);
+        $rules=OccasionRules::snapshot($e,true);if(empty($rules['legacyAdmission'])&&$rules['admissionType']==='free'&&$type['price']>0)Support::fail('ADMISSION_PRICE','Free admission cannot charge money.');
+        if($type['price']>0)HostAccess::requireFeature($e['ownerProfile'],'paid_event');
         if(Support::now()<$type['start']||Support::now()>$type['end'])Support::fail('SALE_WINDOW','This ticket type is not on sale.',409);
         $names=$in['attendees']??[];if(!is_array($names)||count($names)<1||count($names)>$type['limit'])Support::fail('ORDER_LIMIT','Enter attendees within the ticket limit.');
         if(self::typeUsed($e,$type['id'])+count($names)>$type['capacity']||Domain::occupancy($e)+count($names)>$e['published']['capacity'])Support::fail('SOLD_OUT','These tickets are no longer available.',409);

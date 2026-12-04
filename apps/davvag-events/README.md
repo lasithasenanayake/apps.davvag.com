@@ -145,3 +145,7 @@ node --test davvag-core/localhost/apps/davvag-events/tests/workspace-privacy.tes
 ```
 
 The DOM test requires the `jsdom` dependency declared in `tests/package.json`. Run the narrow `bin/install-template-designer.php` installer after deployment so `web_user` has SaveTemplate, TemplateWallet, and UnlockTemplate method grants; the service enforces creator ownership and private-copy restrictions independently of framework grants. No event, template-library, schema, or credit records are migrated by this code update.
+
+## Event, Greeting and host access (1.9.0)
+
+See [occasion and feature access](docs/occasion-access.md) for the new workflows, protected host-tier source, credit recovery, endpoint mapping and compatibility policy. See [observed verification](docs/verification-1.9.md) for exact commands, passing checks and the source-download deployment blocker. New fields and entitlements are additive; no schema migration or second wallet is introduced.

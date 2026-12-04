@@ -1,0 +1,6 @@
+RewriteEngine On
+# DAVVAG Events only: PHP handlers must execute through service routes, never download as files.
+RewriteRule ^davvag-events/[^/]+/file/.*\.(?:php[0-9]?|phtml|phar)(?:/.*)?$ - [F,L,NC]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^(.*)$ index.php [QSA,L]

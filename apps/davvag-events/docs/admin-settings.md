@@ -45,3 +45,7 @@ The two settings forms save independently and preserve unsaved edits in the othe
 - All 16 route templates compile/render with the installed Vue 2.0.3. Syntax, descriptor, and existing editor/template/privacy checks pass.
 
 The browser access host was unavailable, so live browser layout inspection was not completed. No real Google connection, email, payment, or upload was initiated.
+
+## Host access and feature credits (1.9.0)
+
+The access section uses the same tenant settings CAS revision as existing sections. Both host tiers are permitted and features Included by default, with feature credit billing disabled. Per-tier options are included, credits or unavailable; enabled=false blocks new use globally. Assignments use distinct protected per-profile connection records with their own revisions, resolved from sysadmin-only exact profile-ID lookup. Purchases do not assign a Paid tier. See [policy and entitlement behavior](occasion-access.md) and [verification and deployment blocker](verification-1.9.md).

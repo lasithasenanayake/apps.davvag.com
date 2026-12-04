@@ -83,3 +83,7 @@ Each HTTP handler lives in the service file declared by its own component descri
 
 
 Templates use creator-owned version records with explicit private/market visibility. Derived copies store sourceTemplateId/sourceTemplateVersion and immutable privateOnly provenance. Private templates are excluded from other profiles? catalogue and direct-ID selection. Existing legacy records retain their original creator and market visibility. No schema migration is needed.
+
+## Occasion rules and host policy (1.9.0)
+
+OccasionRules handles snapshot-specific type, admission, conditional readiness, compatibility and protected join projections. HostAccess centralizes bounded profile tier records, policy evaluation and shared CREDIT entitlements; positive posted spends are the durable authorization source, without a cross-database commit dependency. Zero grants use the existing protected connection CAS store. Domain, ticketing, seating, media and vector-template helpers enforce these checks. See [detailed mapping and legacy policy](occasion-access.md).

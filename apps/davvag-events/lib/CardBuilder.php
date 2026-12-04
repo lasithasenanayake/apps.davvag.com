@@ -4,7 +4,7 @@ require_once __DIR__.'/CardArt.php';
 
 /** Editable block documents compile to the same restricted HTML/CSS as other cards. */
 final class CardBuilder {
-    const FIELDS=['title','hosts','heading','message','venue','address','start','end','rsvpDeadline','timezone'];
+    const FIELDS=['title','hosts','sender','recipient','heading','message','venue','address','start','end','rsvpDeadline','timezone'];
     public static function normalise($input) {
         if(is_array($input)&&($input['version']??null)===2)return CardArt::normalise($input);
         if(!is_array($input)||($input['version']??null)!==1||!isset($input['blocks'])||!is_array($input['blocks'])||count($input['blocks'])>32)Support::fail('CARD_BUILDER','Use a valid card document with up to 32 blocks.');

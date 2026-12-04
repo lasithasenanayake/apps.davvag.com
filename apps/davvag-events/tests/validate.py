@@ -21,9 +21,9 @@ for name,entry in manifest['components'].items():
             assert re.search(r'public function '+phpname+r'\(',block),phpname
             if settings['method']=='GET':assert 'parameters' in settings
             checks+=1
-for path in app.rglob('*.json'):json.loads(path.read_text(encoding='utf-8-sig'));checks+=1
-for path in app.rglob('*.js'):subprocess.run(['node','--check',str(path)],check=True,capture_output=True);checks+=1
-for path in app.rglob('*.php'):subprocess.run(['C:/xampp/php/php.exe','-d','xdebug.mode=off','-l',str(path)],check=True,capture_output=True);checks+=1
+for path in (p for p in app.rglob('*.json') if 'node_modules' not in p.parts):json.loads(path.read_text(encoding='utf-8-sig'));checks+=1
+for path in (p for p in app.rglob('*.js') if 'node_modules' not in p.parts):subprocess.run(['node','--check',str(path)],check=True,capture_output=True);checks+=1
+for path in (p for p in app.rglob('*.php') if 'node_modules' not in p.parts):subprocess.run(['C:/xampp/php/php.exe','-d','xdebug.mode=off','-l',str(path)],check=True,capture_output=True);checks+=1
 assert (app/'assets'/manifest['description']['icon']).is_file()
 assert set(manifest['dependencies'])=={'apps','schemas','workflows','plugins','php-extensions'}
 print(f'{checks} descriptor, resource, JSON, PHP, and JavaScript checks passed.')

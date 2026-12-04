@@ -67,5 +67,12 @@ try{
     rejectAdmin('OAUTH_STATE',function()use($params){Drive::callback(['id'=>'101'],['state'=>$params['state'],'code'=>'fixture-code']);});rejectAdmin('DRIVE_RECONNECT',function()use(&$c){Drive::access($c);});
     putenv('DAVVAG_EVENTS_KEY_FILE');$saved=AdminSettings::save(['revision'=>5,'section'=>'occasions','occasions'=>[$o]]);checkAdmin(!$saved['google']['keyReady']&&$saved['revision']===6,'Occasions can be saved without a configured encryption key');
     rejectAdmin('SETUP',function()use($google){AdminSettings::save(['revision'=>6,'section'=>'google','google'=>$google]);});
+    $host=\davvag_events\HostAccess::searchProfiles(['search'=>'101'])['profiles'][0];
+    checkAdmin($host['id']==='101'&&$host['tier']==='free'&&$host['revision']===0,'Bounded sysadmin profile lookup defaults to Free');
+    $tier=\davvag_events\HostAccess::assignTier(['profileId'=>'101','tier'=>'paid','revision'=>0]);
+    checkAdmin($tier['revision']===1&&\davvag_events\HostAccess::tier('101')==='paid','App-local host tier persists in its protected per-profile record');
+    rejectAdmin('CONFLICT',function(){\davvag_events\HostAccess::assignTier(['profileId'=>'101','tier'=>'free','revision'=>0]);});
+    Auth::$group='web_user';rejectAdmin('FORBIDDEN',function(){\davvag_events\HostAccess::assignTier(['profileId'=>'101','tier'=>'free','revision'=>1]);});
+    rejectAdmin('FORBIDDEN',function(){\davvag_events\HostAccess::searchProfiles(['search'=>'101']);});Auth::$group='sysadmin';
     echo $checks.' admin settings checks passed.'.PHP_EOL;
 }finally{Http::testTransport(null);foreach($original as $k=>$v)putenv($v===false?$k:$k.'='.$v);unlink($key);}

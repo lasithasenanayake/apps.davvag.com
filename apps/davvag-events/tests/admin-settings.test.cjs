@@ -57,7 +57,7 @@ test('missing encryption key disables Google save while custom occasion save rem
 test('custom occasions appear in the event editor and template designer; disabled occasions are hidden',async t=>{
     for(const screen of ['editor','template-editor']){
         const h=await mount(t,screen);if(screen==='template-editor'){await settle();}
-        const occasionSelect=[...h.document.querySelectorAll('label')].find(l=>l.textContent.startsWith('Occasion')).querySelector('select');
+        const occasionSelect=[...h.document.querySelectorAll('label')].find(l=>l.textContent.startsWith('Occasion')&&l.querySelector('select')).querySelector('select');
         const labels=[...occasionSelect.options].map(o=>o.textContent);assert.ok(labels.includes('Anniversary'));assert.equal(labels.includes('Retired occasion'),false);assert.deepEqual(h.errors,[]);
     }
 });

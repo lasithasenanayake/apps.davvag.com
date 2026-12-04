@@ -15,7 +15,8 @@
     "serviceNamespaces": [
       "davvag_events_events",
       "davvag_events_commit",
-      "davvag_events_rate"
+      "davvag_events_rate",
+      "davvag_events_drive_connections"
     ],
     "methods": {
       "Types": {

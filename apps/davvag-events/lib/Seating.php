@@ -21,6 +21,7 @@ final class Seating {
         }
     }
     public static function saveTable(&$e,$in) {
+        OccasionRules::seating($e,!empty($in['delete']));
         self::revision($e,$in);$id=$in['tableId']??Support::id();$old=null;$index=null;
         foreach($e['tables'] as $i=>$table)if($table['id']===$id){$old=$table;$index=$i;break;}
         if(isset($in['tableId'])&&!$old)Support::fail('TABLE','This table or row is no longer available.',404);
@@ -47,6 +48,7 @@ final class Seating {
         foreach($e['operations'] as $op)if($op['key']===$key)return ['key'=>$key,'result'=>$op['result']];return ['key'=>$key,'result'=>null];
     }
     public static function addTables(&$e,$in) {
+        OccasionRules::seating($e);
         self::revision($e,$in);$op=self::operation($e,$in,'tables');if($op['result']!==null)return $op['result'];$count=Support::integer($in['count']??1,1,20);$number=Support::integer($in['number']??self::nextNumber($e),1,9999);$created=[];
         if(count($e['tables'])+$count>100)Support::fail('LIMIT','This would exceed 100 tables and rows.',409);
         for($i=0;$i<$count;$i++){$slot=count($e['tables']);$data=$in;$data['layoutRevision']=$e['layoutRevision'];$data['number']=$number+$i;if($count>1||empty($in['label']))$data['label']='Table '.($number+$i);$data['x']=240+($slot%5)*340;$data['y']=240+(int)floor($slot/5)*310;$created[]=self::saveTable($e,$data)['id'];}
@@ -54,6 +56,7 @@ final class Seating {
     }
     public static function rowLabel($number) { $out='';for($n=$number+1;$n>0;$n=(int)floor(($n-1)/26))$out=chr(65+(($n-1)%26)).$out;return $out; }
     public static function addRows(&$e,$in) {
+        OccasionRules::seating($e);
         self::revision($e,$in);$op=self::operation($e,$in,'rows');if($op['result']!==null)return $op['result'];$rows=Support::integer($in['rows']??4,1,30);$seats=Support::integer($in['seatsPerRow']??10,1,30);$start=Support::integer($in['startNumber']??1,1,99999);$first=strtoupper(Support::text($in['firstRow']??'A',2,true));if(!preg_match('/^[A-Z]{1,2}$/D',$first))Support::fail('ROW','Use letters such as A or AA for the first row.');$offset=0;foreach(str_split($first) as $letter)$offset=$offset*26+ord($letter)-64;$offset--; $numbering=Support::choice($in['numbering']??'perRow',['perRow','continuous']);$section=Support::text($in['sectionId']??'',40);self::section($e,$section);
         if(count($e['tables'])+$rows>100||$rows*$seats>1000)Support::fail('LIMIT','Choose a smaller seat plan. Up to 100 rows/tables and 1,000 new seats are supported.',409);
         $baseY=180;foreach($e['tables'] as $table)$baseY=max($baseY,$table['y']+280);$ids=[];
@@ -62,6 +65,7 @@ final class Seating {
         }$result=['created'=>$rows,'seats'=>$rows*$seats,'ids'=>$ids];$e['operations'][]=['key'=>$op['key'],'result'=>$result,'at'=>Support::now()];return $result;
     }
     public static function saveSection(&$e,$in) {
+        OccasionRules::seating($e);
         self::revision($e,$in);$sections=self::sections($e);$id=$in['sectionId']??Support::id();$index=null;foreach($sections as $i=>$section)if($section['id']===$id)$index=$i;
         if(isset($in['sectionId'])&&$index===null)Support::fail('SECTION','Section not found.',404);
         if(!empty($in['delete'])){if($index===null)Support::fail('SECTION','Choose an existing section to remove.',404);foreach($e['tables'] as $table)if(($table['sectionId']??'')===$id&&empty($in['moveToUnsectioned']))Support::fail('SECTION_OCCUPIED','Confirm moving this section\'s tables and rows to Unsectioned.',409);foreach($e['tables'] as &$table)if(($table['sectionId']??'')===$id)$table['sectionId']='';unset($table);foreach($e['groups'] as &$group)if(($group['sectionId']??'')===$id)$group['sectionId']='';unset($group);array_splice($sections,$index,1);}
@@ -69,6 +73,7 @@ final class Seating {
         $e['seatingSections']=$sections;$e['layoutRevision']++;return ['saved'=>true];
     }
     public static function saveGroup(&$e,$in) {
+        OccasionRules::seating($e);
         self::revision($e,$in);$id=$in['groupId']??Support::id();$index=null;$old=null;foreach($e['groups'] as $i=>$group)if($group['id']===$id){$index=$i;$old=$group;break;}
         if(isset($in['groupId'])&&$index===null)Support::fail('GROUP','Guest group not found.',404);$original=$old['label']??Support::text($in['originalLabel']??'',100);$label=Support::text($in['label']??'',100,true);$section=Support::text($in['sectionId']??'',40);self::section($e,$section);$members=$in['guestIds']??[];
         if(!is_array($members)||count($members)>1000||count(array_unique($members))!==count($members))Support::fail('GROUP','Choose valid attendees for this group.');foreach($members as $guest)Domain::guestIndex($e,$guest);
@@ -87,11 +92,13 @@ final class Seating {
         $groups=[];foreach($e['groups'] as $group){if(isset($groups[mb_strtolower($group['label'])]))Support::fail('GROUP','Duplicate guest group.',409);$groups[mb_strtolower($group['label'])]=true;if(($group['sectionId']??'')!==''&&!isset($sections[$group['sectionId']]))Support::fail('GROUP','A group refers to a missing seating section.',409);}
     }
     public static function assign(&$e,$in) {
+        OccasionRules::seating($e,empty($in['seatId']));
         self::revision($e,$in);$guest=$e['guests'][Domain::guestIndex($e,$in['guestId']??'')];$seat=$in['seatId']??'';
         foreach($e['assignments'] as $a){if($a['guestId']===$guest['id']&&$a['locked']&&empty($in['unlock']))Support::fail('LOCKED','Unlock this guest\'s current seat before moving them.',409);if($a['seatId']===$seat&&$a['guestId']!==$guest['id'])Support::fail('SEAT_TAKEN','This seat is already assigned. Choose another seat.',409);}
         $e['assignments']=array_values(array_filter($e['assignments'],function($a)use($guest){return $a['guestId']!==$guest['id'];}));if($seat!=='')$e['assignments'][]=['seatId'=>$seat,'guestId'=>$guest['id'],'locked'=>!empty($in['locked'])];Domain::assertInvariants($e);return ['assigned'=>$seat!==''];
     }
     public static function plan($e,$in) {
+        OccasionRules::seating($e);
         $globalSplit=!empty($in['allowSplit']);$groups=[];$occupied=[];$guestTable=[];$tableBySeat=[];$assigned=[];
         foreach($e['tables'] as $table)foreach($table['seats'] as $seat)$tableBySeat[$seat['id']]=$table['id'];foreach($e['assignments'] as $a){$occupied[$a['seatId']]=$a['guestId'];$assigned[$a['guestId']]=true;$guestTable[$a['guestId']]=$tableBySeat[$a['seatId']]??null;}
         $preferences=[];foreach($e['groups'] as $group)$preferences[mb_strtolower($group['label'])]=$group;

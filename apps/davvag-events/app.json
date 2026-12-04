@@ -116,7 +116,7 @@
   "description": {
     "title": "DAVVAG Events",
     "author": "DAVVAG",
-    "version": "1.8.0",
+    "version": "1.9.1",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -172,6 +172,10 @@
         {
           "name": "My templates",
           "path": "template-designer"
+        },
+        {
+          "name": "Admin settings",
+          "path": "admin-settings"
         }
       ]
     }

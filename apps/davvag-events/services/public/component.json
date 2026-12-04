@@ -50,6 +50,9 @@
           "offset",
           "name"
         ]
+      },
+      "Join": {
+        "method": "POST"
       }
     }
   },

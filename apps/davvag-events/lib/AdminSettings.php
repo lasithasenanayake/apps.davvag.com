@@ -34,7 +34,7 @@ final class AdminSettings {
     }
     public static function view($record=null) {
         self::authorize();$record=$record??self::record();$google=self::google($record);$key=self::keyStatus();
-        return ['revision'=>(int)$record['revision'],'occasions'=>self::occasions($record),'fonts'=>Fonts::catalogue($record,true),'google'=>[
+        return ['access'=>HostAccess::policy($record),'featureRegistry'=>HostAccess::registry(),'revision'=>(int)$record['revision'],'occasions'=>self::occasions($record),'fonts'=>Fonts::catalogue($record,true),'google'=>[
             'clientId'=>$google['clientId'],'clientSecret'=>'','hasSecret'=>$google['clientSecret']!=='','redirectUri'=>Drive::redirectUri(),
             'expectedRedirectUri'=>Drive::redirectUri(),'source'=>$google['source'],'keyReady'=>$key['ready'],'keyMessage'=>$key['message'],
             'configured'=>$google['clientId']!==''&&$google['clientSecret']!==''&&$google['redirectUri']===Drive::redirectUri()&&$key['ready']]];
@@ -42,8 +42,9 @@ final class AdminSettings {
     public static function save($in) {
         $user=self::authorize();$record=self::record();
         if(Support::integer($in['revision']??-1,0,2147483647)!==(int)$record['revision'])Support::fail('CONFLICT','Admin settings changed. Refresh before saving.',409);
-        $section=Support::choice($in['section']??'',['google','occasions','fonts']);
-        if($section==='fonts')Fonts::updateSystem($record,$in);
+        $section=Support::choice($in['section']??'',['google','occasions','fonts','access']);
+        if($section==='access')$record['state']['access']=HostAccess::validate($in['access']??null);
+        elseif($section==='fonts')Fonts::updateSystem($record,$in);
         elseif($section==='google'){
             $input=$in['google']??[];$old=self::google($record);
             $id=Support::text($input['clientId']??'',250,true);

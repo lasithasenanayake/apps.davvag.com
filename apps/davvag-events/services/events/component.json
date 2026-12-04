@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "resources": {
     "files": [
       {
@@ -16,7 +16,8 @@
       "davvag_events_events",
       "davvag_events_commit",
       "davvag_events_drive_connections",
-      "davvag_events_connection_commit"
+      "davvag_events_connection_commit",
+      "profile"
     ],
     "methods": {
       "Session": {
@@ -96,6 +97,25 @@
         "parameters": [
           "fontId"
         ]
+      },
+      "FeatureAccess": {
+        "method": "GET",
+        "parameters": []
+      },
+      "UnlockFeature": {
+        "method": "POST"
+      },
+      "HostProfiles": {
+        "method": "GET",
+        "parameters": [
+          "search"
+        ]
+      },
+      "SaveHostTier": {
+        "method": "POST"
+      },
+      "ValidateDesign": {
+        "method": "POST"
       }
     }
   },

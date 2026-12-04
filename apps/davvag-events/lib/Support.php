@@ -102,7 +102,7 @@ final class Store {
     }
     public static function mutate($id,$actor,$op,$callback,$expected=null) {
         $e=self::load($id);Identity::authorize($e,$actor,$op);if($expected!==null&&(int)$expected!==$e['revision'])Support::fail('CONFLICT','This view is stale. Refresh before saving.',409);
-        $rev=$e['revision'];$value=$callback($e);self::save($e,$rev,$actor['id'],$op);return ['event'=>$e,'value'=>$value];
+        $rev=$e['revision'];if(in_array($op,['guests','checkin','moderate'],true))OccasionRules::event($e);$value=$callback($e);self::save($e,$rev,$actor['id'],$op);return ['event'=>$e,'value'=>$value];
     }
     public static function limit($id,$action,$max=30) {
         $key=hash('sha256',DATASTORE_DOMAIN.'|'.$id.'|'.$action.'|'.($_SERVER['REMOTE_ADDR']??'cli'));

@@ -1,6 +1,6 @@
 {
   "name": "event-style",
-  "version": "1.8.0",
+  "version": "1.9.1",
   "resources": {
     "js": [
       {
@@ -11,6 +11,9 @@
       },
       {
         "location": "card-art-presets.js"
+      },
+      {
+        "location": "guest-import.js"
       },
       {
         "location": "events-ui.js"

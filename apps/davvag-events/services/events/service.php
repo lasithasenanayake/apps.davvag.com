@@ -4,10 +4,15 @@ namespace davvag_events;
 require_once dirname(__DIR__,2).'/lib/bootstrap.php';
 
 final class EventService extends Service {
+    public function getFeatureAccess($req,$res) {return $this->run($req,$res,function($in){return HostAccess::view(Identity::actor());});}
+    public function postUnlockFeature($req,$res) {return $this->run($req,$res,function($in){return HostAccess::unlock(Identity::actor(),$in);},true);}
+    public function getHostProfiles($req,$res) {return $this->run($req,$res,function($in){return HostAccess::searchProfiles($in);});}
+    public function postSaveHostTier($req,$res) {return $this->run($req,$res,function($in){return HostAccess::assignTier($in);},true);}
+    public function postValidateDesign($req,$res) {return $this->run($req,$res,function($in){$a=Identity::actor();if(empty($in['eventId']))$e=Domain::create($in,$a['id']);else{$e=Store::load($in['eventId']);Identity::authorize($e,$a,'edit');Domain::edit($e,$in);}OccasionRules::ready($e);return ['ready'=>true];},true);}
     public function getSystemFont($req,$res) { return $this->run($req,$res,function($in){return ['font'=>Fonts::get($in['fontId']??'')];}); }
     public function getAdminSettings($req,$res) { return $this->run($req,$res,function($in){return AdminSettings::view();}); }
     public function postSaveAdminSettings($req,$res) { return $this->run($req,$res,function($in){return AdminSettings::save($in);},true); }
-    public function getSession($req,$res) { return $this->run($req,$res,function($in){$actor=null;$identityError=null;try{$actor=Identity::actor();}catch(Fault $f){if(!in_array($f->reason,['AUTH_REQUIRED','PROFILE_REQUIRED'],true))throw $f;$identityError=['code'=>$f->reason,'message'=>$f->getMessage()];}return ['csrf'=>Identity::csrfToken(),'actor'=>$actor,'identityError'=>$identityError,'occasions'=>AdminSettings::occasions(),'fonts'=>$actor?Fonts::catalogue():[],'timezones'=>\DateTimeZone::listIdentifiers(),'templates'=>InvitationTemplates::listing($actor),'setup'=>['drive'=>(bool)Drive::configured(),'stripe'=>(bool)Stripe::configured(),'smtp'=>is_file(TENANT_RESOURCE_LOCATION.'/global/config/emailsmtp.conf')]];}); }
+    public function getSession($req,$res) { return $this->run($req,$res,function($in){$actor=null;$identityError=null;try{$actor=Identity::actor();}catch(Fault $f){if(!in_array($f->reason,['AUTH_REQUIRED','PROFILE_REQUIRED'],true))throw $f;$identityError=['code'=>$f->reason,'message'=>$f->getMessage()];}return ['csrf'=>Identity::csrfToken(),'actor'=>$actor,'hostAccess'=>$actor?HostAccess::view($actor):null,'identityError'=>$identityError,'occasions'=>AdminSettings::occasions(),'fonts'=>$actor?Fonts::catalogue():[],'timezones'=>\DateTimeZone::listIdentifiers(),'templates'=>InvitationTemplates::listing($actor),'setup'=>['drive'=>(bool)Drive::configured(),'stripe'=>(bool)Stripe::configured(),'smtp'=>is_file(TENANT_RESOURCE_LOCATION.'/global/config/emailsmtp.conf')]];}); }
     public function postSaveTemplate($req,$res) { return $this->run($req,$res,function($in){return InvitationTemplates::save(Identity::actor(),$in);},true); }
     public function getTemplateWallet($req,$res) { return $this->run($req,$res,function($in){
         $a=Identity::actor();$used=array_values(InvitationTemplates::used($a));

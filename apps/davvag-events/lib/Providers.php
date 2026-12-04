@@ -108,7 +108,7 @@ final class Media {
     }
     public static function path($name) { if(!preg_match('/^[a-f0-9]{32}\.stage$/D',$name))Support::fail('UPLOAD','Invalid staging reference.',400);return self::root().DIRECTORY_SEPARATOR.$name; }
     public static function ingest(&$e,$party,$file,$in) {
-        Domain::window($e,'media');if(empty($in['consent']))Support::fail('CONSENT','Consent is required to share this media.');
+        Domain::window($e,'media');HostAccess::requireFeature($e['ownerProfile'],'guest_media');if(empty($in['consent']))Support::fail('CONSENT','Consent is required to share this media.');
         $c=Store::connection($e['ownerProfile']);if(($c['state']['status']??'')!=='connected')Support::fail('DRIVE_RECONNECT','The host needs to reconnect Google Drive.',503);
         $max=$e['published']['mediaMaxBytes'];if(!$file||($file['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($file['tmp_name']))Support::fail('UPLOAD','Upload failed. Check the file and PHP upload limits.');
         $size=filesize($file['tmp_name']);if($size<1||$size>$max)Support::fail('FILE_SIZE','This file exceeds the event upload limit.');

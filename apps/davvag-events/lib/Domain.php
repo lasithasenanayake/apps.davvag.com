@@ -17,23 +17,27 @@ final class Domain {
         return InvitationTemplates::enrich($out);
     }
     public static function create($in,$owner) {
+        HostAccess::assertHost($owner);
         $occasion=Support::choice($in['occasion']??'',AdminSettings::occasionIds(true));$templates=self::templates();$t=$templates[array_search($occasion,array_column($templates,'occasion'),true)];
         $id=Support::id();$e=['id'=>$id,'slug'=>'event-'.substr($id,0,12),'ownerProfile'=>$owner,'revision'=>0,'status'=>'draft','createdAt'=>Support::now(),'draftRevision'=>1,'publishedRevision'=>0,'published'=>null,'layoutRevision'=>0,
-            'draft'=>['title'=>'','occasion'=>$occasion,'timezone'=>'UTC','start'=>'','end'=>'','venue'=>'','address'=>'','maps'=>'','message'=>$t['message'],'heading'=>$t['heading'],'hosts'=>'','rsvpDeadline'=>null,'privacy'=>'private','capacity'=>100,'modules'=>['rsvp'=>true,'seating'=>true,'greetings'=>true,'media'=>false,'tickets'=>$occasion==='ticketed'],'windows'=>['rsvp'=>true,'checkin'=>true,'greetings'=>true,'media'=>false,'sales'=>true],'moderation'=>true,'nameLookup'=>false,'gateHash'=>'','wallSeconds'=>10,'mediaMaxFiles'=>10,'mediaMaxBytes'=>52428800,'templateId'=>$t['id'],'templateVersion'=>1,'templateSnapshot'=>InvitationTemplates::snapshot($t),'design'=>$t['design'],'agenda'=>[]],
+            'draft'=>['contentType'=>'event','admissionType'=>'free','attendanceMode'=>'in_person','joinUrl'=>'','platform'=>'','joiningInstructions'=>'','sender'=>'','recipient'=>'','title'=>'','occasion'=>$occasion,'timezone'=>'UTC','start'=>'','end'=>'','venue'=>'','address'=>'','maps'=>'','message'=>$t['message'],'heading'=>$t['heading'],'hosts'=>'','rsvpDeadline'=>null,'privacy'=>'private','capacity'=>100,'modules'=>['rsvp'=>true,'seating'=>true,'greetings'=>true,'media'=>false,'tickets'=>false],'windows'=>['rsvp'=>true,'checkin'=>true,'greetings'=>true,'media'=>false,'sales'=>true],'moderation'=>true,'nameLookup'=>false,'gateHash'=>'','wallSeconds'=>10,'mediaMaxFiles'=>10,'mediaMaxBytes'=>52428800,'templateId'=>$t['id'],'templateVersion'=>1,'templateSnapshot'=>InvitationTemplates::snapshot($t),'design'=>$t['design'],'agenda'=>[]],
             'members'=>[],'groups'=>[],'parties'=>[],'guests'=>[],'tokens'=>[],'seatingSections'=>[],'tables'=>[],'assignments'=>[],'greetings'=>[],'media'=>[],'ticketTypes'=>[],'orders'=>[],'tickets'=>[],'checkins'=>[],'jobs'=>[],'providerEvents'=>[],'operations'=>[],'audit'=>[]];
-        self::edit($e,$in);return $e;
+        self::edit($e,$in);
+        foreach(['seating'=>'seating','media'=>'guest_media'] as $module=>$feature)if(!empty($e['draft']['modules'][$module]))HostAccess::requireFeature($owner,$feature);
+        return $e;
     }
     public static function edit(&$e,$in) {
         if(in_array($e['status'],['cancelled','archived'],true))Support::fail('LIFECYCLE','Archived or cancelled events cannot be edited.',409);
         $d=$e['draft'];
+        if(isset($in['occasion'])&&$in['occasion']!==$d['occasion'])$d['occasion']=Support::choice($in['occasion'],AdminSettings::occasionIds(true));
         foreach(['title'=>180,'venue'=>240,'address'=>600,'message'=>4000,'heading'=>240,'hosts'=>240] as $k=>$max)if(array_key_exists($k,$in))$d[$k]=Support::text($in[$k],$max,$k==='title');
         if(isset($in['timezone'])){$tz=Support::text($in['timezone'],80);if(!in_array($tz,\DateTimeZone::listIdentifiers(),true)&&$tz!=='UTC')Support::fail('TIMEZONE','Choose an IANA timezone.');$d['timezone']=$tz;}
-        foreach(['start','end','rsvpDeadline'] as $k)if(array_key_exists($k,$in))$d[$k]=Support::instant($in[$k],$k==='rsvpDeadline');
+        foreach(['start','end','rsvpDeadline'] as $k)if(array_key_exists($k,$in))$d[$k]=($in[$k]===''||$in[$k]===null)?($k==='rsvpDeadline'?null:''):Support::instant($in[$k],$k==='rsvpDeadline');
         foreach(['localStart'=>'start','localEnd'=>'end','localRsvpDeadline'=>'rsvpDeadline'] as $local=>$utc)if(array_key_exists($local,$in)){
             $value=$in[$local];
             // Preserve the exact instant when an existing local value is unchanged,
             // including the repeated hour at the end of daylight saving time.
-            if(!$d[$utc]||Support::localValue($d[$utc],$d['timezone'])!==$value)$d[$utc]=Support::localInstant($value,$d['timezone'],$utc==='rsvpDeadline');
+            if(!$d[$utc]||Support::localValue($d[$utc],$d['timezone'])!==$value)$d[$utc]=($value===''||$value===null)?($utc==='rsvpDeadline'?null:''):Support::localInstant($value,$d['timezone'],$utc==='rsvpDeadline');
         }
         if(isset($in['templateId'])){
             $id=Support::text($in['templateId'],80,true);$version=Support::integer($in['templateVersion']??1,1,100000);
@@ -55,6 +59,9 @@ final class Domain {
         if(isset($in['agenda'])){if(!is_array($in['agenda'])||count($in['agenda'])>40)Support::fail('AGENDA','Use at most 40 agenda items.');$d['agenda']=[];foreach($in['agenda'] as $i=>$a)$d['agenda'][]=['id'=>Support::text($a['id']??Support::id(),50),'order'=>$i,'time'=>Support::text($a['time']??'',50),'title'=>Support::text($a['title']??'',180,true),'description'=>Support::text($a['description']??'',1000)];}
         $codes=CardDesign::shortcodes($d['templateSnapshot']['html']??'');
         if($codes){$enabled=array_values(array_intersect($codes,$d['design']['sections']));$d['design']['sections']=array_merge($enabled,array_values(array_diff($d['design']['sections'],$enabled)));}
+        OccasionRules::edit($e,$d,$in);
+        if(($d['admissionType']??'')==='paid'&&(($e['draft']['admissionType']??'')!=='paid'||!empty($in['convertAdmission'])))HostAccess::requireFeature($e['ownerProfile'],'paid_event');
+        foreach(['seating'=>'seating','media'=>'guest_media'] as $module=>$feature)if(!empty($d['modules'][$module])&&empty($e['draft']['modules'][$module]))HostAccess::requireFeature($e['ownerProfile'],$feature);
         if(self::occupancy($e)>$d['capacity'])Support::fail('CAPACITY','Capacity is below existing RSVP or ticket allocations.',409);
         $e['draft']=$d;$e['draftRevision']++;
     }
@@ -62,9 +69,15 @@ final class Domain {
         $allowed=['draft'=>['published','cancelled','archived'],'published'=>['published','closed','cancelled'],'closed'=>['published','cancelled','archived'],'cancelled'=>['archived'],'archived'=>[]];
         if(!in_array($to,$allowed[$e['status']]??[],true))Support::fail('LIFECYCLE','That event transition is not available.',409);
         if($to==='published'){
-            $d=$e['draft'];if(!$d['title']||!$d['start']||!$d['end']||!$d['venue'])Support::fail('PUBLISH','Add title, dates, and venue before publishing.');
+            if(empty($e['publishedRevision']))HostAccess::assertHost($e['ownerProfile']);OccasionRules::ready($e);$d=$e['draft'];$rules=OccasionRules::snapshot($e);
+            if($rules['contentType']==='event'&&empty($rules['legacyAdmission'])&&$rules['admissionType']==='paid'&&(!$e['published']||($e['published']['admissionType']??'')!=='paid')){
+                HostAccess::requireFeature($e['ownerProfile'],'paid_event');$active=false;foreach($e['ticketTypes'] as $t)if($t['price']>0&&$t['end']>Support::now())$active=true;
+                if(!$active)Support::fail('PAID_OPTION','Add an active positive-price admission option before publishing.');
+                if(!Stripe::configured())Support::fail('PAYMENT_SETUP','Configure an eligible Stripe merchant before publishing paid admission.',503);
+            }
+            foreach(['seating'=>'seating','media'=>'guest_media'] as $module=>$feature)if(!empty($d['modules'][$module])&&empty($e['published']['modules'][$module]))HostAccess::requireFeature($e['ownerProfile'],$feature);
             if($d['privacy']==='gated'&&!$d['gateHash'])Support::fail('PUBLISH','Set an event access code.');
-            if($d['occasion']==='ticketed'&&$d['modules']['tickets']&&!$e['ticketTypes'])Support::fail('PUBLISH','Add at least one ticket type.');
+            if(!empty($rules['legacyAdmission'])&&$d['occasion']==='ticketed'&&$d['modules']['tickets']&&!$e['ticketTypes'])Support::fail('PUBLISH','Add at least one ticket type.');
             $e['published']=$d;$e['publishedRevision']=$e['draftRevision'];$e['publishedAt']=Support::now();
         }
         $e['status']=$to;
@@ -76,6 +89,7 @@ final class Domain {
         }
     }
     public static function window($e,$module) {
+        OccasionRules::event($e,true);
         $d=$e['published'];if(!in_array($e['status'],['published','closed'],true)||!$d)Support::fail('EVENT_CLOSED','This event is unavailable.',410);
         if(($module!=='checkin'&&empty($d['modules'][$module==='sales'?'tickets':$module]))||empty($d['windows'][$module]))Support::fail('WINDOW_CLOSED','This activity is closed.',409);
         if($module==='rsvp'&&($e['status']==='closed'||($d['rsvpDeadline']&&Support::now()>$d['rsvpDeadline'])))Support::fail('DEADLINE','Responses are now closed.',409);
@@ -98,6 +112,7 @@ final class Domain {
     public static function partyIndex($e,$id) { foreach($e['parties'] as $i=>$p)if($p['id']===$id)return $i;Support::fail('PARTY','Invitation party not found.',404); }
     public static function guestIndex($e,$id) { foreach($e['guests'] as $i=>$g)if($g['id']===$id)return $i;Support::fail('GUEST','Attendee not found in this event.',404); }
     public static function addParty(&$e,$in) {
+        OccasionRules::event($e);
         if(count($e['parties'])>=500||count($e['guests'])>=1000)Support::fail('LIMIT','This event has reached its guest limit.',409);
         $names=$in['names']??[];if(!is_array($names)||!count($names)||count($names)>20)Support::fail('PARTY','Enter one to twenty invited attendees.');
         $extra=Support::integer($in['plusOnes']??0,0,10);$group=Support::text($in['group']??'',100);
@@ -113,7 +128,8 @@ final class Domain {
         $n=count($ids);foreach($e['orders'] as $o)if($o['id']!==$exceptOrder&&in_array($o['status'],['holding','checkout'],true)&&$o['expires']>Support::now())$n+=count($o['attendees']);return $n;
     }
     public static function rsvp(&$e,$partyId,$in,$manual=false) {
-        if(!$manual)self::window($e,'rsvp');
+        OccasionRules::event($e,$manual?false:true);
+        if(!$manual){self::window($e,'rsvp');$rules=OccasionRules::snapshot($e,true);if(empty($rules['legacyAdmission'])&&$rules['admissionType']==='invite_only'&&self::capability($e,'rsvp')['reference']!==$partyId)Support::fail('INVITATION_ONLY','Use your personal invitation.',403);}
         $pi=self::partyIndex($e,$partyId);$p=$e['parties'][$pi];$rows=$in['attendees']??[];
         if(!is_array($rows)||count($rows)>$p['maxAttendees'])Support::fail('PLUS_ONES','This response exceeds your invitation size.');
         $existing=[];foreach($e['guests'] as $g)if($g['partyId']===$partyId)$existing[$g['id']]=$g;
@@ -138,10 +154,11 @@ final class Domain {
     public static function partyView($e,$id) { $p=$e['parties'][self::partyIndex($e,$id)];return ['id'=>$p['id'],'label'=>$p['label'],'maxAttendees'=>$p['maxAttendees'],'attendees'=>array_values(array_filter($e['guests'],function($g)use($id){return $g['partyId']===$id;}))]; }
     public static function publicView($e) {
         $d=$e['published'];if(!$d||!in_array($e['status'],['published','closed'],true))Support::fail('NOT_FOUND','This invitation is unavailable.',404);
-        unset($d['gateHash']);return ['id'=>$e['id'],'status'=>$e['status'],'invitation'=>$d,'revision'=>$e['publishedRevision'],'remaining'=>max(0,$d['capacity']-self::occupancy($e))];
+        $d=OccasionRules::publicSnapshot($e);return ['id'=>$e['id'],'status'=>$e['status'],'invitation'=>$d,'revision'=>$e['publishedRevision'],'remaining'=>max(0,$d['capacity']-self::occupancy($e))];
     }
     public static function gate($e,$input=[]) {
         if(!$e['published'])Support::fail('NOT_FOUND','Invitation not found.',404);$d=$e['published'];
+        $rules=OccasionRules::snapshot($e,true);if($rules['contentType']==='event'&&empty($rules['legacyAdmission'])&&$rules['admissionType']==='invite_only'){self::capability($e,'rsvp');return;}
         if($d['privacy']==='public')return;
         try{self::capability($e,'rsvp');return;}catch(Fault $f){}
         if($d['privacy']==='gated'){
@@ -151,13 +168,14 @@ final class Domain {
         Support::fail('PRIVATE','Open your personal invitation or enter the event access code.',403);
     }
     public static function summary($e,$role) {
+        $rules=OccasionRules::snapshot($e);
         $counts=['Pending'=>0,'Attending'=>0,'Declined'=>0];foreach($e['guests'] as $g)$counts[$g['rsvp']]++;
-        return ['id'=>$e['id'],'title'=>$e['draft']['title'],'occasion'=>$e['draft']['occasion'],'status'=>$e['status'],'start'=>$e['draft']['start'],'timezone'=>$e['draft']['timezone'],'venue'=>$e['draft']['venue'],'role'=>$role,'revision'=>$e['revision'],'parties'=>count($e['parties']),'attendees'=>count($e['guests']),'rsvp'=>$counts,'seated'=>count($e['assignments']),'pendingGreetings'=>count(array_filter($e['greetings'],function($g){return $g['status']==='pending';})),'uploads'=>count($e['media']),'tickets'=>count(array_filter($e['tickets'],function($t){return $t['status']==='issued';})),'checkins'=>count(array_filter($e['checkins'],function($c){return empty($c['reversedAt']);})),'remaining'=>max(0,$e['draft']['capacity']-self::occupancy($e))];
+        return ['contentType'=>$rules['contentType'],'admissionType'=>$rules['admissionType'],'attendanceMode'=>$rules['attendanceMode'],'legacyAdmission'=>!empty($rules['legacyAdmission']),'id'=>$e['id'],'title'=>$e['draft']['title'],'occasion'=>$e['draft']['occasion'],'status'=>$e['status'],'start'=>$rules['contentType']==='greeting'?'':$e['draft']['start'],'timezone'=>$e['draft']['timezone'],'venue'=>$rules['contentType']==='greeting'?'':($rules['attendanceMode']==='online'?'Online':$e['draft']['venue']),'role'=>$role,'revision'=>$e['revision'],'parties'=>count($e['parties']),'attendees'=>count($e['guests']),'rsvp'=>$counts,'seated'=>count($e['assignments']),'pendingGreetings'=>count(array_filter($e['greetings'],function($g){return $g['status']==='pending';})),'uploads'=>count($e['media']),'tickets'=>count(array_filter($e['tickets'],function($t){return $t['status']==='issued';})),'checkins'=>count(array_filter($e['checkins'],function($c){return empty($c['reversedAt']);})),'remaining'=>max(0,$e['draft']['capacity']-self::occupancy($e))];
     }
     public static function adminView($e,$actor) {
         $role=Identity::authorize($e,$actor,'view');$summary=self::summary($e,$role);
         if(in_array($role,['checkin','moderator'],true))return ['summary'=>$summary,'id'=>$e['id'],'revision'=>$e['revision'],'role'=>$role];
-        $v=$e;unset($v['tokens'],$v['operations'],$v['providerEvents'],$v['audit']);
+        $v=$e;$v['draft']=OccasionRules::snapshot($e);if($e['published'])$v['published']=OccasionRules::snapshot($e,true);unset($v['tokens'],$v['operations'],$v['providerEvents'],$v['audit']);
         foreach($v['jobs'] as &$j)unset($j['payload'],$j['lease']);unset($j);
         foreach($v['media'] as &$m)unset($m['staging'],$m['sessionUrl'],$m['driveId']);unset($m);
         foreach($v['orders'] as &$o)unset($o['retrievalHash']);unset($o);

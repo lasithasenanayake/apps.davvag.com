@@ -3,7 +3,7 @@
     var tags=['g','text','rect','circle','ellipse','path','line','polyline','polygon','image','defs','linearGradient','radialGradient','stop','use'];
     var numeric=['x','y','width','height','cx','cy','r','rx','ry','x1','y1','x2','y2','fx','fy','stroke-width','stroke-dashoffset','font-size','letter-spacing'];
     var enums={'text-anchor':['start','middle','end'],'font-style':['normal','italic'],'font-weight':['normal','bold','100','200','300','400','500','600','700','800','900'],'stroke-linecap':['butt','round','square'],'stroke-linejoin':['miter','round','bevel'],gradientUnits:['objectBoundingBox','userSpaceOnUse'],spreadMethod:['pad','reflect','repeat'],preserveAspectRatio:['none','xMidYMid meet','xMidYMid slice'],'fill-rule':['nonzero','evenodd']};
-    var fields=['title','hosts','heading','message','venue','address','start','end','rsvpDeadline','timezone'];
+    var fields=['title','hosts','sender','recipient','heading','message','venue','address','start','end','rsvpDeadline','timezone'];
     function copy(o){return JSON.parse(JSON.stringify(o));}
     function id(){return 'l-'+Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(8)),function(n){return ('0'+n.toString(16)).slice(-2);}).join('');}
     function number(v,min,max){var n=Number(v);if(!isFinite(n)||n<(min==null?-100000:min)||n>(max==null?100000:max))throw Error('Enter a valid canvas measurement.');return Math.round(n*10000)/10000;}

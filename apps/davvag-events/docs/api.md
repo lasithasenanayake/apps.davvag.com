@@ -108,3 +108,7 @@ Mutations use revision CAS. Checkout operation keys, RSVP operations, job keys, 
 Existing table edits retain IDs of seats that remain. Occupied seat removal requires `releaseOccupied`. Table numbers are event-unique. Sections and guests must belong to the event. The aggregate transaction and revision checks cover every action. Bulk retries reuse operation keys after refreshing revisions.
 
 AutoPreview/AutoApply preserve current assignments and respect configured group sections and keep-together rules. A managed group may explicitly allow splitting. Unmanaged groups use the existing `allowSplit` choice. Guest lookup includes table number and section alongside seat labels.
+
+## Occasion and feature methods (1.9.0)
+
+Events adds GET FeatureAccess, POST UnlockFeature, POST ValidateDesign, GET HostProfiles (sysadmin, exact numeric profile search), and POST SaveHostTier (sysadmin, profile revision). Public adds POST Join. All POST methods retain CSRF and origin checks. SaveEvent accepts contentType, admissionType, attendanceMode, joinUrl, platform, joiningInstructions, sender, recipient and explicit convertAdmission for legacy admission conversion. Join data is never included in public invitation snapshots. See [full enforcement and recovery mapping](occasion-access.md).
