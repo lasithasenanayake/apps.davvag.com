@@ -1,5 +1,11 @@
 # DAVVAG Events
 
+Version 1.8.0 adds an **advanced free canvas** to the dedicated template editor. Position, resize and rotate vector layers; style text and gradients; group, lock and reorder artwork; draw freehand; and import SVG cards with their CSS. **Peace & Light example** opens the supplied Christmas/Hanukkah card as editable vector artwork. HTML and SVG downloads preserve the design. See [advanced canvas](docs/advanced-canvas.md).
+
+Version 1.7.0 adds app-wide **System fonts** under the direct Admin settings page and **Custom template font** uploads under the card editor's **Card appearance** section. TTF, OTF, WOFF and WOFF2 files up to 256 KB are supported. Selected fonts are embedded in saved cards and HTML downloads. See [font uploads](docs/fonts.md).
+
+Version 1.6.0 opens **Create template** and **Edit template** on a dedicated `#/app/davvag-events/template-editor` page. The visual HTML designer supports movable text, heading, image, icon, divider and spacer blocks, optional event fields, undo/redo, and invitation, greeting and blank layouts. Greeting cards can be saved and downloaded as standalone HTML without dates or a venue. See [the card designer guide](docs/template-designer.md).
+
 Version 1.5.0 adds **Admin settings** for system administrators at `#/app/davvag-events/admin-settings`. Configure the Google Drive OAuth client and manage custom occasions. Custom occasions appear in the event editor and template designer, each with a free starter invitation. See [admin settings](docs/admin-settings.md).
 
 Version 1.4.0 uses owner-only event workspaces and a personal template designer. The branded app header is removed. Event actions appear after opening or saving an owned event; global navigation offers My events and My templates. The designer lists only templates created, used, or purchased by the current profile. Edited copies of another creator's design are private and cannot be sold or published in the template market. Original creators can choose to publish their own designs.

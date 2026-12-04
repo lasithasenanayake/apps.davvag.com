@@ -1,7 +1,7 @@
 <?php
 // Install the narrow authenticated method grants for personal template editing.
 require __DIR__.'/bootstrap.php';
-foreach(['SaveTemplate','TemplateWallet','UnlockTemplate'] as $method){
+foreach(['SaveTemplate','TemplateWallet','UnlockTemplate','SystemFont'] as $method){
     $group='web_user';$id=md5($group.'-'.AUTH_DOMAIN.'-davvag-events--service-events-'.$method);
     $old=SOSSData::Query('usergroup_permission',['conditions'=>[['column'=>'keyid','operator'=>'=','value'=>$id]],'pageSize'=>1,'pageFrom'=>0],null,'ASC',1,0,AUTH_DOMAIN,false);
     if(empty($old->success))throw new RuntimeException('Unable to inspect template method permissions.');

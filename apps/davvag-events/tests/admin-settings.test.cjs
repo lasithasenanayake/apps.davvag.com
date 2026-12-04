@@ -52,11 +52,11 @@ test('non-admin users have no admin entry point and cannot load the direct setti
     const direct=await mount(t,'admin-settings',false);assert.equal(direct.calls.some(c=>c.name==='AdminSettings'),false);assert.match(direct.d.error,/Only system administrators/);assert.equal(direct.document.querySelector('.de-admin-settings'),null);assert.deepEqual(direct.errors,[]);
 });
 test('missing encryption key disables Google save while custom occasion save remains available',async t=>{
-    const h=await mount(t,'admin-settings',true,false);const buttons=[...h.document.querySelectorAll('button[type=submit]')];assert.equal(buttons.length,2);assert.equal(buttons[0].disabled,true);assert.equal(buttons[1].disabled,false);assert.match(h.document.body.textContent,/DAVVAG_EVENTS_KEY_FILE/);assert.deepEqual(h.errors,[]);
+    const h=await mount(t,'admin-settings',true,false);const buttons=[...h.document.querySelectorAll('button[type=submit]')];assert.equal(buttons.length,3);assert.equal(buttons[0].disabled,true);assert.equal(buttons[1].disabled,false);assert.equal(buttons[2].disabled,true);assert.match(h.document.body.textContent,/DAVVAG_EVENTS_KEY_FILE/);assert.deepEqual(h.errors,[]);
 });
 test('custom occasions appear in the event editor and template designer; disabled occasions are hidden',async t=>{
-    for(const screen of ['editor','template-designer']){
-        const h=await mount(t,screen);if(screen==='template-designer'){h.m.newVisualTemplate();await settle();}
+    for(const screen of ['editor','template-editor']){
+        const h=await mount(t,screen);if(screen==='template-editor'){await settle();}
         const occasionSelect=[...h.document.querySelectorAll('label')].find(l=>l.textContent.startsWith('Occasion')).querySelector('select');
         const labels=[...occasionSelect.options].map(o=>o.textContent);assert.ok(labels.includes('Anniversary'));assert.equal(labels.includes('Retired occasion'),false);assert.deepEqual(h.errors,[]);
     }

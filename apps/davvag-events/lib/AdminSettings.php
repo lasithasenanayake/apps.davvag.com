@@ -34,7 +34,7 @@ final class AdminSettings {
     }
     public static function view($record=null) {
         self::authorize();$record=$record??self::record();$google=self::google($record);$key=self::keyStatus();
-        return ['revision'=>(int)$record['revision'],'occasions'=>self::occasions($record),'google'=>[
+        return ['revision'=>(int)$record['revision'],'occasions'=>self::occasions($record),'fonts'=>Fonts::catalogue($record,true),'google'=>[
             'clientId'=>$google['clientId'],'clientSecret'=>'','hasSecret'=>$google['clientSecret']!=='','redirectUri'=>Drive::redirectUri(),
             'expectedRedirectUri'=>Drive::redirectUri(),'source'=>$google['source'],'keyReady'=>$key['ready'],'keyMessage'=>$key['message'],
             'configured'=>$google['clientId']!==''&&$google['clientSecret']!==''&&$google['redirectUri']===Drive::redirectUri()&&$key['ready']]];
@@ -42,8 +42,9 @@ final class AdminSettings {
     public static function save($in) {
         $user=self::authorize();$record=self::record();
         if(Support::integer($in['revision']??-1,0,2147483647)!==(int)$record['revision'])Support::fail('CONFLICT','Admin settings changed. Refresh before saving.',409);
-        $section=Support::choice($in['section']??'',['google','occasions']);
-        if($section==='google'){
+        $section=Support::choice($in['section']??'',['google','occasions','fonts']);
+        if($section==='fonts')Fonts::updateSystem($record,$in);
+        elseif($section==='google'){
             $input=$in['google']??[];$old=self::google($record);
             $id=Support::text($input['clientId']??'',250,true);
             if(!preg_match('/^[A-Za-z0-9._-]+\.apps\.googleusercontent\.com$/D',$id))Support::fail('GOOGLE_CLIENT','Enter a Google OAuth web application client ID.');

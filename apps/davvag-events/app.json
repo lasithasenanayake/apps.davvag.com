@@ -107,12 +107,16 @@
     "admin-settings-view": {
       "type": "component",
       "location": "components"
+    },
+    "template-editor-view": {
+      "type": "component",
+      "location": "components"
     }
   },
   "description": {
     "title": "DAVVAG Events",
     "author": "DAVVAG",
-    "version": "1.5.1",
+    "version": "1.8.0",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -154,7 +158,8 @@
           "/tickets": "tickets-view",
           "/template-designer": "template-designer-view",
           "/Templete-Desinger": "template-designer-view",
-          "/admin-settings": "admin-settings-view"
+          "/admin-settings": "admin-settings-view",
+          "/template-editor": "template-editor-view"
         }
       }
     },

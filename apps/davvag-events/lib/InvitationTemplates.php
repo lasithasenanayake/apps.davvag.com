@@ -1,6 +1,7 @@
 <?php
 namespace davvag_events;
 require_once __DIR__.'/CardDesign.php';
+require_once __DIR__.'/CardBuilder.php';
 
 /** App-owned, versioned presentation templates. No framework/schema changes. */
 final class InvitationTemplates {
@@ -70,9 +71,18 @@ final class InvitationTemplates {
         return $out;
     }
     public static function validate($in){
-        $html=Support::text($in['html']??'',24000,true);$css=Support::text($in['css']??'',16000);
+        $builder=null;
+        if(isset($in['builder'])){
+            $builder=CardBuilder::normalise($in['builder']);
+            $builderDesign=CardDesign::normalise($in['design']??[]);
+            $codes=[];foreach(['participation'=>'rsvp','greeting'=>'greetings','media'=>'media'] as $code=>$section)if(in_array($section,$builderDesign['sections'],true))$codes[]=$code;
+            $compiled=CardBuilder::compile($builder,$codes);$in['html']=$compiled['html'];$in['css']=$compiled['css'];
+        }
+        $canvas=$builder&&$builder['version']===2;
+        $html=Support::text($in['html']??'',$canvas?120000:24000,true);$css=Support::text($in['css']??'',16000);
         // Cards accept body markup and separate CSS. DOM validation is followed by a
         // no-script, no-network opaque-origin iframe at every rendering location.
+        if(!$canvas){
         if(preg_match('/<\s*[!?]/',$html))Support::fail('TEMPLATE_HTML','Use card body elements without document declarations or comments.');
         $previous=libxml_use_internal_errors(true);$doc=new \DOMDocument('1.0','UTF-8');
         $ok=$doc->loadHTML('<?xml encoding="UTF-8"><html><body><div id="template-root">'.$html.'</div></body></html>',LIBXML_NONET|LIBXML_NOERROR|LIBXML_NOWARNING);libxml_clear_errors();libxml_use_internal_errors($previous);
@@ -80,11 +90,13 @@ final class InvitationTemplates {
         $allowed=['html','body','div','section','article','header','footer','main','span','p','h1','h2','h3','h4','h5','h6','strong','em','b','i','u','small','br','hr','ul','ol','li','dl','dt','dd','blockquote','figure','figcaption','table','thead','tbody','tr','th','td','time'];
         foreach($doc->getElementsByTagName('*') as $node){if(!in_array(strtolower($node->nodeName),$allowed,true))Support::fail('TEMPLATE_HTML','Use text and layout elements only. Scripts, embeds, forms and links are not supported in invitation cards.');foreach($node->attributes as $attr)if(!in_array(strtolower($attr->name),['class','id','title','aria-label','aria-hidden','role','colspan','rowspan'],true))Support::fail('TEMPLATE_HTML','Move styling into the CSS field. Event handlers and interactive attributes are not allowed.');}
         if(preg_match('~[<\\\\]|/\*|@import\b|url\s*\(|expression\s*\(|javascript\s*:|behavior\s*:|-moz-binding~i',$css))Support::fail('TEMPLATE_CSS','Use self-contained CSS without imports, external URLs or executable styles. CSS keyframe animations are supported.');
+        }
         $tokens=['title','hosts','heading','message','venue','address','start','end','rsvpDeadline','timezone','cover','icon'];
         preg_match_all('/\{\{\s*([^{}]+?)\s*\}\}/',$html,$matches);foreach($matches[1] as $token)if(!in_array($token,$tokens,true))Support::fail('TEMPLATE_TOKEN','Unknown placeholder: '.$token);
         $design=CardDesign::normalise($in['design']??[]);
         $price=Support::integer($in['priceCredits']??0,0,1000000);
-        return ['name'=>Support::text($in['name']??'',100,true),'occasion'=>Support::choice($in['occasion']??'all',array_merge(['all'],AdminSettings::occasionIds())),'heading'=>Support::text($in['heading']??'You are invited',240),'message'=>Support::text($in['message']??'',4000),'html'=>$html,'css'=>$css,'design'=>$design,'priceCredits'=>$price,'thumbnail'=>CardDesign::image($in['thumbnail']??''),'custom'=>true,'active'=>!empty($in['active'])];
+        $result=['name'=>Support::text($in['name']??'',100,true),'occasion'=>Support::choice($in['occasion']??'all',array_merge(['all'],AdminSettings::occasionIds())),'heading'=>Support::text($in['heading']??'You are invited',240),'message'=>Support::text($in['message']??'',4000),'html'=>$html,'css'=>$css,'design'=>$design,'priceCredits'=>$price,'thumbnail'=>CardDesign::image($in['thumbnail']??''),'custom'=>true,'active'=>!empty($in['active'])];
+        if($builder!==null)$result['builder']=$builder;return $result;
     }
     public static function save($actor,$in,$credits=null) {
         if(empty($actor['id']))Support::fail('AUTH_REQUIRED','Sign in to save your templates.',401);
@@ -120,5 +132,5 @@ final class InvitationTemplates {
             $temp=$path.'.'.Support::id().'.tmp';if(file_put_contents($temp,$encoded,LOCK_EX)===false)Support::fail('TEMPLATES','The template library is not writable.',503);if(!rename($temp,$path)){@unlink($temp);Support::fail('TEMPLATES','Unable to commit this template version.',503);}return self::present($next,$actor);
         }finally{flock($lock,LOCK_UN);fclose($lock);}
     }
-    public static function snapshot($template){return array_intersect_key($template,array_flip(['id','version','name','html','css']));}
+    public static function snapshot($template){return array_intersect_key($template,array_flip(['id','version','name','html','css','builder']));}
 }

@@ -80,6 +80,17 @@ try{
             \davvag_events\AdminSettings::save(['section'=>'google','revision'=>1,'google'=>$google]);
             check(\davvag_events\AdminSettings::google(null,true)['clientSecret']==='fixture-admin-secret'&&!str_contains(json_encode(Store::connection(\davvag_events\AdminSettings::OWNER)),'fixture-admin-secret'),'admin Google credentials persist encrypted and load for provider use');
             rejects('CONFLICT',function()use($custom){\davvag_events\AdminSettings::save(['section'=>'occasions','revision'=>1,'occasions'=>[$custom]]);},'stale tenant settings cannot overwrite the atomic revision');
+            $fontFixtures=json_decode(file_get_contents(__DIR__.'/fixtures/fonts.json'),true);$fontAsset=['name'=>'Synthetic shared font','data'=>'data:font/woff2;base64,'.$fontFixtures['woff2']];
+            $fontSettings=\davvag_events\AdminSettings::save(['section'=>'fonts','revision'=>2,'action'=>'upload','font'=>$fontAsset]);$fontId=$fontSettings['fonts'][0]['id'];$font=\davvag_events\Fonts::get($fontId);
+            check($font['data']===$fontAsset['data']&&count(\davvag_events\Fonts::catalogue())===1,'system font bytes and metadata persist in protected atomic storage');
+            $fontEvent=fixture();Domain::edit($fontEvent,['design'=>['font'=>'custom','customFont'=>$font]]);Store::save($fontEvent,0,'101','font_fixture');
+            check(Store::load($fontEvent['id'])['draft']['design']['customFont']['data']===$fontAsset['data'],'custom font is embedded in the persisted event design');
+            \davvag_events\AdminSettings::save(['section'=>'fonts','revision'=>3,'action'=>'toggle','fontId'=>$fontId,'active'=>false]);
+            check(\davvag_events\Fonts::catalogue()===[]&&Store::load($fontEvent['id'])['draft']['design']['customFont']['data']===$fontAsset['data'],'disabling a system font preserves existing embedded card fonts');
+            $artSource=file_get_contents(dirname(__DIR__).'/components/event-style/card-art-presets.js');$artPresets=json_decode(substr($artSource,strlen('window.DavvagArtPresets='),-2),true);
+            $artTemplate=\davvag_events\InvitationTemplates::validate(['name'=>'Fictional vector card','occasion'=>'all','builder'=>$artPresets['season'],'design'=>['sections'=>[]]]);$artTemplate['id']='custom-'.Support::id();$artTemplate['version']=1;
+            $artEvent=fixture('birthday');$artEvent['draft']['templateId']=$artTemplate['id'];$artEvent['draft']['templateSnapshot']=\davvag_events\InvitationTemplates::snapshot($artTemplate);$artEvent['draft']['design']=$artTemplate['design'];Domain::transition($artEvent,'published');Store::save($artEvent,0,'101','art_fixture');$artStored=Store::load($artEvent['id']);
+            check($artStored['published']['templateSnapshot']['builder']['version']===2&&str_contains($artStored['published']['templateSnapshot']['html'],'Merry Christmas'),'editable vector artwork and compiled SVG persist in published invitation snapshots');
             unset($_SESSION['authData']);
         }finally{unlink($keyFile);putenv('DAVVAG_EVENTS_KEY_FILE');}
         $_SESSION['davvag_events_csrf']='fixture-csrf';rejects('CSRF',function(){Identity::csrf(['csrf'=>'wrong']);},'CSRF mismatch rejected');Identity::csrf(['csrf'=>'fixture-csrf']);check(true,'session-bound CSRF accepted');

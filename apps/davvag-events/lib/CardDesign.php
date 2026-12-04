@@ -1,5 +1,6 @@
 <?php
 namespace davvag_events;
+require_once __DIR__.'/Fonts.php';
 
 /** Shared validation for the visual designer and host customisation. */
 final class CardDesign {
@@ -20,13 +21,16 @@ final class CardDesign {
         foreach(['accent','background'] as $key)if(isset($input[$key])){
             if(!is_string($input[$key])||!preg_match('/^#[A-Fa-f0-9]{6}$/D',$input[$key]))Support::fail('DESIGN','Choose a valid six digit colour.');$d[$key]=$input[$key];
         }
-        foreach(['font'=>['serif','sans','rounded'],'icon'=>self::ICONS,'animation'=>['float','fade','pulse','none'],'layout'=>['classic','poster','frame']] as $key=>$values)if(isset($input[$key]))$d[$key]=Support::choice($input[$key],$values);
+        foreach(['font'=>['serif','sans','rounded','custom'],'icon'=>self::ICONS,'animation'=>['float','fade','pulse','none'],'layout'=>['classic','poster','frame']] as $key=>$values)if(isset($input[$key]))$d[$key]=Support::choice($input[$key],$values);
+        if(array_key_exists('customFont',$input))$d['customFont']=$input['customFont']===null?null:Fonts::normalise($input['customFont']);
+        elseif(!empty($d['customFont']))$d['customFont']=Fonts::normalise($d['customFont']);
+        if($d['font']==='custom'&&empty($d['customFont']))Support::fail('FONT','Upload or select a font first.');
         foreach(['cover','backgroundImage','iconImage'] as $key)if(array_key_exists($key,$input))$d[$key]=self::image($input[$key]);
         if(isset($input['sections'])){
             $s=$input['sections'];if(!is_array($s)||count($s)>8||count(array_unique($s))!==count($s))Support::fail('DESIGN','Choose each section once.');
             foreach($s as $v)Support::choice($v,self::SECTIONS);$d['sections']=array_values($s);
         }
-        return array_intersect_key($d,array_flip(['accent','background','font','cover','backgroundImage','iconImage','icon','animation','layout','sections']));
+        return array_intersect_key($d,array_flip(['accent','background','font','customFont','cover','backgroundImage','iconImage','icon','animation','layout','sections']));
     }
     public static function shortcodes($html) {
         preg_match_all('/\[(media|greeting|participation)\]/',$html,$m);

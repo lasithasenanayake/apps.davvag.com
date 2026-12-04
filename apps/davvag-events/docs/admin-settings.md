@@ -1,6 +1,8 @@
 # Events admin settings
 
-Open `#/app/davvag-events/admin-settings` directly. Admin settings is not listed in the Events navigation. This page and both settings API methods require the existing `sysadmin` group. Event ownership and access to other users' events remain unchanged. No new permission grants or database migrations are required.
+Open `#/app/davvag-events/admin-settings` directly. Admin settings is not listed in the Events navigation. This page and both settings API methods require the existing `sysadmin` group. Event ownership and access to other users' events remain unchanged. The Google and occasion settings need no extra permission grants or database migrations.
+
+Version 1.7.0 adds the **System fonts** upload panel. Administrators can publish shared fonts and disable or enable them; users can select them in card lettering controls or upload a font privately into a template. See [font uploads](fonts.md), including the new authenticated `SystemFont` read grant installed for `web_user`. No new schema is required.
 
 ## Google Drive
 
@@ -28,7 +30,8 @@ Wedding, Birthday, Business party, Corporate gathering and Ticketed event remain
 Tenant settings occupy the reserved `__davvag_events_admin_settings__` owner record in the existing service-only `davvag_events_drive_connections` store. Its tenant-derived hash keeps it separate from profile connections. Writes use the existing atomic connection commit procedure and revision checks. No generic datastore access is enabled.
 
 - `GET events/AdminSettings`: sanitized Google configuration, key readiness, exact redirect URI, occasions, and revision. Requires `sysadmin`.
-- `POST events/SaveAdminSettings`: `section` (`google` or `occasions`), current `revision`, and the corresponding `google` object or custom `occasions` array. Requires `sysadmin`, session CSRF, and same-origin checks. It returns refreshed sanitized settings. An outdated revision returns 409.
+- `POST events/SaveAdminSettings`: `section` (`google`, `occasions` or `fonts`), current `revision`, and the corresponding payload. Google uses a `google` object; occasions use a custom `occasions` array. Fonts use `action: upload` with a `font` object, or `action: toggle` with `fontId` and boolean `active`. Requires `sysadmin`, session CSRF, and same-origin checks. It returns refreshed sanitized settings. An outdated revision returns 409.
+- `GET events/SystemFont`: `fontId`; returns the validated embedded font to a signed-in user if the shared entry is enabled. Administrators can also retrieve disabled entries.
 - `GET events/Session`: adds an `occasions` catalogue with `id`, `label`, `active`, and `builtin`; it contains no Google credentials.
 
 The two settings forms save independently and preserve unsaved edits in the other form. The Google secret field is cleared after a successful credential save.
