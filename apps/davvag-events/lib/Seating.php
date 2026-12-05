@@ -13,6 +13,8 @@ final class Seating {
         self::revision($event,$input);
         switch($input['action']??'table'){
             case 'table': return self::saveTable($event,$input);
+            case 'removeTable': return self::removeTable($event,$input);
+            case 'removeSeat': return self::removeSeat($event,$input);
             case 'addTables': return self::addTables($event,$input);
             case 'addRows': return self::addRows($event,$input);
             case 'section': return self::saveSection($event,$input);
@@ -21,7 +23,8 @@ final class Seating {
         }
     }
     public static function saveTable(&$e,$in) {
-        OccasionRules::seating($e,!empty($in['delete']));
+        if(!empty($in['delete']))return self::removeTable($e,$in);
+        OccasionRules::seating($e);
         self::revision($e,$in);$id=$in['tableId']??Support::id();$old=null;$index=null;
         foreach($e['tables'] as $i=>$table)if($table['id']===$id){$old=$table;$index=$i;break;}
         if(isset($in['tableId'])&&!$old)Support::fail('TABLE','This table or row is no longer available.',404);
@@ -34,14 +37,40 @@ final class Seating {
         $table=['id'=>$id,'number'=>$number,'label'=>$label,'shape'=>$shape,'sectionId'=>$sectionId,'x'=>Support::integer($in['x']??($old['x']??240),0,10000),'y'=>Support::integer($in['y']??($old['y']??240),0,10000),'rotation'=>Support::integer($in['rotation']??($old['rotation']??0),0,359),'capacity'=>$capacity,'vip'=>array_key_exists('vip',$in)?!empty($in['vip']):($old['vip']??false),'seatStart'=>$start,'seatPrefix'=>$prefix,'seats'=>[]];
         $accessible=$in['accessibleSeats']??($old?array_values(array_filter(array_map(function($s,$i){return !empty($s['accessible'])?$i+1:0;},$old['seats'],array_keys($old['seats'])))):[]);
         if(!is_array($accessible))Support::fail('SEAT','Choose valid accessible seat numbers.');foreach($accessible as $n)if(filter_var($n,FILTER_VALIDATE_INT)===false||(int)$n<1||(int)$n>$capacity)Support::fail('SEAT','Use accessible seat positions between 1 and this table capacity.');$accessible=array_map('intval',$accessible);
-        for($i=0;$i<$capacity;$i++)$table['seats'][]=['id'=>$old['seats'][$i]['id']??Support::id(),'label'=>$prefix.($start+$i),'accessible'=>in_array($i+1,$accessible,true)];
+        $renumber=$old&&($start!==(int)($old['seatStart']??1)||$prefix!==($old['seatPrefix']??''));$labels=[];
+        if($old&&!$renumber)foreach(array_slice($old['seats'],0,$capacity) as $seat)$labels[$seat['label']]=true;
+        for($i=0;$i<$capacity;$i++){
+            if($old&&isset($old['seats'][$i])&&!$renumber)$label=$old['seats'][$i]['label'];
+            else{$n=$start+$i;while(isset($labels[$prefix.$n]))$n++;$label=$prefix.$n;$labels[$label]=true;}
+            $table['seats'][]=['id'=>$old['seats'][$i]['id']??Support::id(),'label'=>$label,'accessible'=>in_array($i+1,$accessible,true)];
+        }
         $remaining=array_column($table['seats'],'id');$removed=[];if($old)foreach($old['seats'] as $seat)if(!in_array($seat['id'],$remaining,true))$removed[]=$seat['id'];
-        if(!empty($in['delete']))$removed=$old?array_column($old['seats'],'id'):[];
         foreach($e['assignments'] as $a)if(in_array($a['seatId'],$removed,true)&&empty($in['releaseOccupied']))Support::fail('OCCUPIED','These seats have guests. Confirm that their seats should be released first.',409);
         $e['assignments']=array_values(array_filter($e['assignments'],function($a)use($removed){return !in_array($a['seatId'],$removed,true);}));
-        if(!empty($in['delete'])){if($index!==null)array_splice($e['tables'],$index,1);}
-        elseif($index===null){if(count($e['tables'])>=100)Support::fail('LIMIT','This event supports up to 100 tables or rows.',409);$e['tables'][]=$table;}else $e['tables'][$index]=$table;
+        if($index===null){if(count($e['tables'])>=100)Support::fail('LIMIT','This event supports up to 100 tables or rows.',409);$e['tables'][]=$table;}else $e['tables'][$index]=$table;
         $e['layoutRevision']++;self::assertLayout($e);return $table;
+    }
+    private static function releaseRemoved(&$e,$removed,$in) {
+        foreach($e['assignments'] as $a)if(in_array($a['seatId'],$removed,true)&&empty($in['releaseOccupied']))Support::fail('OCCUPIED','Confirm returning guests in the removed seats to the unseated list.',409);
+        $e['assignments']=array_values(array_filter($e['assignments'],function($a)use($removed){return !in_array($a['seatId'],$removed,true);}));
+    }
+    public static function removeTable(&$e,$in) {
+        OccasionRules::seating($e,true);self::revision($e,$in);$id=Support::text($in['tableId']??'',40,true);
+        foreach($e['tables'] as $index=>$table)if($table['id']===$id){
+            self::releaseRemoved($e,array_column($table['seats'],'id'),$in);array_splice($e['tables'],$index,1);$e['layoutRevision']++;self::assertLayout($e);
+            return ['deleted'=>true,'tableId'=>$id,'removedTable'=>true];
+        }Support::fail('TABLE','This table or row is no longer available. Refresh the plan.',404);
+    }
+    public static function removeSeat(&$e,$in) {
+        OccasionRules::seating($e,true);self::revision($e,$in);$tableId=Support::text($in['tableId']??'',40,true);$seatId=Support::text($in['seatId']??'',40,true);
+        foreach($e['tables'] as $ti=>$table)if($table['id']===$tableId){
+            foreach($table['seats'] as $si=>$seat)if($seat['id']===$seatId){
+                self::releaseRemoved($e,[$seatId],$in);$last=count($table['seats'])===1;
+                if($last)array_splice($e['tables'],$ti,1);
+                else{array_splice($e['tables'][$ti]['seats'],$si,1);$e['tables'][$ti]['capacity']=count($e['tables'][$ti]['seats']);}
+                $e['layoutRevision']++;self::assertLayout($e);return ['deleted'=>true,'tableId'=>$tableId,'seatId'=>$seatId,'removedTable'=>$last];
+            }Support::fail('SEAT','This seat is no longer on the selected table or row. Refresh the plan.',404);
+        }Support::fail('TABLE','This table or row is no longer available. Refresh the plan.',404);
     }
     private static function operation($e,$in,$kind) {
         $key=Support::text($in['operation']??'',32,true);if(!preg_match('/^[a-f0-9]{32}$/D',$key))Support::fail('OPERATION','Reopen this popup and try again.');$key='seating-'.$kind.'|'.$key;

@@ -22,3 +22,13 @@ Implementation uses the existing seating service permissions and app-owned aggre
 The map uses the full workspace width with a taller viewport. It fits the visible tables and rows, including rotated layouts, with padding around the edges. Section selection fits that section. The guest-group panels appear below the plan.
 
 Use **Fit plan** to restore the complete overview, the Zoom slider for detail, and scrolling to explore at higher zoom. **Expand** opens a larger view; use **Close expanded view** or Escape to return. Existing tables, row coordinates and assignments are unchanged.
+
+## Remove tables and individual seats (1.9.2)
+
+Select a table or row, then use **Remove table/row** in the toolbar inside the map. These controls remain visible in expanded view. The seat list and selected-table panel also provide removal actions. To remove one seat, select it and choose **Remove this seat from map** in its popup. Keyboard users can focus a table/seat and press Delete to open confirmation; Enter or Space opens seat management.
+
+Removal has a dedicated confirmation popup and does not depend on the edit form's name, capacity, section or accessibility inputs being valid. Occupied seats, including locked assignments, require explicit confirmation to return their guests to the unseated list. Guest records, RSVP status, issued tickets and check-ins are retained. Remaining seats keep their IDs, labels and assignments, including after moving or increasing the capacity of their table. Explicitly changing the seat prefix/start still renumbers seats. Removing a table's last seat also removes that table or row; the popup explains this before confirmation.
+
+The existing owner-only `seating.SaveTable` endpoint dispatches `removeTable` and `removeSeat` actions with event/layout revisions captured when confirmation opens. Server helpers enforce occupied-seat consent, table/seat membership and stale-layout rejection. The legacy `delete:true` table request uses the same deletion helper. No new schema or method permission is required. Cleanup remains available if the seating feature is disabled.
+
+Verification: 48 seating domain checks, 60 Node DOM/interaction tests (including six new map-removal tests), the existing 74-check isolated database suite, 83 occasion/access checks, 276 static checks, and consistency/compilation of all 17 views passed. Tests used fictional fixtures and did not delete tables or seats from the supplied event. Visual browser verification was not performed. Reload the dock to load version 1.9.2.
