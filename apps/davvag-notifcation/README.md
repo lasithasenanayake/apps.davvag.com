@@ -8,6 +8,8 @@ Open **DAVVAG Notifications → Setup** as a sysadmin to generate private key fi
 
 Use **Setup ? HTTP cron job for email** to generate a scheduler token and run an authenticated GET once a minute. It relays Events greetings/invitations and processes queued email without PHP CLI tasks. See [HTTP cron setup](docs/http-cron.md).
 
+Use the **Email SMTP** tab for labeled server/port/TLS/login/sender fields, saved-password retention, approved test inboxes, queued test email, and refreshed SMTP submission results. See [SMTP setup and testing](docs/providers.md).
+
 The console provides operational counts, masked history, attempts and event timelines, immutable template versions, sandboxed previews, masked provider configuration, suppression and consent controls, moderation, definite-failure retry, uncertainty review, verified-recipient tests, limits, and readiness notes. Events owners have an ownership-checked status panel in invitation, guest, and greeting views.
 
 Email uses the framework's existing PHPMailer installation. SMS uses Twilio and libphonenumber country validation. WhatsApp uses approved Meta templates. Messenger uses page-scoped IDs and verified inbound interactions within a conservative 24-hour window. Non-email producers use the trusted PHP producer contract; there is no public send endpoint. Manual WhatsApp sharing remains a separate feature.

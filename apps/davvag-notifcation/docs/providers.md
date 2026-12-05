@@ -2,9 +2,20 @@
 
 Providers remain disabled until their required account, credentials, identities, consent, and configuration exist. A queue acceptance is never reported as live delivery. Missing/unsupported configuration fails explicitly. No real provider request, test notification, DNS change, or onboarding approval was performed during development.
 
+## SMTP configuration and test email in the console
+
+1. Open **Notifications > Setup** and finish shared keys, public HTTPS address, and approved SMTP hostnames.
+2. Open **Email SMTP**. Enter the SMTP host, encryption/port, username/password, From address, display name, and the From domain already authorized by your mail provider. Optional account, Reply-To, and envelope sender fields are under Additional SMTP settings.
+3. Select **Enable email provider** when the credentials/sender are ready and click **Save SMTP settings**. Blank passwords retain the saved secret. The response is masked and the password field clears after saving. Saving does not resume paused dispatch.
+4. In **Test email service**, enter an inbox you control, confirm that control, and click **Approve test inbox**. Up to ten operator-approved test inboxes can be managed here; this confirmation is an operator assertion, not an automatic email-verification challenge.
+5. Click **Queue test email**. Tests use the saved SMTP provider, the published `notification-test` template, quotas/cooldowns, and the shared durable queue. Save pending SMTP edits before testing. Complete Setup/install missing default templates if required.
+6. Configure the authenticated GET cron **Service URL** in Setup. Resume dispatch in Overview when ready. On the SMTP page use **Refresh test result** to see queue state, masked recipient, sanitized result code, and submission evidence. SMTP acceptance means the mail server accepted submission; check the actual inbox/spam folder separately.
+
+Tests remain queued while dispatch is paused; a disabled provider cannot submit them. Credential failures, TLS/DNS failures, definite rejection, retries, or uncertain submission appear as worker evidence. Settings edits and testing are sysadmin-only, use authenticated CSRF-protected POST services, and never expose SMTP debug transcripts or credentials. The configuration UI does not perform a direct browser SMTP send. Correct definite failures using the existing review/retry policy; do not blindly resend uncertain messages.
+
 ## SMTP and SES feedback
 
-Configure host, port (465, 587, or an explicitly approved 2525), STARTTLS or implicit TLS, username/password, approved From, display name, verified sender domain, optional validated Reply-To, and optional envelope sender. `DAVVAG_NOTIFICATION_SMTP_HOSTS` is an exact operator hostname allowlist. Resolution rejects private/reserved addresses and pins a public address while preserving TLS peer-name verification. Certificate verification stays enabled; browser SMTP debugging is disabled. Every email includes text and HTML alternatives.
+Configure host, port (465, 587, or an explicitly approved 2525), STARTTLS or implicit TLS, username/password, approved From, display name, verified sender domain, optional validated Reply-To, and optional envelope sender. The approved SMTP hosts in Setup (or `DAVVAG_NOTIFICATION_SMTP_HOSTS` for an environment installation) form an exact operator hostname allowlist. Resolution rejects private/reserved addresses and pins a public address while preserving TLS peer-name verification. Certificate verification stays enabled; browser SMTP debugging is disabled. Every email includes text and HTML alternatives.
 
 Plain SMTP reports submission acceptance or failure. It cannot report recipient delivery, inbox placement, or reading. Use an SES SMTP account with an SES configuration set and event publishing for delivery/bounce/complaint feedback. The adapter sends `X-SES-CONFIGURATION-SET` when configured and a local delivery correlation header. PHPMailer's detected SES transaction ID is persisted; verified SES events can also correlate the local delivery header with the correct provider account and recipient.
 
