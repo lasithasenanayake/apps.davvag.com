@@ -193,6 +193,7 @@ final class Domain {
     }
     public static function keys($e) {
         $out=[];$add=function($kind,$key,$global=false)use(&$out,$e){$out[]=['kind'=>$kind,'scope'=>$global?'tenant':$e['id'],'value'=>(string)$key];};
+        $add('slug',$e['slug'],true);
         foreach(Seating::sections($e) as $section){$add('section',$section['id']);$add('section_label',hash('sha256',mb_strtolower($section['label'])));}
         foreach($e['tables'] as $table)if(($number=Seating::number($table))!==null)$add('table_number',$number);
         foreach($e['groups'] as $group)$add('guest_group',hash('sha256',mb_strtolower($group['label'])));

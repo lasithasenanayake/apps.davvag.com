@@ -11,3 +11,5 @@ function fixture($occasion='wedding',$owner='101'){
     $e=\davvag_events\Domain::create(['title'=>'Fictional '.ucfirst($occasion).' Gathering','occasion'=>$occasion,'timezone'=>'Europe/London','start'=>gmdate('Y-m-d\TH:i:s\Z',time()+3600),'end'=>gmdate('Y-m-d\TH:i:s\Z',time()+21600),'venue'=>'The Example Conservatory','address'=>'1 Fictional Lane','capacity'=>30,'privacy'=>'public'],$owner);
     unset($e['draft']['contentType'],$e['draft']['attendanceMode'],$e['draft']['admissionType']);$e['draft']['modules']['tickets']=$occasion==='ticketed';return $e;
 }
+
+function testStorage(){SOSSData::WithServiceNamespaces(eventsNamespaces(),function(){SOSSData::Transaction(eventsNamespaces(),function(){});});}

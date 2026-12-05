@@ -26,7 +26,7 @@ class InterruptedFeatureSpend {
 }
 try{
     [$db,$name]=testConnection(false);$db->query('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');$created=true;$db->select_db($name);
-    foreach(glob(SCHEMA_PATH.'/migrations/davvag-events/*.sql') as $file)foreach(explode("\n-- STATEMENT --\n",file_get_contents($file)) as $sql)if(trim($sql)!=='')$db->query($sql);
+    testStorage();
     SOSSData::WithServiceNamespaces(eventsNamespaces(),function(){
         $defaults=HostAccess::policy();verifyOccasion($defaults['freeAllowed']&&$defaults['paidAllowed']&&!$defaults['creditsEnabled'],'default policy preserves host access without charging');
         verifyOccasion(HostAccess::tier('101')==='free','unassigned host defaults to Free');

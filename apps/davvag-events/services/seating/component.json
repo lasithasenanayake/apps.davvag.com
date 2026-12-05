@@ -14,7 +14,7 @@
     "class": "davvag_events\\SeatingService",
     "serviceNamespaces": [
       "davvag_events_events",
-      "davvag_events_commit",
+      "davvag_events_keys",
       "davvag_events_drive_connections"
     ],
     "methods": {

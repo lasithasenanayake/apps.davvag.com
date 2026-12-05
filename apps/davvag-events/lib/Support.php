@@ -81,51 +81,7 @@ final class Identity {
         if((isset($_SERVER['HTTP_ORIGIN'])&&rtrim($_SERVER['HTTP_ORIGIN'],'/')!==$origin)||($_SERVER['HTTP_SEC_FETCH_SITE']??'')==='cross-site')Support::fail('ORIGIN','Use the original event website.',403);
     }
 }
-final class Store {
-    public static function rows($ns,$conditions=[],$size=100,$offset=0) {
-        Diagnostics::stage('store.query',['namespace'=>$ns]);
-        $r=\SOSSData::Query($ns,['conditions'=>$conditions,'sorting'=>[['column'=>'id','direction'=>'ASC']],'pageSize'=>$size,'pageFrom'=>$offset]);
-        if(!$r||empty($r->success))self::failure($ns,$r);return $r->result??[];
-    }
-    public static function load($id) {
-        if(!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id))Support::fail('NOT_FOUND','Event not found.',404);
-        $r=self::rows('davvag_events_events',[['column'=>'id','operator'=>'=','value'=>$id]],1);if(!$r)Support::fail('NOT_FOUND','Event not found.',404);
-        $e=is_string($r[0]->state)?json_decode($r[0]->state,true):json_decode(json_encode($r[0]->state),true);$e['revision']=(int)$r[0]->revision;return $e;
-    }
-    public static function raw($ns,$params) {
-        Diagnostics::stage('store.raw',['namespace'=>$ns,'bytes'=>strlen($params['state']??'')]);
-        $r=\SOSSData::ExecuteRaw($ns,(object)['parameters'=>(object)$params]);if(!$r||empty($r->success)||empty($r->result))self::failure($ns,$r);$row=(array)$r->result[0];
-        if(($row['status']??'')==='conflict')Support::fail('CONFLICT','Another request changed this event. Refresh and retry.',409);
-        if(($row['status']??'')==='duplicate')Support::fail('CONFLICT','A unique event or allocation already exists.',409);
-        if(($row['status']??'')!=='ok')self::failure($ns,$r);return $row;
-    }
-    private static function failure($namespace,$reply) {
-        $message=Diagnostics::datastoreFailure($namespace,$reply);
-        Support::fail('DATASTORE',$message,503,Diagnostics::id());
-    }
-    public static function save(&$e,$expected,$actor,$action,$ref='') {
-        Diagnostics::stage('store.validate');
-        Domain::assertInvariants($e);$e['audit'][]=['id'=>Support::id(),'actor'=>$actor,'action'=>$action,'reference'=>$ref,'at'=>Support::now()];$s=json_encode($e,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
-        if(strlen($s)>900000)Support::fail('EVENT_LIMIT','This event reached its storage limit. Export and archive old history.',409);
-        $r=self::raw('davvag_events_commit',['id'=>$e['id'],'expected'=>$expected,'slug'=>$e['slug'],'owner'=>$e['ownerProfile'],'state'=>$s,'keys'=>json_encode(Domain::keys($e),JSON_THROW_ON_ERROR),'actor'=>$actor]);$e['revision']=(int)$r['revision'];return $e;
-    }
-    public static function mutate($id,$actor,$op,$callback,$expected=null) {
-        $e=self::load($id);Identity::authorize($e,$actor,$op);if($expected!==null&&(int)$expected!==$e['revision'])Support::fail('CONFLICT','This view is stale. Refresh before saving.',409);
-        $rev=$e['revision'];if(in_array($op,['guests','checkin','moderate'],true))OccasionRules::event($e);$value=$callback($e);self::save($e,$rev,$actor['id'],$op);return ['event'=>$e,'value'=>$value];
-    }
-    public static function limit($id,$action,$max=30) {
-        $key=hash('sha256',DATASTORE_DOMAIN.'|'.$id.'|'.$action.'|'.($_SERVER['REMOTE_ADDR']??'cli'));
-        $r=\SOSSData::ExecuteRaw('davvag_events_rate',(object)['parameters'=>(object)['key'=>$key,'max'=>$max,'window'=>60]]);
-        if(!$r||empty($r->success)||empty($r->result))Support::fail('RATE_LIMIT','Please retry shortly.',503);
-        if(($r->result[0]->status??'')!=='ok')Support::fail('RATE_LIMIT','Too many attempts. Try again in a minute.',429);
-    }
-    public static function connection($owner) {
-        $id=hash('sha256',DATASTORE_DOMAIN.'|'.$owner);$rows=self::rows('davvag_events_drive_connections',[['column'=>'id','operator'=>'=','value'=>$id]],1);
-        if(!$rows)return ['id'=>$id,'ownerProfile'=>$owner,'revision'=>0,'state'=>['status'=>'disconnected','folders'=>[]]];
-        $r=(array)$rows[0];$r['state']=is_string($r['state'])?json_decode($r['state'],true):json_decode(json_encode($r['state']),true);return $r;
-    }
-    public static function saveConnection(&$c) { $r=self::raw('davvag_events_connection_commit',['id'=>$c['id'],'owner'=>$c['ownerProfile'],'expected'=>(int)$c['revision'],'state'=>json_encode($c['state'],JSON_THROW_ON_ERROR)]);$c['revision']=(int)$r['revision']; }
-}
+require_once __DIR__.'/Store.php';
 abstract class Service {
     protected function multipart($res,$callback) {
         Diagnostics::start(static::class.'.multipart');

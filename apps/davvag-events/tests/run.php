@@ -11,7 +11,7 @@ function race($requests){$children=[];foreach($requests as $input){$pipes=[];$p=
 }
 try{
     [$db,$dbname]=testConnection(false);$db->query('CREATE DATABASE `'.$dbname.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');$created=true;$db->select_db($dbname);
-    foreach(glob(SCHEMA_PATH.'/migrations/davvag-events/*.sql') as $f)foreach(explode("\n-- STATEMENT --\n",file_get_contents($f)) as $sql)if(trim($sql)!=='')$db->query($sql);
+    testStorage();
     SOSSData::WithServiceNamespaces(eventsNamespaces(),function()use($db){
         check(count(Domain::templates())===5,'five structured occasion templates');
         foreach(Domain::OCCASIONS as $occasion){$e=fixture($occasion);if($occasion==='ticketed')Ticketing::type($e,['name'=>'Complimentary','price'=>0,'currency'=>'USD','capacity'=>30,'limit'=>4,'start'=>gmdate('Y-m-d\TH:i:s\Z',time()-60),'end'=>$e['draft']['end']]);Domain::transition($e,'published');Store::save($e,0,'101','test_publish');$read=Store::load($e['id']);check($read['published']['occasion']===$occasion&&$read['revision']===1,'persist and publish '.$occasion);}

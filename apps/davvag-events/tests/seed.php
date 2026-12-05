@@ -6,7 +6,7 @@ use davvag_events\{Domain,Store,Seating,Ticketing,Admission,Support};
 [$db,$name]=testConnection(false);
 if(isset($argv[1])&&str_starts_with($argv[1],'--cleanup=')){$db->query('DROP DATABASE IF EXISTS `'.$name.'`');echo "Removed isolated fixture database.\n";exit;}
 $db->query('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4');$db->select_db($name);
-foreach(glob(SCHEMA_PATH.'/migrations/davvag-events/*.sql') as $f)foreach(explode("\n-- STATEMENT --\n",file_get_contents($f)) as $sql)if(trim($sql)!=='')$db->query($sql);
+testStorage();
 SOSSData::WithServiceNamespaces(eventsNamespaces(),function(){foreach(Domain::OCCASIONS as $occasion){
     $e=fixture($occasion);$e['fixtureOnly']=true;$party=Domain::addParty($e,['names'=>['Alex Morgan','Alex Morgan'],'plusOnes'=>1,'group'=>'Family','vip'=>true]);$declined=Domain::addParty($e,['names'=>["Zoë O'Connor"],'group'=>'Friends']);
     foreach($e['guests'] as &$g)$g['rsvp']=$g['partyId']===$declined['id']?'Declined':'Attending';unset($g);

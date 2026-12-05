@@ -2,7 +2,7 @@
 
 ## Storage boundary
 
-Every runtime database read/write uses SOSSData and the configured `phpmysql` adapter. Installation and disposable-test setup use MySQLi for DDL only. No alternate ORM, identity database, framework transaction facade, or filesystem datastore was introduced.
+Every application read/write uses SOSSData. Tenant JSON schemas are the source of table definitions; the app does not create tables, execute SQL migrations, or call stored procedures. `SOSSData::Transaction()` and `UpdateIf()` provide the transaction and revision checks through the configured `phpmysql` adapter. Direct MySQL in tests is limited to isolated database lifecycle, assertions and fault injection; the CLI storage checker uses SOSSData to initialize and verify schemas.
 
 `davvag_events_events` contains one versioned JSON aggregate per event. The aggregate holds `draft`, immutable-on-edit `published`, `members`, `groups`, `parties`, `guests`, `tokens`, `tables` (with stable seats), `assignments`, `greetings`, `media`, `ticketTypes`, `orders` (with attendee lines), `tickets`, `checkins`, `jobs`, `providerEvents`, `operations`, and `audit`. These consolidate the brief's logical namespaces to keep one atomic boundary on the installed adapter. Templates are versioned allowlisted PHP data copied into each draft/snapshot; an application update cannot replace a saved invitation.
 
@@ -15,23 +15,20 @@ Other protected namespaces:
 | `davvag_events_drive_connections` | One owner/tenant connection, encrypted provider credentials, persistent folder IDs, connection state, CAS revision. |
 | `davvag_events_keys` | Transactionally maintained uniqueness projections of event/profile membership, seats, seated attendees, token hashes, issued admissions, check-ins, provider events/payments, order operations, and job keys. |
 | `davvag_events_limits` | Atomic fixed-window public action counters keyed by a hash of tenant, event, action, and source address. No forwarded address is trusted. |
-| `davvag_events_commit` | Protected raw-query schema invoking `davvag_events_commit_v1`. |
-| `davvag_events_connection_commit` | Protected raw-query schema invoking owner connection CAS. |
-| `davvag_events_rate` | Protected raw-query schema invoking durable rate limiting. |
 
-All schema JSON uses installed data types, supported annotations, and relation metadata. System columns are added in installation SQL, not manually duplicated in schema JSON. Relations are documentation; integrity relies on server validation, aggregate commits, and SQL constraints.
+All schema JSON uses installed data types, supported annotations, and relation metadata. SOSSData adds system columns. The table schemas declare `transactional: true`; new tables use InnoDB and UTF-8. Object `maxLen` selects sufficient JSON storage capacity. Relations are documentation; integrity relies on server validation, conditional updates and transactional uniqueness projections.
 
 ## Atomic writes
 
-1. Load the event through normal SOSSData view-object filtering (no disabling of that filter).
-2. Authorize the authenticated event owner or the separately scoped guest capability.
-3. Validate input allowlists, references within the event, capacity, lifecycle, and invariants in PHP.
-4. Send the expected revision and complete next state through bound scalar `ExecuteRaw` parameters.
-5. The InnoDB procedure locks the event, verifies the revision and immutable owner, writes the next revision, replaces uniqueness projections, and commits on the same connection. Errors roll back the whole operation.
+1. Load the event with normal SOSSData view-object filtering.
+2. Authorize the owner or scoped guest capability and validate business invariants.
+3. Start a SOSSData transaction over the event and uniqueness namespaces.
+4. Insert a new event, or update its primary key, owner and expected revision with UpdateIf. Zero affected rows is a conflict.
+5. Replace uniqueness projections with checked SOSSData Delete/Insert calls. A failed call throws and rolls back the entire transaction.
 
-The unique slug and `(kind, scope, keyValue)` constraints reject database-level collisions. Stale writers get HTTP 409 without overwriting another request. Revision compare-and-swap also serializes capacity decisions, inventory holds, payment issuance, check-in and job claims. JSON business relationships are validated inside the service, since the storage engine cannot infer those relationships from schema metadata.
+Primary keys on projection hashes enforce unique slugs, credentials, payment identifiers and allocations. Revision checks serialize seats, inventory, check-in and job claims. The service validates JSON relationships.
 
-The event raw procedure accepts only trusted server-built projections. Namespace capability lists come from server descriptors, never requests. There are no generic app CRUD or transformers. Each public PHP handler enforces its own boundary; extra methods in the runtime dispatcher cannot access business helpers because helpers are separate classes or protected methods.
+Event and connection revisions advance only after commit. Existing tables and records need no destructive migration. Rate counters use bounded retries of conditional SOSSData updates on the prior hit count and expiry; simultaneous first hits compete on the counter primary key. A failed datastore operation fails closed.
 
 ## Authentication and public capabilities
 

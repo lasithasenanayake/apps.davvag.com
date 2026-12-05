@@ -191,10 +191,7 @@
       "davvag_events_events",
       "davvag_events_keys",
       "davvag_events_drive_connections",
-      "davvag_events_limits",
-      "davvag_events_commit",
-      "davvag_events_connection_commit",
-      "davvag_events_rate"
+      "davvag_events_limits"
     ],
     "workflows": [],
     "plugins": {

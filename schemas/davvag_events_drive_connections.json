@@ -27,5 +27,6 @@
         "maxLen": 1000000
       }
     }
-  ]
+  ],
+  "transactional": true
 }

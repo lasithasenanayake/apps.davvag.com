@@ -8,7 +8,7 @@ $created=false;$path=__DIR__.'/template-test-'.Support::id().'.json';InvitationT
 function checkCredit($ok,$label){global $checks;if(!$ok)throw new RuntimeException($label);$checks++;echo 'PASS '.$label.PHP_EOL;}
 try{
     [$db,$name]=testConnection(false);$db->query('CREATE DATABASE `'.$name.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin');$created=true;
-    $db->select_db($name);foreach(glob(SCHEMA_PATH.'/migrations/davvag-events/*.sql') as $file)foreach(explode("\n-- STATEMENT --\n",file_get_contents($file)) as $sql)if(trim($sql)!=='')$db->query($sql);
+    $db->select_db($name);testStorage();
     SOSSData::WithServiceNamespaces(eventsNamespaces(),function(){
     $ledger=new CreditLedgerService();$credit=new TemplateCredits($ledger);
     $ledger->credit(101,100,['sourceApp'=>'davvag-events-test','referenceType'=>'fixture','referenceId'=>'1','idempotencyKey'=>'designer-fixture-grant','description'=>'Isolated template test funds']);

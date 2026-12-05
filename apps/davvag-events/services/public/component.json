@@ -14,8 +14,8 @@
     "class": "davvag_events\\PublicService",
     "serviceNamespaces": [
       "davvag_events_events",
-      "davvag_events_commit",
-      "davvag_events_rate"
+      "davvag_events_keys",
+      "davvag_events_limits"
     ],
     "methods": {
       "Exchange": {

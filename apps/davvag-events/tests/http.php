@@ -13,7 +13,6 @@ function fixtureSession($profile,$group='web_user'){
     global $profiles,$sessionIds;$user='events-http-'.Support::id();$r=SOSSData::Insert('profile',(object)['id'=>$profile,'name'=>'Fictional event tester','linkeduserid'=>$user]);if(empty($r->success))throw new RuntimeException('Unable to install isolated HTTP profile fixture.');$profiles[]=$profile;
     $id=bin2hex(random_bytes(16));session_id($id);session_start();$_SESSION=['authData'=>(object)['userid'=>$user,'token'=>Support::secret(),'group'=>$group],'viewObjects'=>[0],'viewObjects_e'=>[0],'viewObjects_f'=>[0]];if($group==='anonymous')unset($_SESSION['authData']);session_write_close();$sessionIds[]=$id;return 'PHPSESSID='.$id;
 }
-$c=json_decode(file_get_contents(DB_CONFIG_FILE));$db=new mysqli($c->mysql_server,$c->mysql_username,$c->mysql_password,$c->init_db.str_replace('.','_',DATASTORE_DOMAIN));$db->set_charset('utf8mb4');
 try{
     $owner=fixtureSession(random_int(1800000000,1850000000));$other=fixtureSession(random_int(1850000001,1890000000));$ownerProfile=(string)$profiles[0];
     $s=httpCall('components/davvag-events/events/service/Session','GET',null,$owner);httpCheck($s['status']===200&&!empty($s['body']['result']['actor']),'authenticated framework session resolves profile');$csrf=$s['body']['result']['csrf'];
@@ -55,8 +54,18 @@ try{
     $desc=httpCall('components/davvag-events/guests-view/object?object=desc','GET',null,$owner);httpCheck($desc['status']===200&&isset($desc['body']['result']['resources']['files']),'UI and service component identifiers do not collide');
     echo "\n$checks HTTP journey and public-path checks passed.\n";
 }finally{
-    foreach($ids as $id){$q=$db->prepare('DELETE FROM davvag_events_events WHERE id=?');$q->bind_param('s',$id);$q->execute();$q->close();}
-    foreach($profiles as $id){$q=$db->prepare('DELETE FROM profile WHERE id=?');$q->bind_param('i',$id);$q->execute();$q->close();}
+    SOSSData::WithServiceNamespaces(['davvag_events_events','davvag_events_keys'],function()use($ids){
+        SOSSData::Transaction(['davvag_events_events','davvag_events_keys'],function()use($ids){
+            foreach($ids as $id){
+                do{
+                    $keys=Store::rows('davvag_events_keys',[['column'=>'eventId','operator'=>'=','value'=>$id]],1000);
+                    if($keys)Store::checked('davvag_events_keys',SOSSData::Delete('davvag_events_keys',array_map(function($row){return (object)['id'=>$row->id];},$keys)));
+                }while(count($keys)===1000);
+                Store::checked('davvag_events_events',SOSSData::Delete('davvag_events_events',(object)['id'=>$id]));
+            }
+        });
+    });
+    foreach($profiles as $id)Store::checked('profile',SOSSData::Delete('profile',(object)['id'=>$id]));
     foreach(array_unique($sessionIds) as $id){session_id($id);@session_start();@session_destroy();}
     echo "Scoped HTTP event/profile/session fixtures removed.\n";
 }

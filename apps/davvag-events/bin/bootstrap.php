@@ -10,4 +10,4 @@ require_once PLUGIN_PATH.'/auth/auth.php';
 require_once PLUGIN_PATH.'/phpcache/cache.php';
 require_once dirname(__DIR__).'/lib/bootstrap.php';
 $_SESSION['viewObjects']=[0];$_SESSION['viewObjects_e']=[0];$_SESSION['viewObjects_f']=[0];
-function eventsNamespaces() { return ['davvag_events_events','davvag_events_commit','davvag_events_keys','davvag_events_limits','davvag_events_rate','davvag_events_drive_connections','davvag_events_connection_commit']; }
+function eventsNamespaces() { return ['davvag_events_events','davvag_events_keys','davvag_events_limits','davvag_events_drive_connections']; }

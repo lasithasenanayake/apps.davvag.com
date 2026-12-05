@@ -14,7 +14,7 @@
     "class": "davvag_events\\WebhookService",
     "serviceNamespaces": [
       "davvag_events_events",
-      "davvag_events_commit"
+      "davvag_events_keys"
     ],
     "methods": {
       "Stripe": {

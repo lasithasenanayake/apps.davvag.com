@@ -22,7 +22,7 @@ Local PHP/Webdock/Vue event management and private invitations. Release 1.1.1 im
 - Effective configuration: root `config.json`, no `DAVVAGCONFIG` or `LOCAL_DEV_HOST` override was present during installation.
 - Tenant: `localhost`; `TENANT_RESOURCE_LOCATION` is `davvag-core/localhost`. This directory is a symbolic link to `C:\xampp\htdocs\apps.davvag.com`.
 - Runtime app: `{TENANT_RESOURCE_LOCATION}/apps/davvag-events`.
-- Versionable source: `packages/davvag-events/app`; schemas/migrations: `packages/davvag-events/schemas`. Git does not traverse the tenant symlink. The package is the earlier 1.0.0 snapshot. Current 1.0.1 fixes are maintained directly in the tenant apps directory per project policy; do not reinstall that older snapshot over this application.
+- Versionable source: `packages/davvag-events/app`; schemas: `packages/davvag-events/schemas`. Git does not traverse the tenant symlink. The package is the earlier 1.0.0 snapshot. Current 1.0.1 fixes are maintained directly in the tenant apps directory per project policy; do not reinstall that older snapshot over this application.
 - Default workspace: <http://localhost/davvag-core/#/app/davvag-events/dashboard>.
 - Admin dock: <http://localhost/davvag-core/admin#/app/davvag-events/dashboard>.
 - Public route: `http://localhost/davvag-core/#/app/davvag-events/invitation?eventId=EVENT_ID`. Private links also carry an opaque credential in the fragment. The app exchanges it by POST and removes it from the address bar.
@@ -31,18 +31,18 @@ Registered in `tenant.json`, `web_user.json`, and `sysadmin.json`. Startup remai
 
 ## Install and operate
 
-For deployed `SaveEvent` PHP warnings or memory exhaustion, see [server troubleshooting](docs/server-troubleshooting.md). The app includes a read-only storage check and request diagnostics; required server/framework corrections are documented separately.
+For deployed `SaveEvent` PHP warnings or memory exhaustion, see [server troubleshooting](docs/server-troubleshooting.md). The app includes a SOSSData storage check and request diagnostics; required server/framework corrections are documented separately.
 
 Run from the framework root, with the existing MySQL/Apache services available:
 
 ```powershell
-& C:\xampp\php\php.exe packages/davvag-events/install.php
+& C:\xampp\php\php.exe davvag-core/localhost/apps/davvag-events/bin/install.php
 & C:\xampp\php\php.exe davvag-core/localhost/apps/davvag-events/bin/worker.php 20
 ```
 
-The installer copies only the app and its schema files, merges registrations, applies checksum-verified migrations, adds missing method permissions, and installs the invitation email template without replacing an existing one. It does not install a second server or identity system. Use `DAVVAG_EVENTS_FRAMEWORK_ROOT` when running CLI scripts from another directory; set `DAVVAG_EVENTS_HOST` when the expected request host is not `localhost`. `DAVVAGCONFIG` retains the framework's normal meaning.
+The app installer adds missing method permissions through SOSSData and installs the invitation email template without replacing an existing one. It does not create tables or run SQL migrations. `bin/migrate.php` remains an alias for this installer for existing deployment commands. Use `DAVVAG_EVENTS_FRAMEWORK_ROOT` when running CLI scripts from another directory; set `DAVVAG_EVENTS_HOST` when the request host is not `localhost`.
 
-PHP 8.2 was verified. Required extensions: `mysqli`, `mysqlnd`, `curl`, `openssl`, `fileinfo`, `mbstring`, `json`, `session`. The current adapter is `phpmysql`; another adapter must implement the same atomic procedures before this app can use it. The installation DB user needs table/index/routine privileges. Runtime needs execution of these procedures and normal SOSS reads. Do not enable generic writes on the protected schemas.
+Deploy the four `davvag_events_*` table schema JSON files with the app and the matching SOSSData framework update. Events uses `Query`, `Insert`, `Delete`, `UpdateIf`, and `Transaction`; it has no raw-query or stored-procedure dependency. SOSSData creates missing storage from the schema files. The `phpmysql` adapter supports the required transactions and conditional updates; unsupported adapters fail explicitly. The datastore user needs normal CRUD and SOSSData schema-creation permissions. No routine privileges are needed. Existing event/settings rows remain compatible. Previously installed routines and migration-history rows are unused and can be retired separately by the database administrator.
 
 Windows Task Scheduler: run `C:\xampp\php\php.exe` with arguments `C:\xampp\htdocs\davvag-core\davvag-core\localhost\apps\davvag-events\bin\worker.php 20`, starting in the framework root, every minute, using the same provider environment as Apache. On Linux, use a cron entry such as `* * * * * cd /srv/davvag && /usr/bin/php /srv/tenant/apps/davvag-events/bin/worker.php 20`. Multiple workers use leased atomic claims. Run the worker often enough for your upload volume; one Drive job transfers one bounded 8 MiB chunk per claim.
 

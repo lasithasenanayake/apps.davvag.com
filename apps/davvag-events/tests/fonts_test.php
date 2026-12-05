@@ -11,11 +11,10 @@ class SOSSData {
         if($ns!=='davvag_events_drive_connections')throw new RuntimeException('Unexpected font test query');
         $id=$query['conditions'][0]['value'];return (object)['success'=>true,'result'=>isset(self::$records[$id])?[(object)self::$records[$id]]:[]];
     }
-    public static function ExecuteRaw($ns,$in){
-        if($ns!=='davvag_events_connection_commit')throw new RuntimeException('Unexpected font test write');$p=$in->parameters;
-        $old=self::$records[$p->id]??null;if((int)($old['revision']??0)!==(int)$p->expected)return (object)['success'=>true,'result'=>[(object)['status'=>'conflict']]];
-        self::$records[$p->id]=['id'=>$p->id,'ownerProfile'=>$p->owner,'revision'=>$p->expected+1,'state'=>$p->state];return (object)['success'=>true,'result'=>[(object)['status'=>'ok','revision'=>$p->expected+1]]];
-    }
+    public static function Transaction($namespaces,$callback){$before=self::$records;try{return $callback();}catch(Throwable $e){self::$records=$before;throw $e;}}
+    public static function Insert($ns,$record){if(isset(self::$records[$record->id]))return (object)['success'=>false,'message'=>'Duplicate entry'];self::$records[$record->id]=(array)$record;return (object)['success'=>true];}
+    public static function UpdateIf($ns,$record,$conditions){$old=self::$records[$record->id]??[];foreach($conditions as $key=>$value)if(($old[$key]??null)!=$value)return (object)['success'=>true,'affectedRows'=>0];self::$records[$record->id]=(array)$record;return (object)['success'=>true,'affectedRows'=>1];}
+
 }
 require dirname(__DIR__).'/services/events/service.php';
 use davvag_events\{Fonts,CardDesign,AdminSettings,InvitationTemplates,Domain,Support,Fault,EventService,Identity};
