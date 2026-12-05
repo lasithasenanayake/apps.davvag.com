@@ -31,6 +31,23 @@ try{
     $bad=$minimal;$bad['nodes'][0]['props']['fill']='url(#art-missing)';rejectArt('CARD_ART',function()use($bad){CardArt::normalise($bad);});
     $bad=$minimal;$bad['canvas']['width']=10000;rejectArt('VALIDATION',function()use($bad){CardArt::normalise($bad);});
     $bad=$minimal;$bad['nodes'][]=$bad['nodes'][0];rejectArt('CARD_ART',function()use($bad){CardArt::normalise($bad);});
+    // Valid PNG with a large ancillary comment, representing a detailed embedded upload.
+    $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=');
+    $comment='tEXt'."Comment\0".str_repeat('photo',13000);$png=substr($png,0,-12).pack('N',strlen($comment)-4).$comment.pack('N',crc32($comment)).substr($png,-12);$image='data:image/png;base64,'.base64_encode($png);
+    $photos=$minimal;$photos['nodes'][0]['binding']='';$photos['nodes'][0]['props']['font-size']=42.375;
+    foreach(['l-b','l-c'] as $id)$photos['nodes'][]=['id'=>$id,'tag'=>'image','props'=>['href'=>$image,'width'=>401.25,'height'=>299.75],'motion'=>['sx'=>1.845957946,'sy'=>1.984321567,'x'=>10.125,'y'=>250.375]];
+    $photoInput=['name'=>'Resized photos and text','occasion'=>'all','active'=>true,'builder'=>$photos,'design'=>['sections'=>[]]];
+    $photoTemplate=InvitationTemplates::save(['id'=>'101'],$photoInput);
+    checkArt(strlen($photoTemplate['html'])>120000&&substr_count($photoTemplate['html'],$image)===2,'A valid multi-image canvas saves beyond the former generated HTML limit');
+    $photoInput['id']=$photoTemplate['id'];$photoInput['version']=$photoTemplate['version'];$photoInput['builder']['nodes'][1]['motion']['sx']=0.825713;
+    $photoEdit=InvitationTemplates::save(['id'=>'101'],$photoInput);$reopened=InvitationTemplates::find($photoEdit['id'],$photoEdit['version'],['id'=>'101']);
+    checkArt($reopened['builder']['nodes'][1]['motion']['sx']===0.8257&&$reopened['builder']['nodes'][2]['motion']['sy']===1.9843&&$reopened['builder']['nodes'][0]['props']['font-size']===42.375,'Fractional resized images and typography survive saving and reopening at canvas precision');
+    $bad=$photos;for($i=0;$i<3;$i++){$extra=$photos['nodes'][1];$extra['id']='l-d'.$i;$bad['nodes'][]=$extra;}rejectArt('CARD_ART',function()use($bad){CardArt::normalise($bad);});
+    $bad=$photos;$bad['nodes'][1]['props']['href']=$image.str_repeat('A',20000);rejectArt('IMAGE',function()use($bad){CardArt::normalise($bad);});
+    $expanded=$minimal;$expanded['nodes']=[];
+    for($i=0;$i<5;$i++){$n=$minimal['nodes'][0];$n['id']='l-e'.$i;$n['binding']='';$n['text']='A'.str_repeat("\n",3998).'Z';$expanded['nodes'][]=$n;}
+    try{InvitationTemplates::validate(['name'=>'Too many text lines','occasion'=>'all','builder'=>$expanded]);throw new RuntimeException('Expected compiled canvas size rejection');}catch(Fault $f){checkArt($f->reason==='CARD_ART'&&str_contains($f->getMessage(),'too large to save'),'Oversized generated canvases report an actionable canvas size error');}
+    rejectArt('VALIDATION',function(){InvitationTemplates::validate(['name'=>'Oversized raw HTML','occasion'=>'all','html'=>'<p>'.str_repeat('A',24000).'</p>']);});
     rejectArt('TEMPLATE_HTML',function(){InvitationTemplates::validate(['name'=>'Raw SVG','occasion'=>'all','html'=>'<svg><script>alert(1)</script></svg>']);});
     echo $checks.' free-canvas checks passed.'.PHP_EOL;
 }finally{if(is_file($path))unlink($path);if(is_file($path.'.lock'))unlink($path.'.lock');}

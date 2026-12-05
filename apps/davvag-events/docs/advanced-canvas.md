@@ -9,7 +9,7 @@ The example preserves the supplied 1200 by 1500 composition, eight separate text
 - Set the canvas width, height and background colour. Canvas dimensions range from 200 to 4000 pixels. **Fit canvas** adjusts the view; the zoom slider changes magnification without changing the saved design.
 - Add headings, text, rectangles, ellipses, lines, stars, hearts or a double border. Upload JPEG, PNG or WebP images as independent layers. **Draw by hand** creates a vector stroke; its outline colour and thickness remain editable.
 - Select a layer in the canvas or layer list. Drag it to move it. Shift-click selects several layers. Selecting a group in the layer list lets you drag the complete group from its artwork.
-- The corner handle resizes from the layer's centre; hold Shift to retain proportions. The round handle rotates. Numeric offsets, rotation and scale provide finer control. **Snap to 5 px** affects dragging and rotation snapping.
+- The corner handle resizes from the layer's centre; hold Shift to retain proportions. The round handle rotates. Numeric offsets, rotation, scale and layer dimensions accept decimal measurements, including values produced by dragging. **Snap to 5 px** affects dragging and rotation snapping.
 - Use **Group**, **Ungroup**, **Duplicate**, **Bring to front**, **Send to back**, **Forward** and **Backward**. Groups retain their child shapes. Hidden layers remain saved, and locked layers resist accidental movement. Ungrouping retains transforms and inherited presentation attributes; group opacity is distributed to its children.
 - **Align to canvas** positions selected layers against the page edges or centres. Arrow keys nudge selected layers by one pixel; Shift uses ten pixels. Delete removes unlocked layers. Ctrl+D duplicates; Ctrl+Z and Ctrl+Shift+Z undo and redo while the canvas is focused.
 
@@ -37,9 +37,13 @@ The importer supports groups, text, paths, rectangles, circles, ellipses, lines,
 
 **Preview card** renders the final card. **Download HTML** produces a standalone card; **Download SVG** preserves scalable vector artwork. Embedded photos and the selected uploaded font stay with the download. Editing handles and layer identifiers used by the editor are omitted. Event activities remain live only in published event invitations.
 
-The free-canvas document uses `builder.version: 2`; existing block documents remain version 1. The server validates the typed scene and generates SVG itself. Raw SVG pasted into the legacy HTML editor remains disallowed. Allowed properties and local references are bounded; missing references, loops, executable attributes, external URLs and invalid embedded images are rejected. Canvas scenes support up to 500 nodes and 350 KB of scene JSON, with a 120,000-character generated HTML limit. Existing library and event aggregate limits still apply.
+The free-canvas document uses `builder.version: 2`; existing block documents remain version 1. The server validates the typed scene and generates SVG itself. Raw SVG pasted into the legacy HTML editor remains disallowed. Allowed properties and local references are bounded; missing references, loops, executable attributes, external URLs and invalid embedded images are rejected. Canvas scenes support up to 500 nodes and 350 KB of scene JSON, with a 500,000-character generated HTML limit to accommodate embedded photos. Larger compiled scenes report a canvas size error. Raw HTML retains its separate 24,000-character limit. Existing image, library and event aggregate limits still apply.
 
-No schema changes or new service grants are needed for the canvas. Refresh with Ctrl+F5 to load the 1.8.0 component resources.
+No schema changes or new service grants are needed for the canvas. Refresh with Ctrl+F5 to load the 1.9.5 component resources.
+
+Published canvas invitations use the saved canvas width/height ratio for their frame instead of a fixed 720px height. Portrait and landscape cards scale to the available page width on desktop and mobile, with activities below the complete card. Tall cards scroll with the surrounding page. Legacy HTML retains its existing frame behavior. The iframe sandbox and content security policy remain unchanged.
+
+The 1.9.4 regression checks cover native form submission with fractional image transforms and text measurements, continued scale bounds and whole-pixel canvas dimensions, and saving/reopening multiple embedded photos beyond the former 120,000-character output limit. Oversized scenes, individual images and raw HTML remain rejected. Excessive generated markup reports a specific canvas size error.
 
 ## Verification on 4 December 2026
 

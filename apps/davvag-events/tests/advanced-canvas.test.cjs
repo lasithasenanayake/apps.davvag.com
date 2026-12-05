@@ -43,6 +43,20 @@ test('gradient colours, text typography and canvas dimensions persist through sa
     const h=await mount(t);h.m.startArtCanvas();h.d.templateForm.builder.nodes=[];h.m.artAdd('rect');h.m.artSetPaint('linear');h.m.artSetGradient(0,'stop-color','#112233');h.m.artGradientDirection('horizontal');h.m.artAdd('text');let text=h.d.templateForm.builder.nodes.at(-1);text.text='Made just for you';h.m.artSetProp('letter-spacing',4);h.d.templateForm.builder.canvas.width=1500;h.d.templateForm.builder.canvas.height=1200;
     await h.m.saveTemplate();const payload=h.calls.find(c=>c.name==='SaveTemplate').input;assert.equal(payload.builder.version,2);assert.ok(payload.html.includes('<svg'));assert.ok(payload.html.includes('#112233'));assert.ok(payload.html.includes('Made just for you'));const reopened=await mount(t,copy(h.d.templateForm));assert.equal(reopened.d.designerMode,'art');assert.equal(reopened.d.templateForm.builder.canvas.width,1500);assert.ok(reopened.document.querySelector('.de-art-board svg'));assert.deepEqual(h.errors,[]);assert.deepEqual(reopened.errors,[]);
 });
+
+test('fractional image and text measurements remain valid for native form submission after resizing',async t=>{
+    const h=await mount(t);h.m.startArtCanvas();h.d.templateForm.builder.nodes=[];h.m.artAdd('image');
+    const image=h.d.templateForm.builder.nodes[0];image.props.href='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lS8AAAAASUVORK5CYII=';
+    image.props.width=401.25;image.props.height=299.75;Object.assign(image.motion,{x:10.125,y:250.375,rotation:12.25,sx:1.845957946,sy:1.984321567});await settle();
+    const form=h.document.querySelector('form.de-visual-editor');
+    assert.equal(form.checkValidity(),true,Array.from(form.querySelectorAll('input:invalid')).map(i=>i.parentElement.textContent.trim()).join(', '));
+    image.motion.sx=0.01;await settle();assert.equal(form.checkValidity(),false,'The minimum scale is still enforced');image.motion.sx=1.845957946;
+    h.d.templateForm.builder.canvas.width=1200.5;await settle();assert.equal(form.checkValidity(),false,'Canvas pixels still require whole numbers');h.d.templateForm.builder.canvas.width=1200;
+    h.m.artAdd('text');const text=h.d.templateForm.builder.nodes[1];Object.assign(text.motion,{x:23.125,y:59.75,sx:0.825713,sy:1.135794});text.props['font-size']=42.375;text.props['letter-spacing']=1.125;text.props['stroke-width']=0.375;text.leading=1.325;await settle();
+    assert.equal(form.checkValidity(),true,Array.from(form.querySelectorAll('input:invalid')).map(i=>i.parentElement.textContent.trim()).join(', '));
+    form.requestSubmit();await settle();assert.equal(h.calls.filter(c=>c.name==='SaveTemplate').length,1);
+    const reopened=await mount(t,copy(h.d.templateForm));assert.equal(reopened.d.templateForm.builder.nodes[0].motion.sx,1.845957946);assert.equal(reopened.d.templateForm.builder.nodes[1].props['font-size'],42.375);assert.deepEqual(h.errors,[]);assert.deepEqual(reopened.errors,[]);
+});
 test('SVG/HTML import resolves local CSS and rejects executable or network-dependent artwork',async t=>{
     const h=await mount(t);const html='<html><head><link rel="stylesheet" href="card.css"></head><body><svg width="1200" height="1500"><defs><linearGradient id="sky"><stop class="top"/><stop offset="1" class="bottom"/></linearGradient></defs><rect width="1200" height="1500" fill="#ffffff"/><rect x="50" y="50" width="1100" height="400" class="art"/><text x="600" y="700" class="words">A special greeting</text></svg></body></html>',css='.top{stop-color:#eee2df}.bottom{stop-color:#f5eddf}.art{fill:url("#sky")}.words{fill:#743d60;font-family:Georgia,serif;font-size:80px;text-anchor:middle}';
     await h.m.artImport({target:{files:[new h.w.File([html],'card.html'),new h.w.File([css],'card.css')],value:''}});await settle();assert.equal(h.d.designerMode,'art');assert.match(h.document.querySelector('.de-art-board').textContent,/A special greeting/);assert.equal(h.d.templateForm.builder.nodes.filter(n=>n.tag==='text')[0].props['font-size'],80);

@@ -120,6 +120,12 @@
                 matchingTemplates: function () { return data.templates.filter(function(t){return t.active!==false&&(!t.custom||t.occasion==='all'||t.occasion===data.form.occasion);}); },
                 selectedTemplate: function () { return selectedTemplate(); },
                 cardDocument: function () { return cardDocument(selectedTemplate(),cardFields(),data.form.design||{},publicScreen||data.form.contentType==='greeting'); },
+                publicCardStyle: function () {
+                    var t=selectedTemplate(),c=t&&t.builder&&t.builder.version===2&&t.builder.canvas,w=c&&Number(c.width),h=c&&Number(c.height);
+                    // The published SVG scales with its width. Match that ratio so the
+                    // complete canvas flows in the page instead of scrolling in a 720px frame.
+                    return c&&isFinite(w)&&isFinite(h)&&w>=200&&w<=4000&&h>=200&&h<=4000&&w%1===0&&h%1===0?{height:'auto',aspectRatio:w+' / '+h}:{};
+                },
                 purchasePreviewDocument: function(){return data.pendingTemplate?(screen==='editor'?cardDocument(data.pendingTemplate,cardFields(),data.pendingTemplate.design):templateThumbnail(data.pendingTemplate)):'';},
                 adminCardDocument: function () { return cardDocument(editableTemplate(),designerFields(),data.templateForm.design||{}); },
                 unassigned: function () { return data.guests.filter(function (g) { return g.rsvp === 'Attending' && !data.assignments.some(function (a) { return a.guestId === g.id; }) && (!data.guestFilter || g.name.toLowerCase().indexOf(data.guestFilter.toLowerCase()) >= 0) && (!data.groupFilter || g.group.toLowerCase() === data.groupFilter.toLowerCase()) && (!data.vipOnly || g.vip); }); },
@@ -179,7 +185,7 @@
             beforeDestroy: function () { disposed = true;if(artCleanup)artCleanup(); clearTimeout(timer); stopCamera();if(document.fonts&&document.fonts.delete)Object.keys(loadedFonts).forEach(function(k){document.fonts.delete(loadedFonts[k]);}); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
         exports.onReady = function () {
-        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.9.2";
+        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.9.5";
         var link = document.getElementById(id);
         if (!link) {
             link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
@@ -438,18 +444,39 @@
         }
         function toggleSystemFont(font){return work(call('events','SaveAdminSettings',{section:'fonts',revision:data.adminSettings.revision,action:'toggle',fontId:font.id,active:!font.active}),function(settings){mergeFontSettings(settings);data.notice='System font availability updated. Existing cards keep their embedded font.';});}
         function clearCardImage(target,key){setCardImage(target,key,'');}
+        function fitCardImage(image){
+            var width=image.naturalWidth||image.width,height=image.naturalHeight||image.height;
+            if(!isFinite(width)||!isFinite(height)||width<1||height<1)throw Error('The image has invalid dimensions. Choose a valid JPEG, PNG or WebP file.');
+            var canvas=document.createElement('canvas'),context=canvas.getContext('2d');
+            if(!context)throw Error('Your browser could not prepare this image. Refresh the page and try again.');
+            var edge=Math.min(900,Math.max(width,height)),qualities=[0.85,0.7,0.55,0.4];
+            for(var step=0;step<32;step++){
+                var scale=Math.min(1,edge/width,edge/height);
+                canvas.width=Math.max(1,Math.round(width*scale));canvas.height=Math.max(1,Math.round(height*scale));
+                context.imageSmoothingEnabled=true;context.imageSmoothingQuality='high';
+                context.drawImage(image,0,0,canvas.width,canvas.height);
+                for(var q=0;q<qualities.length;q++){
+                    var value=canvas.toDataURL('image/webp',qualities[q]);
+                    if(!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value))throw Error('Your browser could not encode this image. Try a JPEG, PNG or WebP file.');
+                    if(value.length<=100000)return value;
+                    // Unsupported WebP encoders return PNG; its quality argument has no effect.
+                    if(value.indexOf('data:image/png;')===0)break;
+                }
+                if(edge===1)break;edge=Math.max(1,Math.floor(edge*0.78));
+            }
+            throw Error('Your browser could not prepare this image for the card. Try saving it as a new JPEG, PNG or WebP file.');
+        }
         function uploadCardImage(event,target,key){
-            var file=event.target.files&&event.target.files[0];if(!file)return;event.target.value='';
-            if(['image/jpeg','image/png','image/webp'].indexOf(file.type)<0||file.size>10000000){data.error='Choose a JPEG, PNG or WebP image under 10 MB.';return;}
-            data.imageBusy=true;data.error='';var reader=new FileReader();
-            reader.onerror=function(){data.imageBusy=false;data.error='The image could not be read. Choose another file.';};
-            reader.onload=function(){var image=new Image();image.onerror=reader.onerror;image.onload=function(){
-                try{var canvas=document.createElement('canvas'),scale=Math.min(1,900/image.width,900/image.height);canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height);var value=canvas.toDataURL('image/webp',0.8),quality=0.7;
-                    while(value.length>100000&&quality>=0.2){value=canvas.toDataURL('image/webp',quality);quality-=0.1;}
-                    if(value.length>100000)throw Error('This image has too much detail. Choose a smaller image.');
-                    setCardImage(target,key,value);data.notice='Image added. Your preview is up to date.';
-                }catch(e){data.error=e.message||'Choose a smaller image.';}data.imageBusy=false;
-            };image.src=reader.result;};reader.readAsDataURL(file);
+            var file=event.target.files&&event.target.files[0];event.target.value='';if(!file||data.imageBusy)return Promise.resolve();
+            if(['image/jpeg','image/png','image/webp'].indexOf(file.type)<0||file.size>10000000){data.error='Choose a JPEG, PNG or WebP image under 10 MB.';return Promise.resolve();}
+            data.imageBusy=true;data.error='';data.notice='';
+            return new Promise(function(resolve,reject){var reader=new FileReader();
+                reader.onerror=function(){reject(Error('The image could not be read. Choose another file.'));};
+                reader.onload=function(){var image=new Image();image.onerror=function(){reject(Error('The image could not be opened. Choose a valid JPEG, PNG or WebP file.'));};image.onload=function(){try{resolve(fitCardImage(image));}catch(e){reject(e);}};image.src=reader.result;};
+                reader.readAsDataURL(file);
+            }).then(function(value){if(disposed)return;setCardImage(target,key,value);data.notice='Image optimized and added. Your preview is up to date.';})
+                .catch(function(e){if(!disposed)data.error=errorMessage(e);})
+                .then(function(){data.imageBusy=false;});
         }
         function scrollToActivity(name){var el=document.getElementById('de-activity-'+name);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});var heading=el.querySelector('h2');if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}}
         function saveEvent() { if(data.imageBusy || data.fontBusy || data.busy)return; var input = clone(data.form);if(screen==='editor'){input.localStart=data.pickerDates.start;input.localEnd=data.pickerDates.end;input.localRsvpDeadline=data.pickerDates.rsvpDeadline;delete input.templateSnapshot;}if (eventId) input.revision = data.revision; return work(call('events', 'SaveEvent', input), function (e) { data.event = e; data.revision = e.revision; data.form=clone(e.draft||data.form);if(data.form.design)data.form.design=normalDesign(data.form.design);if(screen==='editor')hydrateDates();data.notice = 'Your invitation draft is saved.';if(!eventId){eventId=e.id;data.eventId=e.id;query.set('eventId',e.id);history.replaceState(null,'',location.pathname+location.search+location.hash.split('?')[0]+'?'+query.toString());}if(screen==='editor')data.editorStep='review'; }); }

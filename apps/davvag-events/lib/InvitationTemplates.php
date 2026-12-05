@@ -5,6 +5,9 @@ require_once __DIR__.'/CardBuilder.php';
 
 /** App-owned, versioned presentation templates. No framework/schema changes. */
 final class InvitationTemplates {
+    // Typed canvas scenes are bounded separately and compiled by the server.
+    // Allow room for their embedded images and SVG markup; raw HTML stays at 24 KB.
+    const MAX_CANVAS_HTML=500000;
     public static function enrich($templates) {
         $names=['wedding'=>'Petal & promise','birthday'=>'A little celebration','business'=>'Good company','corporate'=>'Gather & inspire','ticketed'=>'The main event'];
         $occasions=array_column(AdminSettings::occasions(),null,'id');
@@ -79,7 +82,8 @@ final class InvitationTemplates {
             $compiled=CardBuilder::compile($builder,$codes);$in['html']=$compiled['html'];$in['css']=$compiled['css'];
         }
         $canvas=$builder&&$builder['version']===2;
-        $html=Support::text($in['html']??'',$canvas?120000:24000,true);$css=Support::text($in['css']??'',16000);
+        if($canvas&&mb_strlen($in['html'])>self::MAX_CANVAS_HTML)Support::fail('CARD_ART','This canvas is too large to save. Simplify the artwork or reduce image sizes.');
+        $html=Support::text($in['html']??'',$canvas?self::MAX_CANVAS_HTML:24000,true);$css=Support::text($in['css']??'',16000);
         // Cards accept body markup and separate CSS. DOM validation is followed by a
         // no-script, no-network opaque-origin iframe at every rendering location.
         if(!$canvas){
