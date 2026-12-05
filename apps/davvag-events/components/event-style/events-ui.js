@@ -185,7 +185,7 @@
             beforeDestroy: function () { disposed = true;if(artCleanup)artCleanup(); clearTimeout(timer); stopCamera();if(document.fonts&&document.fonts.delete)Object.keys(loadedFonts).forEach(function(k){document.fonts.delete(loadedFonts[k]);}); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
         exports.onReady = function () {
-        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.9.5";
+        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.9.6";
         var link = document.getElementById(id);
         if (!link) {
             link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
@@ -194,7 +194,13 @@
     };
         function randomKey() { var bytes = new Uint8Array(16); crypto.getRandomValues(bytes); return Array.prototype.map.call(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
         function clone(v) { return JSON.parse(JSON.stringify(v)); }
-        function errorMessage(e) { var r = e && (e.responseJSON || e); if (r && r.result && r.result.message) return r.result.message; if (r && r.message) return r.message; return 'The request failed. Check your connection and retry.'; }
+        function errorMessage(e) {
+            var r=e&&(e.responseJSON||e);if(r&&r.result&&r.result.message)return r.result.message;if(r&&r.message)return r.message;
+            var body=e&&typeof e.responseText==='string'?e.responseText.slice(0,200000):'';
+            if(/Allowed memory size of \d+ bytes exhausted/i.test(body))return 'The server ran out of memory. Ask your administrator to check the Events database procedures and PHP error log.';
+            if(/(?:<b>\s*(?:Deprecated|Warning|Fatal error)\s*<\/b>|PHP (?:Warning|Fatal error|Deprecated):)/i.test(body))return 'The server returned PHP errors instead of valid JSON. Check the event list before retrying; your changes may already be saved. Ask your administrator to check the PHP error log.';
+            return 'The request failed. Check your connection and retry.';
+        }
         function call(service, method, input) {
             var api = exports.getComponent(service); input = input || {}; if (eventId && !input.eventId) input.eventId = eventId; if (data.session) input.csrf = data.session.csrf;
             return new Promise(function (resolve, reject) { if (!api || !api.services || !api.services[method]) { reject(new Error('The event service did not load. Refresh this page.')); return; } api.services[method](input).then(function (r) { if (r.success) resolve(r.result); else reject(r); }).error(reject); });

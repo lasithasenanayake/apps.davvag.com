@@ -1,5 +1,6 @@
 <?php
 namespace davvag_events;
+require_once __DIR__.'/Diagnostics.php';
 
 final class Fault extends \RuntimeException {
     public $status;
@@ -81,6 +82,7 @@ final class Identity {
 }
 final class Store {
     public static function rows($ns,$conditions=[],$size=100,$offset=0) {
+        Diagnostics::stage('store.query',['namespace'=>$ns]);
         $r=\SOSSData::Query($ns,['conditions'=>$conditions,'sorting'=>[['column'=>'id','direction'=>'ASC']],'pageSize'=>$size,'pageFrom'=>$offset]);
         if(!$r||empty($r->success))Support::fail('DATASTORE','Storage is unavailable. Run the event migrations and retry.',503);return $r->result??[];
     }
@@ -90,12 +92,14 @@ final class Store {
         $e=is_string($r[0]->state)?json_decode($r[0]->state,true):json_decode(json_encode($r[0]->state),true);$e['revision']=(int)$r[0]->revision;return $e;
     }
     public static function raw($ns,$params) {
+        Diagnostics::stage('store.raw',['namespace'=>$ns,'bytes'=>strlen($params['state']??'')]);
         $r=\SOSSData::ExecuteRaw($ns,(object)['parameters'=>(object)$params]);if(!$r||empty($r->success)||empty($r->result))Support::fail('DATASTORE','The operation could not be saved. Check installation and retry.',503);$row=(array)$r->result[0];
         if(($row['status']??'')==='conflict')Support::fail('CONFLICT','Another request changed this event. Refresh and retry.',409);
         if(($row['status']??'')==='duplicate')Support::fail('CONFLICT','A unique event or allocation already exists.',409);
         if(($row['status']??'')!=='ok')Support::fail('DATASTORE','The operation was rejected by storage.',503);return $row;
     }
     public static function save(&$e,$expected,$actor,$action,$ref='') {
+        Diagnostics::stage('store.validate');
         Domain::assertInvariants($e);$e['audit'][]=['id'=>Support::id(),'actor'=>$actor,'action'=>$action,'reference'=>$ref,'at'=>Support::now()];$s=json_encode($e,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if(strlen($s)>900000)Support::fail('EVENT_LIMIT','This event reached its storage limit. Export and archive old history.',409);
         $r=self::raw('davvag_events_commit',['id'=>$e['id'],'expected'=>$expected,'slug'=>$e['slug'],'owner'=>$e['ownerProfile'],'state'=>$s,'keys'=>json_encode(Domain::keys($e),JSON_THROW_ON_ERROR),'actor'=>$actor]);$e['revision']=(int)$r['revision'];return $e;
@@ -119,15 +123,17 @@ final class Store {
 }
 abstract class Service {
     protected function multipart($res,$callback) {
+        Diagnostics::start(static::class.'.multipart');
         header('Cache-Control: no-store, private');header('Referrer-Policy: no-referrer');
         try{Identity::csrf($_POST);return $callback($_POST);}
         catch(Fault $e){http_response_code($e->status);$res->SetError(['code'=>$e->reason,'message'=>$e->getMessage()]);return null;}
-        catch(\Throwable $e){http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'Upload is temporarily unavailable. Check server setup and retry.']);return null;}
+        catch(\Throwable $e){Diagnostics::exception($e);http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'Upload is temporarily unavailable. Check server setup and retry.','reference'=>Diagnostics::id()]);return null;}
     }
     protected function run($req,$res,$callback,$mutation=false) {
+        Diagnostics::start(static::class.($mutation?'.POST':'.GET'));
         header('Cache-Control: no-store, private');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
-        try{$body=$mutation?$req->Body(true):$req->Query();$in=json_decode(json_encode($body??new \stdClass()),true);if(!is_array($in))Support::fail('BODY','Send a JSON object.',400);if($mutation)Identity::csrf($in);return $callback($in);}
+        try{Diagnostics::stage('request.body');$body=$mutation?$req->Body(true):$req->Query();$in=json_decode(json_encode($body??new \stdClass()),true);if(!is_array($in))Support::fail('BODY','Send a JSON object.',400);if($mutation)Identity::csrf($in);Diagnostics::stage('request.dispatch');$result=$callback($in);Diagnostics::stage('request.complete');return $result;}
         catch(Fault $e){http_response_code($e->status);$res->SetError(['code'=>$e->reason,'message'=>$e->getMessage()]);return null;}
-        catch(\Throwable $e){http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'The operation is temporarily unavailable. Check server setup and retry.']);return null;}
+        catch(\Throwable $e){Diagnostics::exception($e);http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'The operation is temporarily unavailable. Check server setup and retry.','reference'=>Diagnostics::id()]);return null;}
     }
 }

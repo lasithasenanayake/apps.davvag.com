@@ -31,6 +31,8 @@ Registered in `tenant.json`, `web_user.json`, and `sysadmin.json`. Startup remai
 
 ## Install and operate
 
+For deployed `SaveEvent` PHP warnings or memory exhaustion, see [server troubleshooting](docs/server-troubleshooting.md). The app includes a read-only storage check and request diagnostics; required server/framework corrections are documented separately.
+
 Run from the framework root, with the existing MySQL/Apache services available:
 
 ```powershell
