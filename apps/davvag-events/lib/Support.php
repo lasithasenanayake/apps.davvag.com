@@ -5,10 +5,11 @@ require_once __DIR__.'/Diagnostics.php';
 final class Fault extends \RuntimeException {
     public $status;
     public $reason;
-    public function __construct($reason, $message, $status = 422) { parent::__construct($message); $this->reason = $reason; $this->status = $status; }
+    public $reference;
+    public function __construct($reason, $message, $status = 422, $reference = null) { parent::__construct($message); $this->reason = $reason; $this->status = $status; $this->reference = $reference; }
 }
 final class Support {
-    public static function fail($code,$message,$status=422) { throw new Fault($code,$message,$status); }
+    public static function fail($code,$message,$status=422,$reference=null) { throw new Fault($code,$message,$status,$reference); }
     public static function id() { return bin2hex(random_bytes(16)); }
     public static function secret() { return rtrim(strtr(base64_encode(random_bytes(32)),'+/','-_'),'='); }
     public static function now() { return gmdate('Y-m-d\TH:i:s\Z'); }
@@ -84,7 +85,7 @@ final class Store {
     public static function rows($ns,$conditions=[],$size=100,$offset=0) {
         Diagnostics::stage('store.query',['namespace'=>$ns]);
         $r=\SOSSData::Query($ns,['conditions'=>$conditions,'sorting'=>[['column'=>'id','direction'=>'ASC']],'pageSize'=>$size,'pageFrom'=>$offset]);
-        if(!$r||empty($r->success))Support::fail('DATASTORE','Storage is unavailable. Run the event migrations and retry.',503);return $r->result??[];
+        if(!$r||empty($r->success))self::failure($ns,$r);return $r->result??[];
     }
     public static function load($id) {
         if(!is_string($id)||!preg_match('/^[a-f0-9]{32}$/D',$id))Support::fail('NOT_FOUND','Event not found.',404);
@@ -93,10 +94,14 @@ final class Store {
     }
     public static function raw($ns,$params) {
         Diagnostics::stage('store.raw',['namespace'=>$ns,'bytes'=>strlen($params['state']??'')]);
-        $r=\SOSSData::ExecuteRaw($ns,(object)['parameters'=>(object)$params]);if(!$r||empty($r->success)||empty($r->result))Support::fail('DATASTORE','The operation could not be saved. Check installation and retry.',503);$row=(array)$r->result[0];
+        $r=\SOSSData::ExecuteRaw($ns,(object)['parameters'=>(object)$params]);if(!$r||empty($r->success)||empty($r->result))self::failure($ns,$r);$row=(array)$r->result[0];
         if(($row['status']??'')==='conflict')Support::fail('CONFLICT','Another request changed this event. Refresh and retry.',409);
         if(($row['status']??'')==='duplicate')Support::fail('CONFLICT','A unique event or allocation already exists.',409);
-        if(($row['status']??'')!=='ok')Support::fail('DATASTORE','The operation was rejected by storage.',503);return $row;
+        if(($row['status']??'')!=='ok')self::failure($ns,$r);return $row;
+    }
+    private static function failure($namespace,$reply) {
+        $message=Diagnostics::datastoreFailure($namespace,$reply);
+        Support::fail('DATASTORE',$message,503,Diagnostics::id());
     }
     public static function save(&$e,$expected,$actor,$action,$ref='') {
         Diagnostics::stage('store.validate');
@@ -126,14 +131,14 @@ abstract class Service {
         Diagnostics::start(static::class.'.multipart');
         header('Cache-Control: no-store, private');header('Referrer-Policy: no-referrer');
         try{Identity::csrf($_POST);return $callback($_POST);}
-        catch(Fault $e){http_response_code($e->status);$res->SetError(['code'=>$e->reason,'message'=>$e->getMessage()]);return null;}
+        catch(Fault $e){http_response_code($e->status);$error=['code'=>$e->reason,'message'=>$e->getMessage()];if($e->reference)$error['reference']=$e->reference;$res->SetError($error);return null;}
         catch(\Throwable $e){Diagnostics::exception($e);http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'Upload is temporarily unavailable. Check server setup and retry.','reference'=>Diagnostics::id()]);return null;}
     }
     protected function run($req,$res,$callback,$mutation=false) {
         Diagnostics::start(static::class.($mutation?'.POST':'.GET'));
         header('Cache-Control: no-store, private');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
         try{Diagnostics::stage('request.body');$body=$mutation?$req->Body(true):$req->Query();$in=json_decode(json_encode($body??new \stdClass()),true);if(!is_array($in))Support::fail('BODY','Send a JSON object.',400);if($mutation)Identity::csrf($in);Diagnostics::stage('request.dispatch');$result=$callback($in);Diagnostics::stage('request.complete');return $result;}
-        catch(Fault $e){http_response_code($e->status);$res->SetError(['code'=>$e->reason,'message'=>$e->getMessage()]);return null;}
+        catch(Fault $e){http_response_code($e->status);$error=['code'=>$e->reason,'message'=>$e->getMessage()];if($e->reference)$error['reference']=$e->reference;$res->SetError($error);return null;}
         catch(\Throwable $e){Diagnostics::exception($e);http_response_code(503);$res->SetError(['code'=>'UNAVAILABLE','message'=>'The operation is temporarily unavailable. Check server setup and retry.','reference'=>Diagnostics::id()]);return null;}
     }
 }

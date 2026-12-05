@@ -12,6 +12,10 @@ Temporarily set `DAVVAG_EVENTS_DEBUG=1` in the web PHP process environment to lo
 
 The browser distinguishes memory exhaustion from connection failures. If PHP warnings corrupt an otherwise successful JSON response, the UI advises checking the event list before retrying, because the original write might already have succeeded.
 
+Version 1.9.7 also handles datastore failures returned as `success: false`, which do not throw a PHP exception. These failures always create a `[davvag-events]` log entry with `event: datastore_failure`, a safe cause category and a request reference, even with debug checkpoints disabled. The JSON error retains `code: DATASTORE` and includes that reference and a specific safe message for known causes: missing routines/tables, EXECUTE denial, mismatched schemas or routine arguments, missing definers, size/encoding rejection, blocked service scope and connection failures. Raw database messages remain private and are not logged. An unrecognised cause stays generic; the response alone cannot identify it.
+
+When importing routines manually, `001_atomic.sql` is input for the app migration runner: `-- STATEMENT --` is its separator, not a MySQL client delimiter. A SQL client/phpMyAdmin import of a complete `CREATE PROCEDURE ... BEGIN ... END` needs the client's supported delimiter handling. Confirm the CREATE succeeded with the storage checker; do not assume that copying the file created the routines.
+
 ## Read-only server check
 
 Upload the app update, then run the following in the hosting terminal. These paths come from the supplied server trace. Use the hosting account's PHP executable if its CLI binary has a different path.
