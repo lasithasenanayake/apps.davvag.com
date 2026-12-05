@@ -58,7 +58,7 @@ Authenticated and guest browser mutations use session CSRF tokens and same-origi
 
 ## Email queue
 
-Greeting and invitation email use the shared `plugins/notifications/notifications.php` facade and DAVVAG Notifications backend. Configure **Notifications → Setup** once; new email jobs use those private keys automatically. The Events worker relays source outbox jobs and the Notifications worker performs provider submission. Events email never submits SMTP directly and is independent of the legacy Notify rollout gate. Existing jobs encrypted with an old Events key still need that original key to be read. `DAVVAG_EVENTS_KEY_FILE` remains supported for pre-migration snapshots and existing Google Drive credentials; it is not required for new email. See the framework `docs/16-service-email-queue.md` for the reusable service contract.
+Greeting and invitation email use the shared `plugins/notifications/notifications.php` facade and DAVVAG Notifications backend. Configure **Notifications → Setup** once; new email jobs use those private keys automatically. The Notifications HTTP cron endpoint can relay source outbox jobs and perform email dispatch in one scheduled GET, without CLI email tasks. Alternatively the Events CLI worker relays and the Notifications CLI worker dispatches. Events email never submits SMTP directly and is independent of the legacy Notify rollout gate. Existing jobs encrypted with an old Events key still need that original key to be read. `DAVVAG_EVENTS_KEY_FILE` remains supported for pre-migration snapshots and existing Google Drive credentials; it is not required for new email. See the framework `docs/16-service-email-queue.md` for the reusable service contract.
 
 ## Google Drive setup
 

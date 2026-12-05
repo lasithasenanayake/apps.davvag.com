@@ -3,7 +3,7 @@ namespace davvag_notification;
 
 final class Worker {
     const LEASE=180;
-    public function __construct(private readonly string $identity,private readonly ?Adapter $fake=null){}
+    public function __construct(private readonly string $identity,private readonly ?Adapter $fake=null,private readonly ?string $channel=null){}
     public static function options($argv): array {
         $out=['limit'=>50,'max-seconds'=>45];foreach(array_slice($argv,1) as $arg){if(!preg_match('/^--(limit|max-seconds)=([0-9]+)$/D',$arg,$m))Support::fail('usage_--limit=N_--max-seconds=N');$out[$m[1]]=Support::integer($m[2],1,$m[1]==='limit'?1000:300);}return $out;
     }
@@ -12,7 +12,7 @@ final class Worker {
     }
     public function claim(): ?array {
         if(Settings::get()['paused'])return null;
-        foreach([0,1,2] as $priority)foreach(['queued','retry_wait'] as $state){$rows=Store::rows('deliveries',[Store::eq('state',$state),Store::eq('priority',$priority),Store::eq('nextAttemptAt',time(),'<=')],50,0,[['column'=>'nextAttemptAt','direction'=>'ASC'],['column'=>'id','direction'=>'ASC']]);
+        foreach([0,1,2] as $priority)foreach(['queued','retry_wait'] as $state){$where=[Store::eq('state',$state),Store::eq('priority',$priority),Store::eq('nextAttemptAt',time(),'<=')];if($this->channel!==null)$where[]=Store::eq('channel',$this->channel);$rows=Store::rows('deliveries',$where,50,0,[['column'=>'nextAttemptAt','direction'=>'ASC'],['column'=>'id','direction'=>'ASC']]);
             foreach($rows as $candidate){try{$claimed=Store::tx(function()use($candidate){$d=Store::get('deliveries',$candidate['id']);if(!in_array($d['state'],['queued','retry_wait'],true)||$d['nextAttemptAt']>time())return null;
                 if($d['expiresAt']<=time()){Policy::release($d);$d['state']='expired';$d['lastCode']='expired';Store::change('deliveries',$d);return null;}
                 $d['state']='processing';$d['leaseToken']=Support::id();$d['leaseUntil']=time()+self::LEASE;$d['submissionAt']=0;$d['updatedAt']=time();return Store::change('deliveries',$d);

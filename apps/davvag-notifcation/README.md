@@ -6,6 +6,8 @@ Installation leaves rollout in legacy mode, dispatch paused, and providers disab
 
 Open **DAVVAG Notifications → Setup** as a sysadmin to generate private key files, save the public HTTPS URL and approved SMTP hosts, rotate encryption keys, or restore a private folder after moving servers. Web and CLI processes for the same tenant discover this configuration automatically. PHP needs write access to a private folder outside the web root and to tenant `global/config`. See the operations guide for permissions and backups.
 
+Use **Setup ? HTTP cron job for email** to generate a scheduler token and run an authenticated GET once a minute. It relays Events greetings/invitations and processes queued email without PHP CLI tasks. See [HTTP cron setup](docs/http-cron.md).
+
 The console provides operational counts, masked history, attempts and event timelines, immutable template versions, sandboxed previews, masked provider configuration, suppression and consent controls, moderation, definite-failure retry, uncertainty review, verified-recipient tests, limits, and readiness notes. Events owners have an ownership-checked status panel in invitation, guest, and greeting views.
 
 Email uses the framework's existing PHPMailer installation. SMS uses Twilio and libphonenumber country validation. WhatsApp uses approved Meta templates. Messenger uses page-scoped IDs and verified inbound interactions within a conservative 24-hour window. Non-email producers use the trusted PHP producer contract; there is no public send endpoint. Manual WhatsApp sharing remains a separate feature.

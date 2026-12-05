@@ -20,6 +20,7 @@ abstract class Service {
 }
 final class AdminService extends Service {
     public function postUncertainReview($req,$res){return $this->run($req,$res,function($in){return Store::tx(function()use($in){$d=Store::get('deliveries',Support::text($in['id']??'',64,true));if(!$d||$d['state']!=='uncertain')Support::fail('uncertain_record_required',409);$reason=Support::auditReason($in['reason']??'');$decision=$in['decision']??'await_provider';if(!in_array($decision,['await_provider','no_resend','owner_resend_requested'],true))Support::fail('invalid_review_decision');Store::audit(self::admin()->userid,'uncertain_review',$d['id'],['decision'=>$decision,'reason'=>$reason,'submissionEvidence'=>'preserved']);return ['status'=>'uncertain','reviewRecorded'=>true];});},true);}
+    public function postCronSettings($req,$res){return $this->run($req,$res,fn($in)=>Cron::configure($in,(string)self::admin()->userid),true,true,true);}
     public function getSetup($req,$res){return $this->run($req,$res,fn()=>KeySetup::status());}
     public function postSetupKeys($req,$res){return $this->run($req,$res,fn($in)=>KeySetup::mutate($in['action']??'initialize',$in,(string)self::admin()->userid),true,true,true);}
     public function postReencrypt($req,$res){return $this->run($req,$res,function($in){$result=KeySetup::reencrypt($in['limit']??100);Store::tx(fn()=>Store::audit(self::admin()->userid,'key_reencryption_batch','tenant',$result));return $result;},true,true,true);}
@@ -28,7 +29,7 @@ final class AdminService extends Service {
         $setup=KeySetup::status();$locked=false;
         if(!$setup['keysReady']){$settings=Settings::defaults();$locked=true;}
         else try{$settings=Settings::masked();}catch(Fault $e){if(!in_array($e->reason,['key_not_configured','key_file_not_readable','invalid_key','decryption_failed','invalid_private_key_configuration'],true))throw $e;$settings=Settings::defaults();$locked=true;}
-        return ['csrf'=>self::csrfToken(),'settings'=>$settings,'settingsLocked'=>$locked,'setup'=>$setup,'capabilities'=>array_combine(['email','text','whatsapp','messenger'],array_map(fn($c)=>Providers::adapter($c)->capabilities(),['email','text','whatsapp','messenger'])),'rollout'=>Legacy::rollout()];
+        return ['csrf'=>self::csrfToken(),'settings'=>$settings,'settingsLocked'=>$locked,'setup'=>$setup,'cron'=>Cron::status($setup['keysReady']&&!$locked),'capabilities'=>array_combine(['email','text','whatsapp','messenger'],array_map(fn($c)=>Providers::adapter($c)->capabilities(),['email','text','whatsapp','messenger'])),'rollout'=>Legacy::rollout()];
     });}
     public function getHealth($req,$res){return $this->run($req,$res,function(){
         Store::rows('deliveries',[],1);$counts=[];foreach(Store::aggregate('state_counts') as $r)$counts[$r['state']]=(int)$r['total'];

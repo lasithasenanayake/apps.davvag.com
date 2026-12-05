@@ -89,15 +89,19 @@ Authentication mappings are restricted to the actual framework phpauth producer,
 2. Configure keys, trusted URL, provider setup, approved templates, organizer verification, consent evidence, and moderation. Run the check/installer and fake test suites. Keep dispatch paused.
 3. Preview source import: `php bin/migrate.php events`. Running and uncertain source jobs are counted and left untouched. Old invitations without a secure contact/token snapshot require explicit owner review. Completed/sent records import only historical submission evidence, never a delivered claim or guessed recipient.
 4. Preview and apply `php bin/migrate.php rollout eventsMode queue --apply`. This is an operator-only filesystem gate, independent of database availability. Events email now always uses the shared queue plugin; this Events gate remains for compatibility with older deployments. The shared worker is still paused. With old workers stopped, run `php bin/migrate.php events --apply`. Transfers are idempotent; existing personal links are not re-rotated by relay retries.
-5. Resume the newly deployed Events worker for its business jobs and email relay. It relays all invitation/greeting email through the framework SOSSNotifications plugin and never submits SMTP directly, independently of legacy Notify rollout. Confirm source jobs become relayed and carry shared durable IDs. No old binary/process may still run.
+5. Use the HTTP cron endpoint for email relay/dispatch, or resume the newly deployed Events worker for its business jobs and email relay. It relays all invitation/greeting email through the framework SOSSNotifications plugin and never submits SMTP directly, independently of legacy Notify rollout. Confirm source jobs become relayed and carry shared durable IDs. No old binary/process may still run.
 6. If also migrating legacy Notify callers, resolve/publish every needed mapping first, then preview/apply `php bin/migrate.php rollout mode queue --apply`. A database/enqueue failure now returns false without direct SMTP fallback.
 7. Only after reviewed test evidence, enable the provider and resume shared dispatch, then install the operator's worker schedule. Test sends go only to configured verified recipients and consume quotas. No production test send or scheduler installation is performed by development tooling.
 
 Completed legacy history imports are deterministic and repeatable. Exact historical acceptance time/contact may be unavailable; the console marks that limitation. Running/uncertain jobs are never imported for automatic replay. A source resend is a new linked operation with owner acknowledgement, reason, fresh policy checks, cooldown, and credential rotation. A shared uncertainty review never changes uncertainty into proof that resending is safe.
 
-## Scheduler syntax
+## HTTP cron for email
 
-The worker is CLI-only. Supported options are `--limit=N` (1–1000, default 50) and `--max-seconds=N` (1–300, default 45). Unknown/invalid options fail. Exit 0 means the bounded run finished; exit 64 is argument misuse; exit 2 is setup/runtime failure. Structured logs contain IDs and safe codes, never recipient payloads or SMTP transcripts.
+Use **Notifications ? Setup ? HTTP cron job for email** to generate a dedicated scheduler token and copy the endpoint URL. Schedule an authenticated GET once a minute. This single endpoint relays Events email and processes the shared email queue, replacing both CLI email tasks. See [the HTTP cron guide](http-cron.md) for the complete Service URL, hosted scheduler and curl examples, limits, and timeout requirements. Keep the Events CLI worker only for non-email work and keep a retention schedule as needed.
+
+## Optional CLI scheduler syntax
+
+`bin/worker.php` is the optional CLI worker for all notification channels. Supported options are `--limit=N` (1–1000, default 50) and `--max-seconds=N` (1–300, default 45). Unknown/invalid options fail. Exit 0 means the bounded run finished; exit 64 is argument misuse; exit 2 is setup/runtime failure. Structured logs contain IDs and safe codes, never recipient payloads or SMTP transcripts.
 
 Windows Task Scheduler, created explicitly by the operator:
 

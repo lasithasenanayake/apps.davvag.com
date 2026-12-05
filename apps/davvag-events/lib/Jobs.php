@@ -35,9 +35,10 @@ final class Jobs {
         foreach($e['jobs'] as $j)if($j['key']===$key)return $j['id'];
         $id=Support::id();$e['jobs'][]=['id'=>$id,'type'=>$type,'reference'=>$reference,'key'=>$key,'payload'=>$payload,'status'=>'queued','attempts'=>0,'runAt'=>$runAt??Support::now(),'lease'=>null,'leaseUntil'=>null,'reason'=>''];return $id;
     }
-    public static function claim($eventId) {
+    public static function claim($eventId,$emailOnly=false) {
         for($try=0;$try<3;$try++){
             $e=Store::load($eventId);$rev=$e['revision'];foreach($e['jobs'] as $i=>$j){
+                if($emailOnly&&!in_array($j['type'],['email','greeting_email'],true))continue;
                 if(($j['status']==='queued'&&$j['runAt']<=Support::now())||($j['status']==='running'&&($j['leaseUntil']??'')<Support::now())){
                     if(in_array($j['type'],['email','greeting_email'],true)&&$j['status']==='running'&&!(self::notificationQueueMode()&&!empty($j['notificationRelay']))){$e['jobs'][$i]['status']='uncertain';$e['jobs'][$i]['reason']='Delivery may have succeeded before the worker stopped. Review before rotating and resending.';if($j['type']==='greeting_email')foreach($e['greetingRecipients']??[] as $n=>$r)if($r['id']===$j['reference'])$e['greetingRecipients'][$n]['delivery']='uncertain';Store::save($e,$rev,'worker','delivery_uncertain');return null;}
                     $e['jobs'][$i]['notificationRelay']=in_array($j['type'],['email','greeting_email'],true)&&self::notificationQueueMode();$e['jobs'][$i]['status']='running';$e['jobs'][$i]['lease']=Support::secret();$e['jobs'][$i]['leaseUntil']=gmdate('Y-m-d\TH:i:s\Z',time()+180);$e['jobs'][$i]['attempts']++;

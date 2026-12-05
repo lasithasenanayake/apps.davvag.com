@@ -1,0 +1,32 @@
+{
+  "name": "cron",
+  "version": "1.2.1",
+  "serviceHandler": {
+    "file": "service.php",
+    "class": "davvag_notification\\CronService",
+    "serviceNamespaces": [
+      "davvag_notification_deliveries",
+      "davvag_notification_attempts",
+      "davvag_notification_provider_events",
+      "davvag_notification_templates",
+      "davvag_notification_settings",
+      "davvag_notification_consents",
+      "davvag_notification_suppressions",
+      "davvag_notification_counters",
+      "davvag_notification_moderation",
+      "davvag_notification_audit",
+      "davvag_notification_heartbeats"
+    ],
+    "methods": {
+      "Run": {
+        "method": "GET",
+        "parameters": [
+          "cronKey",
+          "limit",
+          "maxSeconds"
+        ]
+      }
+    }
+  },
+  "transformers": {}
+}
