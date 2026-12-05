@@ -1,0 +1,77 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications attempts",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "attemptId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 48
+      }
+    },
+    {
+      "fieldName": "deliveryId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "at",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "worker",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "outcome",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "code",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "providerAccount",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "providerMessageId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 200
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_attempt_history",
+      "columns": [
+        "deliveryId",
+        "at"
+      ]
+    }
+  ]
+}

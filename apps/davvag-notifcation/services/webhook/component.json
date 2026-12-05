@@ -1,0 +1,148 @@
+{
+  "name": "webhook",
+  "serviceHandler": {
+    "file": "service.php",
+    "class": "davvag_notification\\WebhookService",
+    "serviceNamespaces": [
+      "davvag_notification_deliveries",
+      "davvag_notification_attempts",
+      "davvag_notification_provider_events",
+      "davvag_notification_templates",
+      "davvag_notification_settings",
+      "davvag_notification_consents",
+      "davvag_notification_suppressions",
+      "davvag_notification_counters",
+      "davvag_notification_moderation",
+      "davvag_notification_audit",
+      "davvag_notification_heartbeats"
+    ],
+    "methods": {
+      "Email": {
+        "method": "POST",
+        "parameters": [
+          "id",
+          "offset",
+          "state",
+          "channel",
+          "sourceApp",
+          "sourceReference",
+          "owner",
+          "recipient",
+          "template",
+          "providerAccount",
+          "outcome",
+          "lastCode",
+          "from",
+          "to",
+          "purpose",
+          "status",
+          "token",
+          "hub.mode",
+          "hub.verify_token",
+          "hub.challenge"
+        ]
+      },
+      "Text": {
+        "method": "POST",
+        "parameters": [
+          "id",
+          "offset",
+          "state",
+          "channel",
+          "sourceApp",
+          "sourceReference",
+          "owner",
+          "recipient",
+          "template",
+          "providerAccount",
+          "outcome",
+          "lastCode",
+          "from",
+          "to",
+          "purpose",
+          "status",
+          "token",
+          "hub.mode",
+          "hub.verify_token",
+          "hub.challenge"
+        ]
+      },
+      "Whatsapp": {
+        "method": "POST",
+        "parameters": [
+          "id",
+          "offset",
+          "state",
+          "channel",
+          "sourceApp",
+          "sourceReference",
+          "owner",
+          "recipient",
+          "template",
+          "providerAccount",
+          "outcome",
+          "lastCode",
+          "from",
+          "to",
+          "purpose",
+          "status",
+          "token",
+          "hub.mode",
+          "hub.verify_token",
+          "hub.challenge"
+        ]
+      },
+      "Messenger": {
+        "method": "POST",
+        "parameters": [
+          "id",
+          "offset",
+          "state",
+          "channel",
+          "sourceApp",
+          "sourceReference",
+          "owner",
+          "recipient",
+          "template",
+          "providerAccount",
+          "outcome",
+          "lastCode",
+          "from",
+          "to",
+          "purpose",
+          "status",
+          "token",
+          "hub.mode",
+          "hub.verify_token",
+          "hub.challenge"
+        ]
+      },
+      "Verify": {
+        "method": "GET",
+        "parameters": [
+          "id",
+          "offset",
+          "state",
+          "channel",
+          "sourceApp",
+          "sourceReference",
+          "owner",
+          "recipient",
+          "template",
+          "providerAccount",
+          "outcome",
+          "lastCode",
+          "from",
+          "to",
+          "purpose",
+          "status",
+          "token",
+          "hub.mode",
+          "hub.verify_token",
+          "hub.challenge"
+        ]
+      }
+    }
+  },
+  "transformers": {}
+}

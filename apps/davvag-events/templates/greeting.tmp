@@ -1,0 +1,2 @@
+#subject{A greeting for you: @title}#subject;
+#body{<p>Hello @name,</p><p>@message</p><p>From @sender</p><p><a href="@url" rel="noreferrer">Open your personal greeting card</a></p><p>This link is personal to you. Please keep it private.</p>}#body;

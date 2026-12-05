@@ -154,11 +154,11 @@ final class Domain {
     public static function partyView($e,$id) { $p=$e['parties'][self::partyIndex($e,$id)];return ['id'=>$p['id'],'label'=>$p['label'],'maxAttendees'=>$p['maxAttendees'],'attendees'=>array_values(array_filter($e['guests'],function($g)use($id){return $g['partyId']===$id;}))]; }
     public static function publicView($e) {
         $d=$e['published'];if(!$d||!in_array($e['status'],['published','closed'],true))Support::fail('NOT_FOUND','This invitation is unavailable.',404);
-        $d=OccasionRules::publicSnapshot($e);return ['id'=>$e['id'],'status'=>$e['status'],'invitation'=>$d,'revision'=>$e['publishedRevision'],'remaining'=>max(0,$d['capacity']-self::occupancy($e))];
+        $d=OccasionRules::publicSnapshot($e);if($d['contentType']==='greeting'&&!empty($_SESSION['davvag_events_caps'][$e['id']]['greeting'])){$token=self::capability($e,'greeting');$d=GreetingRecipients::invitation($e,$token['reference']);}return ['id'=>$e['id'],'status'=>$e['status'],'invitation'=>$d,'revision'=>$e['publishedRevision'],'remaining'=>max(0,$d['capacity']-self::occupancy($e))];
     }
     public static function gate($e,$input=[]) {
         if(!$e['published'])Support::fail('NOT_FOUND','Invitation not found.',404);$d=$e['published'];
-        $rules=OccasionRules::snapshot($e,true);if($rules['contentType']==='event'&&empty($rules['legacyAdmission'])&&$rules['admissionType']==='invite_only'){self::capability($e,'rsvp');return;}
+        $rules=OccasionRules::snapshot($e,true);if($rules['contentType']==='greeting'&&!empty($_SESSION['davvag_events_caps'][$e['id']]['greeting'])){$token=self::capability($e,'greeting');GreetingRecipients::index($e,$token['reference']);return;}if($rules['contentType']==='event'&&empty($rules['legacyAdmission'])&&$rules['admissionType']==='invite_only'){self::capability($e,'rsvp');return;}
         if($d['privacy']==='public')return;
         try{self::capability($e,'rsvp');return;}catch(Fault $f){}
         if($d['privacy']==='gated'){
@@ -170,7 +170,7 @@ final class Domain {
     public static function summary($e,$role) {
         $rules=OccasionRules::snapshot($e);
         $counts=['Pending'=>0,'Attending'=>0,'Declined'=>0];foreach($e['guests'] as $g)$counts[$g['rsvp']]++;
-        return ['contentType'=>$rules['contentType'],'admissionType'=>$rules['admissionType'],'attendanceMode'=>$rules['attendanceMode'],'legacyAdmission'=>!empty($rules['legacyAdmission']),'id'=>$e['id'],'title'=>$e['draft']['title'],'occasion'=>$e['draft']['occasion'],'status'=>$e['status'],'start'=>$rules['contentType']==='greeting'?'':$e['draft']['start'],'timezone'=>$e['draft']['timezone'],'venue'=>$rules['contentType']==='greeting'?'':($rules['attendanceMode']==='online'?'Online':$e['draft']['venue']),'role'=>$role,'revision'=>$e['revision'],'parties'=>count($e['parties']),'attendees'=>count($e['guests']),'rsvp'=>$counts,'seated'=>count($e['assignments']),'pendingGreetings'=>count(array_filter($e['greetings'],function($g){return $g['status']==='pending';})),'uploads'=>count($e['media']),'tickets'=>count(array_filter($e['tickets'],function($t){return $t['status']==='issued';})),'checkins'=>count(array_filter($e['checkins'],function($c){return empty($c['reversedAt']);})),'remaining'=>max(0,$e['draft']['capacity']-self::occupancy($e))];
+        return ['contentType'=>$rules['contentType'],'admissionType'=>$rules['admissionType'],'attendanceMode'=>$rules['attendanceMode'],'legacyAdmission'=>!empty($rules['legacyAdmission']),'id'=>$e['id'],'title'=>$e['draft']['title'],'occasion'=>$e['draft']['occasion'],'status'=>$e['status'],'start'=>$rules['contentType']==='greeting'?'':$e['draft']['start'],'timezone'=>$e['draft']['timezone'],'venue'=>$rules['contentType']==='greeting'?'':($rules['attendanceMode']==='online'?'Online':$e['draft']['venue']),'role'=>$role,'revision'=>$e['revision'],'recipients'=>count($e['greetingRecipients']??[]),'parties'=>count($e['parties']),'attendees'=>count($e['guests']),'rsvp'=>$counts,'seated'=>count($e['assignments']),'pendingGreetings'=>count(array_filter($e['greetings'],function($g){return $g['status']==='pending';})),'uploads'=>count($e['media']),'tickets'=>count(array_filter($e['tickets'],function($t){return $t['status']==='issued';})),'checkins'=>count(array_filter($e['checkins'],function($c){return empty($c['reversedAt']);})),'remaining'=>max(0,$e['draft']['capacity']-self::occupancy($e))];
     }
     public static function adminView($e,$actor) {
         $role=Identity::authorize($e,$actor,'view');$summary=self::summary($e,$role);

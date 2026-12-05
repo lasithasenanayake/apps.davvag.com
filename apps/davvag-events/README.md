@@ -1,5 +1,7 @@
 # DAVVAG Events
 
+Version 1.10.0 adds [multiple greeting recipients](docs/greeting-recipients.md). Reopen a saved greeting to add people, inherit the published main message or write a custom message, preview/download their cards, and create personal sharing links or queue email.
+
 Version 1.8.0 adds an **advanced free canvas** to the dedicated template editor. Position, resize and rotate vector layers; style text and gradients; group, lock and reorder artwork; draw freehand; and import SVG cards with their CSS. **Peace & Light example** opens the supplied Christmas/Hanukkah card as editable vector artwork. HTML and SVG downloads preserve the design. See [advanced canvas](docs/advanced-canvas.md).
 
 Version 1.7.0 adds app-wide **System fonts** under the direct Admin settings page and **Custom template font** uploads under the card editor's **Card appearance** section. TTF, OTF, WOFF and WOFF2 files up to 256 KB are supported. Selected fonts are embedded in saved cards and HTML downloads. See [font uploads](docs/fonts.md).
@@ -53,6 +55,10 @@ Users need an accessible existing DAVVAG `profile.linkeduserid` associated with 
 Guests use RSVP capabilities scoped to one invitation party. Individual attendees are separate records, including plus-ones. Admission capabilities are separate from RSVP. The database stores only hashes; invitation resend and ticket redisplay deliberately rotate credentials. Private links should be shared only with the intended party. Public endpoints return projections, never the aggregate or a guest directory.
 
 Authenticated and guest browser mutations use session CSRF tokens and same-origin checks. OAuth callback state replaces browser CSRF for that callback; signed provider webhooks use raw-body signature verification. Configure HTTPS and secure PHP session cookies (`HttpOnly`, `Secure`, `SameSite=Lax`) in production; this app does not weaken CORS or global auth to enable tests.
+
+## Email queue
+
+Greeting and invitation email use the shared `plugins/notifications/notifications.php` facade and DAVVAG Notifications backend. Configure **Notifications → Setup** once; new email jobs use those private keys automatically. The Events worker relays source outbox jobs and the Notifications worker performs provider submission. Events email never submits SMTP directly and is independent of the legacy Notify rollout gate. Existing jobs encrypted with an old Events key still need that original key to be read. `DAVVAG_EVENTS_KEY_FILE` remains supported for pre-migration snapshots and existing Google Drive credentials; it is not required for new email. See the framework `docs/16-service-email-queue.md` for the reusable service contract.
 
 ## Google Drive setup
 

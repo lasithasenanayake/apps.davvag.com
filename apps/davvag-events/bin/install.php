@@ -7,3 +7,6 @@ foreach(['anonymous','web_user'] as $group)foreach(glob(dirname(__DIR__).'/servi
 echo "Event method permissions installed.\n";
 $template=TENANT_RESOURCE_LOCATION.'/global/templetes/email/davvag-events-invitation.tmp';
 if(!is_file($template)){if(!is_dir(dirname($template)))mkdir(dirname($template),0750,true);if(!copy(dirname(__DIR__).'/templates/invitation.tmp',$template))throw new RuntimeException('Unable to install the event email template.');}
+
+$template=TENANT_RESOURCE_LOCATION.'/global/templetes/email/davvag-events-greeting.tmp';
+if(!is_file($template)&&!copy(dirname(__DIR__).'/templates/greeting.tmp',$template))throw new RuntimeException('Unable to install the greeting email template.');

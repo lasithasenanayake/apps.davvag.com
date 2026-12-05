@@ -1,0 +1,16 @@
+{
+  "name": "davvag/notifications",
+  "description": "Tenant notification providers; framework PHPMailer remains independently managed.",
+  "type": "library",
+  "require": {
+    "php": "^8.2",
+    "ext-curl": "*",
+    "ext-dom": "*",
+    "ext-mbstring": "*",
+    "ext-mysqli": "*",
+    "ext-openssl": "*",
+    "giggsey/libphonenumber-for-php": "^9.0",
+    "twilio/sdk": "^8.0"
+  },
+  "config": { "allow-plugins": false, "sort-packages": true }
+}

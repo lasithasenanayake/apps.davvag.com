@@ -1,0 +1,42 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications heartbeats",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "worker",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "at",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "status",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "processed",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    }
+  ],
+  "indexes": []
+}

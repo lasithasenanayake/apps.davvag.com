@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "1.9.7",
+  "version": "1.10.1",
   "resources": {
     "files": [
       {
@@ -115,6 +115,22 @@
       },
       "ValidateDesign": {
         "method": "POST"
+      },
+      "SaveGreetingRecipient": {
+        "method": "POST"
+      },
+      "GreetingRecipientLink": {
+        "method": "POST"
+      },
+      "QueueGreeting": {
+        "method": "POST"
+      },
+      "Notifications": {
+        "method": "GET",
+        "parameters": [
+          "eventId",
+          "offset"
+        ]
       }
     }
   },

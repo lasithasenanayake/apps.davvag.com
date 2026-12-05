@@ -1,0 +1,39 @@
+{
+  "components": {
+    "console": {
+      "type": "component",
+      "location": "components"
+    },
+    "admin": {
+      "type": "service",
+      "location": "services"
+    },
+    "webhook": {
+      "type": "service",
+      "location": "services"
+    },
+    "public": {
+      "type": "service",
+      "location": "services"
+    }
+  },
+  "description": {
+    "title": "DAVVAG Notifications",
+    "author": "DAVVAG",
+    "version": "1.1.0"
+  },
+  "tags": [
+    "showindock"
+  ],
+  "configuration": {
+    "webdock": {
+      "startupComponent": "console",
+      "onLoad": [],
+      "routes": {
+        "partials": {
+          "/": "console"
+        }
+      }
+    }
+  }
+}

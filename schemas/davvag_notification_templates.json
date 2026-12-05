@@ -1,0 +1,81 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications templates",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "template",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "channel",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 20
+      }
+    },
+    {
+      "fieldName": "purpose",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "language",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 20
+      }
+    },
+    {
+      "fieldName": "status",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 20
+      }
+    },
+    {
+      "fieldName": "content",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 150000
+      }
+    },
+    {
+      "fieldName": "version",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "createdAt",
+      "dataType": "int"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_template_version",
+      "columns": [
+        "template",
+        "channel",
+        "purpose",
+        "status",
+        "version"
+      ]
+    }
+  ]
+}

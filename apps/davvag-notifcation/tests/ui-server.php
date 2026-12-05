@@ -1,0 +1,19 @@
+<?php
+// Loopback-only development harness. Always isolated from the selected live tenant/database.
+if(PHP_SAPI!=='cli-server'||getenv('DAVVAG_NOTIFICATION_UI_FIXTURE')!=='1'||!in_array($_SERVER['REMOTE_ADDR']??'',['127.0.0.1','::1'],true)){http_response_code(404);exit;}
+session_save_path(sys_get_temp_dir());session_start();$browserOrigin=$_SERVER['HTTP_ORIGIN']??'';$method=$_SERVER['REQUEST_METHOD'];$requestUri=$_SERVER['REQUEST_URI'];
+require __DIR__.'/bootstrap.php';$_SERVER['REQUEST_METHOD']=$method;$_SERVER['REQUEST_URI']=$requestUri;
+$_SERVER['HTTP_HOST']='notifications.example.invalid';$_SERVER['HTTPS']='on';
+if($method==='POST'){if($browserOrigin!=='http://127.0.0.1:8127'){http_response_code(403);exit;}$_SERVER['HTTP_ORIGIN']='https://notifications.example.invalid';}
+Auth::$user=(object)['userid'=>'fixture-admin','token'=>'fixture-session','group'=>'sysadmin'];
+use davvag_notification\{Store,Settings,Templates,NotificationQueue,Support,AdminService};
+Store::scope(function(){Store::tx(function(){});if(!Settings::get()['revision']){Settings::save(['revision'=>0,'paused'=>true,'testRecipients'=>['verified-test@example.invalid']],'fixture');Templates::save(testTemplate(),'fixture');foreach(['queued','queued','pending_review','failed','uncertain','suppressed','completed'] as $i=>$state){$r=NotificationQueue::enqueue(['channel'=>'email'],testContext('fictional-'.$i.'@example.invalid','ui-'.$i,['name'=>'Fictional recipient '.$i]));Store::tx(function()use($r,$state,$i){$d=Store::get('deliveries',$r['id']);$d['state']=$state;$d['lastCode']=$state==='failed'?'provider_rejected_400':($state==='pending_review'?'consent_review':'');$d['outcome']=$state==='completed'?'provider_accepted':($state==='uncertain'?'unknown':'not_submitted');if($state==='completed'){$d['acceptedAt']=time();$d['submissionAt']=time();}$d['createdAt']=time()-$i*600;Store::change('deliveries',$d);});}}});
+$path=parse_url($requestUri,PHP_URL_PATH);
+if($path==='/vue.js'){header('Content-Type: application/javascript');readfile(BASE_PATH.'/davvag-core/localhost/apps/davvag-cms-v7/shell/soss-routes-vue/vue.min.js');exit;}
+if($path==='/console.js'){header('Content-Type: application/javascript');readfile(dirname(__DIR__).'/components/console/script.js');exit;}
+if($path==='/console.css'){header('Content-Type: text/css');readfile(dirname(__DIR__).'/components/console/console.css');exit;}
+if(preg_match('~^/components/davvag-notifcation/admin/service/([A-Za-z]+)$~D',$path,$m)){
+    $request=new class {public function Body($json=false){$raw=file_get_contents('php://input');return $json?json_decode($raw):$raw;}public function Query(){return $_GET;}};$response=new class{public $error;public function SetError($e){$this->error=$e;}};$handler=strtolower($method).ucfirst($m[1]);$service=new AdminService();if(!method_exists($service,$handler)){http_response_code(404);exit;}$reply=$service->$handler($request,$response);header('Content-Type: application/json');echo json_encode(['success'=>!$response->error,'result'=>$response->error?:$reply]);exit;
+}
+if($path!=='/'){http_response_code(404);exit;}
+header('Content-Type: text/html; charset=UTF-8');echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DAVVAG Notifications · Fictional fixture</title><link rel="stylesheet" href="/console.css"><script src="/vue.js"></script></head><body><div id="app">';readfile(dirname(__DIR__).'/components/console/partial.html');echo '</div><script>window.WEBDOCK={component:function(){return {register:function(cb){window.fixtureExports={};cb(window.fixtureExports);}}}};</script><script src="/console.js"></script><script>var options=window.fixtureExports.vue;options.el="#app";options.mounted=function(){options.onReady(this);};window.fixtureVm=new Vue(options);</script></body></html>';

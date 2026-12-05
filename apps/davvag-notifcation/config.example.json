@@ -1,0 +1,49 @@
+{
+  "revision": 0,
+  "paused": true,
+  "providers": {
+    "email": {
+      "enabled": false,
+      "adapter": "smtp",
+      "account": "primary-email",
+      "host": "smtp.example.invalid",
+      "port": 587,
+      "tls": "starttls",
+      "username": "sender@example.invalid",
+      "password": "",
+      "from": "sender@example.invalid",
+      "displayName": "DAVVAG",
+      "verifiedDomain": "",
+      "feedback": "none"
+    },
+    "text": {
+      "enabled": false,
+      "adapter": "twilio",
+      "account": "AC00000000000000000000000000000000",
+      "authToken": "",
+      "sender": "",
+      "countries": [],
+      "countryPrefixes": [],
+      "unitCostMicros": 0
+    },
+    "whatsapp": {
+      "enabled": false,
+      "adapter": "meta-whatsapp",
+      "account": "whatsapp-business",
+      "token": "",
+      "appSecret": "",
+      "verifyToken": "",
+      "templates": {},
+      "unitCostMicros": 0
+    },
+    "messenger": {
+      "enabled": false,
+      "adapter": "meta-messenger",
+      "account": "messenger-page",
+      "token": "",
+      "appSecret": "",
+      "verifyToken": ""
+    }
+  },
+  "testRecipients": []
+}

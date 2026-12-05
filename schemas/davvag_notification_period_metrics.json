@@ -1,0 +1,28 @@
+{
+  "serviceOnly": true,
+  "rawquery": {
+    "type": "sql",
+    "parameters": [
+      "since"
+    ],
+    "query": "SELECT COALESCE(SUM(acceptedAt>0),0) AS accepted, COALESCE(SUM(deliveredAt>0),0) AS delivered, COALESCE(SUM(bouncedAt>0),0) AS bounced, COALESCE(SUM(complaintAt>0),0) AS complaints FROM davvag_notification_deliveries WHERE createdAt >= $since"
+  },
+  "fields": [
+    {
+      "fieldName": "accepted",
+      "dataType": "long"
+    },
+    {
+      "fieldName": "delivered",
+      "dataType": "long"
+    },
+    {
+      "fieldName": "bounced",
+      "dataType": "long"
+    },
+    {
+      "fieldName": "complaints",
+      "dataType": "long"
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications provider_events",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "tenant",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "channel",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 20
+      }
+    },
+    {
+      "fieldName": "account",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "messageId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 200
+      }
+    },
+    {
+      "fieldName": "type",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "payload",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 220000
+      }
+    },
+    {
+      "fieldName": "status",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "deliveryId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "eventAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "receivedAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_callbacks_pending",
+      "columns": [
+        "status",
+        "receivedAt"
+      ]
+    },
+    {
+      "name": "notification_callback_history",
+      "columns": [
+        "deliveryId",
+        "eventAt"
+      ]
+    }
+  ]
+}

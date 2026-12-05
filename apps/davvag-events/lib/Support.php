@@ -52,7 +52,7 @@ final class Support {
         if(!preg_match('/^[A-Za-z0-9.\-]+(:[0-9]+)?$/D',$host))self::fail('HOST','Invalid request host.',400);
         return ((!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off')?'https://':'http://').$host.$base.'/';
     }
-    public static function publicUrl($id,$secret='') { return self::baseUrl().'#/app/davvag-events/invitation?eventId='.rawurlencode($id).($secret!==''?'&credential='.rawurlencode($secret):''); }
+    public static function publicUrl($id,$secret='') { $configured=getenv('DAVVAG_NOTIFICATION_PUBLIC_URL')?:getenv('DAVVAG_EVENTS_PUBLIC_URL');$setup=TENANT_RESOURCE_LOCATION.'/apps/davvag-notifcation/lib/bootstrap.php';if(is_file($setup)){require_once $setup;try{$configured=\davvag_notification\Support::baseUrl();}catch(\davvag_notification\Fault $error){if($error->reason!=='trusted_public_url_required')throw $error;}}if(!$configured)self::fail('SETUP','Configure a trusted public HTTPS URL before issuing personal links.',503);$url=parse_url($configured);if(($url['scheme']??'')!=='https'||empty($url['host'])||isset($url['user'])||isset($url['query'])||isset($url['fragment']))self::fail('SETUP','Invalid trusted public URL.',503);return rtrim($configured,'/').'/'.'#/app/davvag-events/invitation?eventId='.rawurlencode($id).($secret!==''?'&credential='.rawurlencode($secret):''); }
     public static function csvCell($v) { $v=(string)$v;return preg_match('/^[\s]*[=+@\-\t\r]/u',$v)?"'".$v:$v; }
 }
 final class Identity {

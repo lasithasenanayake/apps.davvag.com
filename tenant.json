@@ -239,6 +239,9 @@
     },
     "davvag-events": {
       "version": "latest"
+    },
+    "davvag-notifcation": {
+      "version": "latest"
     }
   },
   "webdock": {

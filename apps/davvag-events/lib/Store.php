@@ -27,8 +27,9 @@ final class Store {
     }
     private static function conflict() {Support::fail('CONFLICT','Another request changed this record or a unique allocation already exists. Refresh and retry.',409);}
     private static function transaction($namespaces,$callback) {
-        try{return \SOSSData::Transaction($namespaces,$callback);}
+        try{if(Jobs::notificationQueueMode())return \SOSSNotifications::Transaction($namespaces,$callback);return \SOSSData::Transaction($namespaces,$callback);}
         catch(Fault $e){throw $e;}
+        catch(\SOSSNotificationException $e){Support::fail('NOTIFICATION_POLICY',$e->getMessage(),$e->status);}
         catch(\Throwable $e){self::checked($namespaces[0],(object)['success'=>false,'message'=>$e->getMessage()]);}
     }
     private static function write($namespace,$record,$expected) {
@@ -48,6 +49,7 @@ final class Store {
         $encoded=json_encode($next,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
         if(strlen($encoded)>900000)Support::fail('EVENT_LIMIT','This event reached its storage limit. Export and archive old history.',409);
         self::transaction(['davvag_events_events','davvag_events_keys'],function()use($next,$expected){
+            if(Jobs::notificationQueueMode())\davvag_notification\EventsBridge::reserveOutbox($next,$expected);
             self::write('davvag_events_events',['id'=>$next['id'],'slug'=>$next['slug'],'ownerProfile'=>$next['ownerProfile'],'revision'=>$next['revision'],'state'=>$next],$expected);
             // A projection and the event commit together. Its primary key enforces uniqueness.
             $conditions=[['column'=>'eventId','operator'=>'=','value'=>$next['id']]];

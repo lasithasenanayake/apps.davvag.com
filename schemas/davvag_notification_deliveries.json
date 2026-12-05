@@ -1,0 +1,315 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications deliveries",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "tenant",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "sourceApp",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "owner",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "sourceReference",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "recipientReference",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "purpose",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "operationHash",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "channel",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 20
+      }
+    },
+    {
+      "fieldName": "recipientHash",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "recipientMasked",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 254
+      }
+    },
+    {
+      "fieldName": "template",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "payload",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 150000
+      }
+    },
+    {
+      "fieldName": "payloadHash",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "state",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "outcome",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "leaseToken",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 48
+      }
+    },
+    {
+      "fieldName": "attemptId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 48
+      }
+    },
+    {
+      "fieldName": "providerAccount",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "providerMessageId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 200
+      }
+    },
+    {
+      "fieldName": "messageId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 254
+      }
+    },
+    {
+      "fieldName": "lastCode",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "ipHash",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "templateVersion",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "scheduledAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "expiresAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "createdAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "updatedAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "nextAttemptAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "attempts",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "maxAttempts",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "leaseUntil",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "submissionAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "priority",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "acceptedAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "deliveredAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "bouncedAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "complaintAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "capacityReleased",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "facts",
+      "dataType": "object",
+      "annotations": {
+        "maxLen": 4000
+      }
+    },
+    {
+      "fieldName": "supersedes",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "resendAuthorizedBy",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_due",
+      "columns": [
+        "state",
+        "priority",
+        "nextAttemptAt",
+        "id"
+      ]
+    },
+    {
+      "name": "notification_history",
+      "columns": [
+        "createdAt",
+        "id"
+      ]
+    },
+    {
+      "name": "notification_owner_history",
+      "columns": [
+        "owner",
+        "createdAt",
+        "id"
+      ]
+    },
+    {
+      "name": "notification_recipient_history",
+      "columns": [
+        "recipientHash",
+        "createdAt",
+        "id"
+      ]
+    },
+    {
+      "name": "notification_source_history",
+      "columns": [
+        "sourceApp",
+        "sourceReference",
+        "createdAt"
+      ]
+    },
+    {
+      "name": "notification_provider_binding",
+      "columns": [
+        "channel",
+        "providerAccount",
+        "providerMessageId"
+      ]
+    },
+    {
+      "name": "notification_lease",
+      "columns": [
+        "state",
+        "leaseUntil"
+      ]
+    }
+  ]
+}

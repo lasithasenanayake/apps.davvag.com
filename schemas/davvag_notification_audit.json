@@ -1,0 +1,56 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications audit",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "actor",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "action",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "reference",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "at",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "details",
+      "dataType": "object",
+      "annotations": {
+        "maxLen": 4000
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_audit_history",
+      "columns": [
+        "reference",
+        "at"
+      ]
+    }
+  ]
+}

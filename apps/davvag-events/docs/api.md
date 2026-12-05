@@ -112,3 +112,7 @@ AutoPreview/AutoApply preserve current assignments and respect configured group 
 ## Occasion and feature methods (1.9.0)
 
 Events adds GET FeatureAccess, POST UnlockFeature, POST ValidateDesign, GET HostProfiles (sysadmin, exact numeric profile search), and POST SaveHostTier (sysadmin, profile revision). Public adds POST Join. All POST methods retain CSRF and origin checks. SaveEvent accepts contentType, admissionType, attendanceMode, joinUrl, platform, joiningInstructions, sender, recipient and explicit convertAdmission for legacy admission conversion. Join data is never included in public invitation snapshots. See [full enforcement and recovery mapping](occasion-access.md).
+
+## Greeting recipient cards (1.10.0)
+
+Events adds authenticated POST SaveGreetingRecipient, GreetingRecipientLink and QueueGreeting. Each requires the expected aggregate revision. Public Exchange/Invitation support a separate greeting capability scope. See [recipient API and privacy contract](greeting-recipients.md#persistence-and-api).

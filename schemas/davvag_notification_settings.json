@@ -1,0 +1,31 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications settings",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "content",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 200000
+      }
+    },
+    {
+      "fieldName": "updatedAt",
+      "dataType": "int"
+    }
+  ],
+  "indexes": []
+}

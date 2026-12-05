@@ -12,3 +12,4 @@ require_once __DIR__.'/Seating.php';
 require_once __DIR__.'/Ticketing.php';
 require_once __DIR__.'/Providers.php';
 require_once __DIR__.'/Jobs.php';
+require_once __DIR__.'/GreetingRecipients.php';

@@ -1,0 +1,35 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications counters",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "used",
+      "dataType": "long"
+    },
+    {
+      "fieldName": "windowEnd",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_counter_expiry",
+      "columns": [
+        "windowEnd"
+      ]
+    }
+  ]
+}

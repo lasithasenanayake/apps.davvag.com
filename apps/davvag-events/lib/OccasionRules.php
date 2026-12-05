@@ -39,7 +39,7 @@ final class OccasionRules {
         if(!empty($in['convertAdmission'])){$d['admissionType']=Support::choice($in['admissionType']??$old['admissionType'],['free','paid','invite_only']);unset($d['legacyAdmission']);}
         $type=$d['contentType']??'event';$mode=$d['attendanceMode']??'in_person';$admission=$d['admissionType']??$old['admissionType'];
         if(($type!==$old['contentType']||$admission!==$old['admissionType']||(!empty($in['convertAdmission'])&&!empty($old['legacyAdmission'])))&&self::commitments($e))Support::fail('ADMISSION_COMMITMENTS','Resolve active checkout holds, issued admissions and paid/refund obligations before converting this occasion.',409);
-        if($type!==$old['contentType']&&(count($e['parties'])||count($e['greetings'])||count($e['media'])||count($e['jobs'])))Support::fail('TYPE_COMMITMENTS','Create a separate greeting or resolve existing guests, media and queued work before changing content type.',409);
+        if($type!==$old['contentType']&&(count($e['greetingRecipients']??[])||count($e['parties'])||count($e['greetings'])||count($e['media'])||count($e['jobs'])))Support::fail('TYPE_COMMITMENTS','Create a separate greeting or resolve existing guests, media and queued work before changing content type.',409);
         if(($mode!==$old['attendanceMode']||$type==='greeting')&&count($e['assignments']))Support::fail('SEATING_COMMITMENTS','Release seating assignments before changing attendance format or content type.',409);
         foreach(['joinUrl'=>2000,'platform'=>120,'joiningInstructions'=>2000,'sender'=>240,'recipient'=>240] as $k=>$max)if(array_key_exists($k,$in))$d[$k]=$k==='joinUrl'?self::https($in[$k]):Support::text($in[$k],$max);
         if($type==='greeting'){

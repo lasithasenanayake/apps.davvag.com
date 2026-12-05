@@ -1,0 +1,75 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications consents",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "identity",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "purpose",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "verified",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "revoked",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "evidence",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 500
+      }
+    },
+    {
+      "fieldName": "source",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "at",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "lastInteractionAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "authorizedInteraction",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "account",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    }
+  ],
+  "indexes": []
+}

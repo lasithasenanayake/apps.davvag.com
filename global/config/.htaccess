@@ -1,0 +1,2 @@
+# Configuration is read by PHP, never served as static HTTP content.
+Require all denied

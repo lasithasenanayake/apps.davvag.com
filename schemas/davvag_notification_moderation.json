@@ -1,0 +1,46 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications moderation",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "approved",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "suspended",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "reason",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 500
+      }
+    },
+    {
+      "fieldName": "at",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "actor",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    }
+  ],
+  "indexes": []
+}

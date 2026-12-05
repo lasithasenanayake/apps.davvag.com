@@ -1,0 +1,57 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Protected DAVVAG Notifications suppressions",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "identity",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "purpose",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 100
+      }
+    },
+    {
+      "fieldName": "active",
+      "dataType": "boolean"
+    },
+    {
+      "fieldName": "reason",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 500
+      }
+    },
+    {
+      "fieldName": "createdAt",
+      "dataType": "int"
+    },
+    {
+      "fieldName": "revision",
+      "dataType": "int"
+    }
+  ],
+  "indexes": [
+    {
+      "name": "notification_suppression",
+      "columns": [
+        "identity",
+        "active"
+      ]
+    }
+  ]
+}

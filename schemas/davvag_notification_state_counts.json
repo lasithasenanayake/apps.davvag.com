@@ -1,0 +1,21 @@
+{
+  "serviceOnly": true,
+  "rawquery": {
+    "type": "sql",
+    "parameters": [],
+    "query": "SELECT state, COUNT(*) AS total FROM davvag_notification_deliveries GROUP BY state"
+  },
+  "fields": [
+    {
+      "fieldName": "state",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "total",
+      "dataType": "long"
+    }
+  ]
+}

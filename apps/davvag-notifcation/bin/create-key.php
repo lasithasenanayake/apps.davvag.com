@@ -1,0 +1,5 @@
+<?php
+require __DIR__.'/bootstrap.php';
+$file=$argv[1]??'';$parent=$file?realpath(dirname($file)):false;if(!$parent||!preg_match('/^[A-Za-z0-9_.-]+$/D',basename($file)))throw new RuntimeException('Pass an absolute key filename in an existing private directory.');
+$target=$parent.DIRECTORY_SEPARATOR.basename($file);$normal=strtolower(str_replace('\\','/',$target));foreach([BASE_PATH,$_SERVER['DOCUMENT_ROOT'],TENANT_RESOURCE_LOCATION] as $root){$real=realpath($root);if($real&&str_starts_with($normal,strtolower(rtrim(str_replace('\\','/',$real),'/')).'/'))throw new RuntimeException('Key must be outside the web root, repository, and tenant.');}
+$handle=fopen($target,'x');if(!$handle)throw new RuntimeException('Key already exists or cannot be created.');$key=base64_encode(random_bytes(32)).PHP_EOL;if(fwrite($handle,$key)!==strlen($key)){fclose($handle);throw new RuntimeException('Unable to finish private key file.');}fclose($handle);if(PHP_OS_FAMILY!=='Windows')chmod($target,0600);echo "Private key created; no key material was printed. Apply service-account filesystem permissions.\n";

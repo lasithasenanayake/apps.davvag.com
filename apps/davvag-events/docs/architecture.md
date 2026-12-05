@@ -84,3 +84,7 @@ Templates use creator-owned version records with explicit private/market visibil
 ## Occasion rules and host policy (1.9.0)
 
 OccasionRules handles snapshot-specific type, admission, conditional readiness, compatibility and protected join projections. HostAccess centralizes bounded profile tier records, policy evaluation and shared CREDIT entitlements; positive posted spends are the durable authorization source, without a cross-database commit dependency. Zero grants use the existing protected connection CAS store. Domain, ticketing, seating, media and vector-template helpers enforce these checks. See [detailed mapping and legacy policy](occasion-access.md).
+
+## Greeting recipients (1.10.0)
+
+The existing event aggregate contains owner-only greetingRecipients. Personal links use independently revocable greeting capabilities, not event RSVP capabilities. Public snapshots substitute only the selected name/message and never include contact lists. Greeting email uses encrypted durable greeting_email jobs with consent/contact/token checks, idempotent queue operations and the existing ambiguous-delivery policy. See [greeting recipients](greeting-recipients.md).
