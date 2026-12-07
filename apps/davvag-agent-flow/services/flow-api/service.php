@@ -1,6 +1,8 @@
 <?php
 namespace davvag_agent_flow;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 class FlowService {
     public function getBootstrap($req, $res) {
         $out = $this->ok();
@@ -688,17 +690,12 @@ class FlowService {
     }
 
     private function runAgentForProfile($flow, $connectorCode, $profile, $sessionId, $message, $payload) {
-        $creator = $this->creatorService();
-        if (!$creator->success) {
-            return $creator;
-        }
-
         $connectors = $this->connectorDefinitionsByCode();
         $assignment = $this->connectorAssignment($flow, $connectorCode);
         $connector = isset($connectors[$connectorCode]) ? $connectors[$connectorCode] : array("code" => $connectorCode);
         $connector["assignmentStatus"] = isset($assignment["status"]) ? $assignment["status"] : "";
 
-        return $creator->service->runAgent(array(
+        return \AIAgent::Run(array(
             "agentCode" => $flow["agentCode"],
             "message" => $message,
             "profile" => $profile,
@@ -712,22 +709,6 @@ class FlowService {
             "connector" => $connector,
             "payload" => $payload
         ));
-    }
-
-    private function creatorService() {
-        $file = dirname(dirname(dirname(__DIR__))) . "/ai-agent-creator/services/creator-api/service.php";
-        if (!file_exists($file)) {
-            return $this->fail("ai-agent-creator service file was not found.");
-        }
-
-        require_once($file);
-        if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-            return $this->fail("ai-agent-creator service class was not loaded.");
-        }
-
-        $out = $this->ok();
-        $out->service = new \ai_agent_creator\CreatorService();
-        return $out;
     }
 
     private function recordConversationEvent($flowCode, $profileId, $event) {
@@ -788,17 +769,11 @@ class FlowService {
     }
 
     private function loadAgents() {
-        $file = $this->agentsFile();
-        if (!file_exists($file)) {
-            return array();
+        $agents = array();
+        foreach (\AIAgent::ListAgents()->agents as $agent) {
+            $agents[$agent["agentCode"]] = $agent;
         }
-
-        $json = json_decode(file_get_contents($file), true);
-        if (!is_array($json)) {
-            return array();
-        }
-
-        return $json;
+        return $agents;
     }
 
     private function loadFlows() {
@@ -867,13 +842,6 @@ class FlowService {
             return rtrim(TENANT_RESOURCE_LOCATION, "\\/") . "/data/davvag-agent-flow";
         }
         return dirname(dirname(__DIR__)) . "/data";
-    }
-
-    private function agentsFile() {
-        if (defined("TENANT_RESOURCE_LOCATION")) {
-            return rtrim(TENANT_RESOURCE_LOCATION, "\\/") . "/data/ai-agent-creator/agents.json";
-        }
-        return dirname(dirname(dirname(__DIR__))) . "/data/ai-agent-creator/agents.json";
     }
 
     private function flowsFile() {

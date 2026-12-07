@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
     "name": "viral-api",
     "description": "Viral Content Manager service handlers",
     "author": "DAVVAG",
-    "version": "0.7",
+    "version": "0.8",
     "resources": {
         "files": [
             {

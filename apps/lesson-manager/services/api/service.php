@@ -1,6 +1,8 @@
 <?php
 namespace lesson_manager;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (defined("PLUGIN_PATH")) {
     if (file_exists(PLUGIN_PATH . "/sossdata/SOSSData.php")) require_once(PLUGIN_PATH . "/sossdata/SOSSData.php");
     if (!class_exists("Auth") && file_exists(PLUGIN_PATH . "/auth/auth.php")) require_once(PLUGIN_PATH . "/auth/auth.php");
@@ -363,7 +365,7 @@ class ApiService {
 
     public function postListQuizAgents($req,$res) {
         if(!$this->requireTeacher($res))return null;
-        try{$service=$this->creatorService();$result=$service->getListAgents(null,null);return isset($result->agents)?$result->agents:array();}
+        try{$result=\AIAgent::ListAgents();return isset($result->agents)?$result->agents:array();}
         catch(\Exception $e){return $this->error($res,"AI agents could not be loaded: ".$e->getMessage());}
     }
 
@@ -587,7 +589,6 @@ class ApiService {
         $content = new \stdClass(); $content->lesson_id = $lesson->id; $content->content_type = "article"; $content->title = "Getting started"; $content->body = "Welcome. Read this introduction, explore the resources, and mark the lesson as read when you are ready to continue."; $content->sort_order = 1; $content->is_required = "true"; $content->status = "published"; $this->persist($this->contentNs, $content, $res); return $this->postDashboard($req, $res);
     }
 
-
     public function canReadMedia($store,$name,$profile) {
         $suffix='/soss-uploader/service/get/'.$store.'/'.$name;
         $matches=function($value)use($suffix){$text=is_string($value)?$value:json_encode($value,JSON_UNESCAPED_SLASHES);return preg_match('~'.preg_quote($suffix,'~').'(?=["\'\s<)>]|$)~',$text)===1;};
@@ -738,7 +739,6 @@ class ApiService {
     private function uploadedMediaPath($namespace,$name){if(!defined("MEDIA_FOLDER")||!defined("DATASTORE_DOMAIN"))return null;if(!preg_match('/^[A-Za-z0-9_-]+$/',$namespace)||!preg_match('/^[A-Za-z0-9._-]+$/',$name))return null;$base=rtrim(MEDIA_FOLDER,"/\\").DIRECTORY_SEPARATOR.DATASTORE_DOMAIN.DIRECTORY_SEPARATOR.$namespace;$path=$base.DIRECTORY_SEPARATOR.$name;$baseReal=realpath($base);$pathReal=realpath($path);return $baseReal&&$pathReal&&strpos($pathReal,$baseReal.DIRECTORY_SEPARATOR)===0?$pathReal:null;}
     private function uploadedResourceText($reference){if(!preg_match('#^components/(dock|davvag-cms-v7)/soss-uploader/service/get/lesson_content_resource/([A-Za-z0-9._-]+)$#',trim(strval($reference)),$match))return "";$path=$this->uploadedMediaPath("lesson_content_resource",$match[2]);if(!$path||!file_exists($path)||filesize($path)>5242880)return "";$extension=strtolower(pathinfo($match[2],PATHINFO_EXTENSION));if(in_array($extension,array("txt","md","csv","json","xml","html","htm"),true))return substr($this->plainText(file_get_contents($path)),0,30000);if($extension==="docx"&&class_exists("ZipArchive")){$zip=new \ZipArchive();if($zip->open($path)===true){$xml=$zip->getFromName("word/document.xml");$zip->close();if($xml!==false)return substr($this->plainText(str_replace(array("</w:p>","</w:tr>")," ",$xml)),0,30000);}}if($extension==="pdf"){$raw=file_get_contents($path);preg_match_all('/\((?:\\.|[^\\()])*\)/s',$raw,$matches);$parts=array();foreach(array_slice($matches[0],0,3000) as $part){$part=substr($part,1,-1);$part=preg_replace_callback('/\\([0-7]{1,3})/',function($m){return chr(octdec($m[1]));},$part);$parts[]=str_replace(array('\\n','\\r','\\t','\\(', '\\)','\\\\'),array(' ',' ',' ','(',')','\\'),$part);}return substr($this->plainText(implode(" ",$parts)),0,30000);}return "";}
 
-    private function creatorService(){if(!defined("TENANT_RESOURCE_LOCATION"))throw new \Exception("The active tenant is unavailable.");$file=TENANT_RESOURCE_LOCATION."/apps/ai-agent-creator/services/creator-api/service.php";if(!file_exists($file))throw new \Exception("ai-agent-creator is not installed.");require_once($file);if(!class_exists("\\ai_agent_creator\\CreatorService"))throw new \Exception("ai-agent-creator could not be loaded.");return new \ai_agent_creator\CreatorService();}
     private function quizGenerationPrompt($lesson,$source,$count){return "Create an accurate editable lesson quiz from the supplied source. Return JSON only, with no markdown, using this shape: {\"title\":\"...\",\"instructions\":\"...\",\"questions\":[{\"question_type\":\"multiple_choice|true_false|multiple_answer|fill_blank|short_answer\",\"question_text\":\"...\",\"options\":[\"...\"],\"correct_answer\":\"string or array\",\"explanation\":\"...\",\"difficulty\":\"easy|medium|hard\",\"marks\":1,\"negative_marks\":0}]}. Generate exactly ".$count." questions. Every objective answer must be supported by the source. Use short_answer only when manual marking is appropriate. Lesson: ".$lesson->title."\nSOURCE:\n".substr($source,0,60000);}
     private function decodeAgentJson($reply){$text=trim(strval($reply));$text=preg_replace('/^```(?:json)?\s*/i','',$text);$text=preg_replace('/\s*```$/','',$text);$start=strpos($text,'{');$end=strrpos($text,'}');if($start===false||$end===false||$end<$start)return null;$decoded=json_decode(substr($text,$start,$end-$start+1));return json_last_error()===JSON_ERROR_NONE?$decoded:null;}
 

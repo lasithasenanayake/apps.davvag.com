@@ -1,6 +1,8 @@
 <?php
 namespace youtube_growth_agent;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (!class_exists("YtgServiceBase")) {
     require_once(PLUGIN_PATH_LOCAL . "/youtube-growth/youtube-growth.php");
 }
@@ -300,14 +302,11 @@ class GrowthAiService extends \YtgServiceBase {
 
     private function agentJson($context, $agentType, $agentCode, $message, $payload, $promptVersion) {
         $fallback = (object)array("valid" => false, "data" => null, "rawResponse" => "", "error" => "");
-        $path = TENANT_RESOURCE_LOCATION . "/apps/ai-agent-creator/services/creator-api/service.php";
-        if ($agentCode === "" || !is_file($path)) { $fallback->error = "Saved agent is unavailable."; $this->recordRun($context, $agentType, "", $promptVersion, $payload, array("error" => "agent unavailable"), "FALLBACK", 0); return $fallback; }
+        if ($agentCode === "") { $fallback->error = "Saved agent is unavailable."; $this->recordRun($context, $agentType, "", $promptVersion, $payload, array("error" => "agent unavailable"), "FALLBACK", 0); return $fallback; }
         $text = "";
         try {
-            require_once($path);
-            if (!class_exists("\\ai_agent_creator\\CreatorService")) { throw new \RuntimeException("Saved-agent runtime is unavailable."); }
-            $creator = new \ai_agent_creator\CreatorService(); $profile = $this->currentProfile();
-            $run = $creator->interactWithAgent(array("agentCode" => $agentCode, "message" => $this->agentPromptMessage($message, $payload), "appCode" => "youtube-growth-agent", "appName" => "YouTube Growth Agent", "profile" => array("profileId" => $profile->id), "conversationKey" => $context->channel->channelId . ":" . $context->video->youtubeVideoId . ":" . strtolower($agentType), "context" => array("channelId" => $context->channel->channelId, "videoId" => $context->video->youtubeVideoId, "language" => $context->language, "officialMetricsOnly" => true, "channelWriteBack" => false), "payload" => $payload));
+            $profile = $this->currentProfile();
+            $run = \AIAgent::Interact(array("agentCode" => $agentCode, "message" => $this->agentPromptMessage($message, $payload), "appCode" => "youtube-growth-agent", "appName" => "YouTube Growth Agent", "profile" => array("profileId" => $profile->id), "conversationKey" => $context->channel->channelId . ":" . $context->video->youtubeVideoId . ":" . strtolower($agentType), "context" => array("channelId" => $context->channel->channelId, "videoId" => $context->video->youtubeVideoId, "language" => $context->language, "officialMetricsOnly" => true, "channelWriteBack" => false), "payload" => $payload));
             if (!isset($run->success) || !$run->success) { throw new \RuntimeException($this->savedAgentExecutionError($run)); }
             $text = isset($run->response) ? $run->response : (isset($run->reply) ? $run->reply : ""); $data = $this->decodeAgentJson($text);
             if (!is_object($data) || $this->forbidden($data)) { throw new \RuntimeException("Saved-agent JSON was invalid or contained unsupported claims."); }

@@ -24,7 +24,7 @@
     "description": {
         "title": "Chat Agent",
         "author": "DAVVAG",
-        "version": "0.11",
+        "version": "0.12",
         "icon": "appicon.png"
     },
     "tags": [
@@ -68,20 +68,19 @@
         }
     },
     "dependencies": {
-        "apps": [
-
-            "ai-agent-creator"
-        ],
+        "apps": [],
         "schemas": [
 
             "chat_agent_session",
             "chat_agent_message",
             "profile",
-            "profile_attributes"
+            "profile_attributes",
+            "ai_agent_billing_usage",
+            "ai_agent_error_log"
         ],
         "workflows": [],
         "plugins": {
-            "local": [],
+            "local": ["AIAgent"],
             "global": ["auth","sossdata"]
         },
         "php-extensions": [

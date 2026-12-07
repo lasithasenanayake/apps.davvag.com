@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
   "name": "api",
   "description": "Lesson Manager service handlers",
   "author": "DAVVAG",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "resources": {
     "files": [
       {

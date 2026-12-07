@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
     "name": "AI ChatGPT Agent API",
     "description": "Server-side service for storing AI agent configuration and calling the OpenAI Responses API.",
     "author": "Davvag",
-    "version": "0.2",
+    "version": "0.3",
     "gitUrl": "",
     "resources": {
         "files": [

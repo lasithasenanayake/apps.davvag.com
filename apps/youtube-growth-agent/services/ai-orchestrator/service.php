@@ -1,6 +1,8 @@
 <?php
 namespace youtube_growth_agent;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (!class_exists("YtgServiceBase")) {
     require_once(PLUGIN_PATH_LOCAL . "/youtube-growth/youtube-growth.php");
 }
@@ -34,17 +36,12 @@ class AiOrchestratorService extends \YtgServiceBase {
         $existing = $open->success ? $open->result : array();
         $fallback = $this->fallbackPlan($channel, $existing);
 
-        $creatorPath = TENANT_RESOURCE_LOCATION . "/apps/ai-agent-creator/services/creator-api/service.php";
-        if (!is_file($creatorPath) || \YtgConfig::agentCode() === "") {
+        if (\YtgConfig::agentCode() === "") {
             $this->recordRun($channel->channelId, "CHANNEL_STRATEGIST", "", "deterministic-v1", array("recommendations" => count($existing)), $fallback, "FALLBACK", 0);
             return (object)array("source" => "RULE_BASED", "plan" => $fallback, "message" => "The saved AI agent is not configured; a deterministic plan was created from validated recommendations.");
         }
 
         try {
-            require_once($creatorPath);
-            if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-                throw new \RuntimeException("The shared saved-agent runtime is unavailable.");
-            }
             $payload = array();
             foreach ($existing as $item) {
                 $payload[] = array(
@@ -58,8 +55,7 @@ class AiOrchestratorService extends \YtgServiceBase {
                 );
             }
             $message = "Create a concise seven-day YouTube channel action plan using only the supplied validated recommendations. Do not invent metrics, timestamps, search volume, or guaranteed outcomes. Return strict JSON with keys summary, doToday, doThisWeek, testNext, createNext, needsData. Every list item must reference a recommendationId.";
-            $creator = new \ai_agent_creator\CreatorService();
-            $run = $creator->interactWithAgent(array(
+            $run = \AIAgent::Interact(array(
                 "agentCode" => \YtgConfig::agentCode(),
                 "message" => $message,
                 "appCode" => "youtube-growth-agent",

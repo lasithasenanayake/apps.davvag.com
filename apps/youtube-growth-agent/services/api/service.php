@@ -1,6 +1,8 @@
 <?php
 namespace youtube_growth_agent;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (!class_exists("YtgServiceBase")) {
     require_once(PLUGIN_PATH_LOCAL . "/youtube-growth/youtube-growth.php");
 }
@@ -506,18 +508,8 @@ class ApiService extends \YtgServiceBase {
         if (!$configuration->canManageConfiguration) {
             return $configuration;
         }
-        $path = TENANT_RESOURCE_LOCATION . "/apps/ai-agent-creator/services/creator-api/service.php";
-        if (!is_file($path)) {
-            $configuration->agentCatalogWarning = "AI Agent Creator is not installed.";
-            return $configuration;
-        }
         try {
-            require_once($path);
-            if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-                throw new \RuntimeException("Saved-agent runtime is unavailable.");
-            }
-            $creator = new \ai_agent_creator\CreatorService();
-            $result = $creator->getListAgents(null, null);
+            $result = \AIAgent::ListAgents();
             foreach (isset($result->agents) && is_array($result->agents) ? $result->agents : array() as $agent) {
                 $item = is_object($agent) ? $agent : (object)$agent;
                 $code = isset($item->agentCode) ? trim((string)$item->agentCode) : "";

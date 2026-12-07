@@ -1,6 +1,8 @@
 <?php
 namespace chat_agent;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (defined("PLUGIN_PATH")) {
     if (file_exists(PLUGIN_PATH . "/sossdata/SOSSData.php")) {
         require_once(PLUGIN_PATH . "/sossdata/SOSSData.php");
@@ -869,11 +871,6 @@ class ApiService {
     }
 
     private function askAgent($session, $message, $body) {
-        $creator = $this->creatorService();
-        if (!$creator->success) {
-            return $creator;
-        }
-
         $context = isset($body->context) ? $this->objectToArray($body->context) : array();
         $payload = isset($body->payload) ? $this->objectToArray($body->payload) : array();
         $profileId = $this->value($session, "visitorId", "");
@@ -881,7 +878,7 @@ class ApiService {
             $profileId = $this->value($session, "visitorKey", "");
         }
 
-        return $creator->service->interactWithAgent(array(
+        return \AIAgent::Interact(array(
             "agentCode" => $this->value($session, "agentCode", ""),
             "message" => $message,
             "appCode" => "chat-agent",
@@ -906,22 +903,6 @@ class ApiService {
             ),
             "payload" => $payload
         ));
-    }
-
-    private function creatorService() {
-        $file = dirname(dirname(dirname(__DIR__))) . "/ai-agent-creator/services/creator-api/service.php";
-        if (!file_exists($file)) {
-            return $this->fail("ai-agent-creator service file was not found.");
-        }
-
-        require_once($file);
-        if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-            return $this->fail("ai-agent-creator service class was not loaded.");
-        }
-
-        $out = $this->ok();
-        $out->service = new \ai_agent_creator\CreatorService();
-        return $out;
     }
 
     private function currentIdentity($newSession, $agentCode) {
@@ -1189,14 +1170,7 @@ class ApiService {
         $out = $this->ok();
         $out->agents = array();
 
-        $creator = $this->creatorService();
-        if (!$creator->success) {
-            $out->success = false;
-            $out->message = $creator->message;
-            return $out;
-        }
-
-        $list = $creator->service->getListAgents(null, null);
+        $list = \AIAgent::ListAgents();
         if (!isset($list->success) || !$list->success) {
             $out->success = false;
             $out->message = isset($list->message) ? $list->message : "Unable to load saved AI agents.";

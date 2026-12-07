@@ -1,6 +1,8 @@
 <?php
 namespace travel_destinations;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (defined("PLUGIN_PATH")) {
     require_once(PLUGIN_PATH . "/sossdata/SOSSData.php");
     require_once(PLUGIN_PATH . "/phpcache/cache.php");
@@ -263,12 +265,8 @@ class ApiService {
         if (!$this->hasAiAgent($agentCode)) {
             return $this->fail($res, "The configured default AI agent is no longer available.");
         }
-        $creator = $this->aiCreatorService();
-        if ($creator === null) {
-            return $this->fail($res, "AI Agent Creator is unavailable.");
-        }
         $prompt = $this->destinationEnrichmentPrompt($destinationName);
-        $result = $creator->interactWithAgent(array(
+        $result = \AIAgent::Interact(array(
             "agentCode" => $agentCode,
             "message" => $prompt,
             "appCode" => "travel-destinations",
@@ -2271,21 +2269,8 @@ class ApiService {
         );
     }
 
-    private function aiCreatorService() {
-        $file = dirname(dirname(dirname(__DIR__))) . "/ai-agent-creator/services/creator-api/service.php";
-        if (!file_exists($file)) {
-            return null;
-        }
-        require_once($file);
-        return class_exists("\\ai_agent_creator\\CreatorService") ? new \ai_agent_creator\CreatorService() : null;
-    }
-
     private function availableAiAgents() {
-        $creator = $this->aiCreatorService();
-        if ($creator === null) {
-            return array();
-        }
-        $result = $creator->getListAgents(null, null);
+        $result = \AIAgent::ListAgents();
         if (!is_object($result) || empty($result->success) || !isset($result->agents) || !is_array($result->agents)) {
             return array();
         }

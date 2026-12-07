@@ -149,7 +149,7 @@ checkTravel(in_array("travel_destination_description_chunk", $app->dependencies-
 checkTravel(in_array("travel_destination_weather_settings", $app->dependencies->schemas, true), "Weather settings schema dependency is missing.");
 checkTravel(in_array("travel_destination_ai_settings", $app->dependencies->schemas, true), "AI settings schema dependency is missing.");
 checkTravel(strpos(file_get_contents($tenantRoot . "/schemas/travel_destination_ai_settings.json"), '"decimalPoints": "8,2"') !== false, "AI minimum confidence does not declare DECIMAL(8,2) precision.");
-checkTravel(in_array("ai-agent-creator", $app->dependencies->apps, true), "AI Agent Creator app dependency is missing.");
+checkTravel(in_array("AIAgent", $app->dependencies->plugins->local, true), "AIAgent local plugin dependency is missing.");
 checkTravel(strpos(file_get_contents($tenantRoot . "/schemas/travel_destination_description_chunk.json"), "content_utf8mb4") !== false, "Large descriptions must use utf8mb4-safe chunk storage.");
 $formView = file_get_contents($appRoot . "/components/destination-form/partial.html");
 checkTravel(strpos($formView, 'maxlength="250000"') !== false, "Destination description input is not configured for 250,000 characters.");

@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
     "name": "api",
     "description": "Chat Agent service handlers",
     "author": "DAVVAG",
-    "version": "0.5",
+    "version": "0.6",
     "resources": {
         "files": [
             {

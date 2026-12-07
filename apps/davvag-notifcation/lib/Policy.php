@@ -22,6 +22,17 @@ final class Policy {
     public static function suppressInside($identity,$purpose,$reason,$actor): void {
         self::gate($identity);$id=self::consentId($identity,$purpose);$old=Store::get('suppressions',$id);if($old&&!empty($old['active'])&&$old['reason']===$reason)return;$row=['id'=>$id,'identity'=>$identity,'purpose'=>$purpose,'active'=>true,'reason'=>$reason,'createdAt'=>time(),'revision'=>($old['revision']??0)+1];if($old)Store::cas('suppressions',$row,['revision'=>$old['revision']]);else Store::insert('suppressions',$row);Store::audit($actor,'suppress',$identity,['purpose'=>$purpose,'reason'=>$reason]);
     }
+    /** Operational policy flags only; never expose contacts, content or invitation links. */
+    public static function reviewStatus($delivery): array {
+        $required=$delivery['sourceApp']==='davvag-events';
+        $organizer=$required?Store::get('consents',hash('sha256','organizer|'.$delivery['owner'])):null;
+        $decision=Store::get('moderation',$delivery['id']);
+        return ['organizerRequired'=>$required,'organizerVerified'=>$required&&!empty($organizer['verified'])&&empty($organizer['revoked']),'organizerRevoked'=>!empty($organizer['revoked']),'messageApproved'=>!empty($decision['approved'])];
+    }
+    public static function reviewCode($delivery): string {
+        $review=self::reviewStatus($delivery);
+        return $review['organizerRequired']&&!$review['organizerVerified']?'organizer_verification_required':'recipient_or_content_review_required';
+    }
     public static function evaluate($d,$snapshot,$dispatch=false): string {
         $s=Settings::get();$provider=$s['providers'][$d['channel']]??[];
         if(self::suppression($d['recipientHash'],$d['purpose']))return 'suppressed';

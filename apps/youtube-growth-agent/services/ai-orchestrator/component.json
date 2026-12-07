@@ -2,11 +2,24 @@
   "name": "ai-orchestrator",
   "description": "Validated evidence-backed channel planning service",
   "author": "DAVVAG",
-  "version": "0.1",
+  "version": "0.2",
   "resources": {"files": [{"type": "mainScript", "location": "script.js"}]},
   "dependency": {"plugins": [
-    {"type": "php", "plugin_location": "local", "location": "/profile/profile.php"},
-    {"type": "php", "plugin_location": "local", "location": "/youtube-growth/youtube-growth.php"}
+    {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/profile/profile.php"
+    },
+    {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/youtube-growth/youtube-growth.php"
+    },
+    {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/AIAgent/AIAgent.php"
+    }
   ]},
   "serviceHandler": {
     "file": "service.php",

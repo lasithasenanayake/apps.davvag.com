@@ -14,7 +14,8 @@ It lets you choose an LLM provider, define the agent identity and system prompt,
 ## Main Parts
 
 - `components/creator-console` is the UI where you create and test agents.
-- `services/creator-api` is the runtime service that validates config, saves agents, runs skills, and talks to the provider.
+- `services/creator-api` is the compatibility HTTP adapter for the tenant-local `AIAgent` plugin.
+- `plugins/AIAgent/Runtime.php` owns configuration, identities, provider calls, skills, sessions and usage/error logging.
 - `assets/docs` is the place for local documentation like this file.
 
 ## Service And Data Flow
@@ -249,7 +250,7 @@ That means the app can keep an agent identity, write billing usage, and record r
 
 ## Notes For Extending The App
 
-- Add more skill types in `services/creator-api/service.php` if you need new runtime actions.
+- Add more skill types in `plugins/AIAgent/Runtime.php` if you need new runtime actions.
 - Add UI helpers in `components/creator-console/script.js` if you want more templates.
 - Keep skill payloads JSON-safe so they can be persisted and rendered into prompts.
 - Prefer template variables over hardcoded IDs, URLs, or session values.
@@ -264,7 +265,7 @@ The advanced **Custom model ID** choice defaults to text input/output and unknow
 
 ### Updating Models And Prices
 
-Edit `CreatorService::providerMap()` in `services/creator-api/service.php`. Use only official provider model and pricing documentation, update `pricingLastVerified` and each model's `pricing.lastVerified`, and leave unknown fields as `null`. Do not infer output modalities from input capabilities. Current official references are:
+Edit `davvag_ai_agent\Runtime::providerMap()` in `plugins/AIAgent/Runtime.php`. Use only official provider model and pricing documentation, update `pricingLastVerified` and each model's `pricing.lastVerified`, and leave unknown fields as `null`. Do not infer output modalities from input capabilities. Current official references are:
 
 - OpenAI model catalog and pricing: `https://developers.openai.com/api/docs/models`
 - Gemini models and pricing: `https://ai.google.dev/gemini-api/docs/models` and `https://ai.google.dev/gemini-api/docs/pricing`
@@ -335,3 +336,29 @@ C:\xampp\php\php.exe -d xdebug.mode=off tests\run.php
 ```
 
 The harness covers catalog metadata, secret masking, old-record defaults, streaming consistency, model limits, exact cost calculation and unavailable pricing, OpenAI/Google/Ollama multimodal payloads, attachment safety, LM Studio filtering, provider-error sanitization, and atomic persistence. Browser smoke testing should cover provider switching, model filtering, custom model selection, estimates, save/reload, attachment preview/removal/rejection, and a test call using non-production credentials or a local provider.
+
+
+## Reusing Agents From App Services
+
+Load the tenant-local plugin and call its global API, like `SOSSData` or `Auth`:
+
+```php
+require_once PLUGIN_PATH_LOCAL . "/AIAgent/AIAgent.php";
+$result = \AIAgent::Interact("support-agent", $message, array(
+    "appCode" => "my-app",
+    "profile" => array("profileId" => $profileId),
+    "conversationKey" => $conversationId
+));
+```
+
+Use `AIAgent::Run($input)` for workflow/connector payloads and
+`AIAgent::ListAgents()` for masked saved-agent metadata. Declare `"AIAgent"`
+under `app.json` -> `dependencies.plugins.local`, and declare
+`/AIAgent/AIAgent.php` as a local PHP plugin in the service descriptor's
+`dependency.plugins`. Apps running saved agents also declare `curl`, `sossdata`,
+`ai_agent_billing_usage` and `ai_agent_error_log` directly.
+
+The creator UI is optional for services using the plugin. Existing creator HTTP
+routes and direct `CreatorService` calls remain compatible; saved agent and
+session files stay in `data/ai-agent-creator`. See the tenant plugin's
+`plugins/AIAgent/README.md` for the complete API and offline tests.

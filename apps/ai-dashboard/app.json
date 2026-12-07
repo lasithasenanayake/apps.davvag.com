@@ -12,7 +12,7 @@
     "description": {
         "title": "AI Dashboard",
         "author": "Davvag",
-        "version": "0.1",
+        "version": "0.2",
         "icon": "ai-dashboard-icon.png"
     },
     "tags": [
@@ -32,10 +32,7 @@
         }
     },
     "dependencies": {
-        "apps": [
-
-            "ai-agent-creator"
-        ],
+        "apps": [],
         "schemas": [
 
             "ai_agent_billing_usage",
@@ -46,7 +43,7 @@
         ],
         "workflows": [],
         "plugins": {
-            "local": [],
+            "local": ["AIAgent"],
             "global": ["sossdata"]
         },
         "php-extensions": []

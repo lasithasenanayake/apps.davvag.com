@@ -20,7 +20,7 @@
   "description": {
     "title": "YouTube Growth Agent",
     "author": "DAVVAG",
-    "version": "0.17",
+    "version": "0.18",
     "icon": "appicon.svg"
   },
   "tags": ["showincms", "showindock"],
@@ -55,7 +55,7 @@
     }
   },
   "dependencies": {
-    "apps": ["ai-agent-creator", "davvag-scheduler"],
+    "apps": ["davvag-scheduler"],
     "schemas": [
       "profile",
       "schedule_pending",
@@ -86,7 +86,9 @@
       "ytg_metadata_applications",
       "ytg_comments",
       "ytg_experiments",
-      "ytg_audit_log"
+      "ytg_audit_log",
+      "ai_agent_billing_usage",
+      "ai_agent_error_log"
     ],
     "workflows": [
       "youtube-growth-agent/initial-channel-sync.json",
@@ -99,7 +101,7 @@
       "youtube-growth-agent/review-experiments.json"
     ],
     "plugins": {
-        "local": ["profile","youtube-growth"],
+        "local": ["profile","youtube-growth","AIAgent"],
         "global": ["auth","sossdata","davvag-flow"]
     },
     "php-extensions": ["curl", "openssl"]

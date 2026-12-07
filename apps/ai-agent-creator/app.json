@@ -12,7 +12,7 @@
     "description": {
         "title": "AI Agent Creator",
         "author": "Davvag",
-        "version": "0.5.2",
+        "version": "0.5.3",
         "icon": "ai-agent-creator-icon.png"
     },
     "tags": [
@@ -47,7 +47,7 @@
         ],
         "workflows": [],
         "plugins": {
-            "local": [],
+            "local": ["AIAgent"],
             "global": ["auth","phpcache","sossdata"]
         },
         "php-extensions": [

@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
     "name": "AI Agent Creator API",
     "description": "Validates AI provider settings and generates structured agent configuration objects.",
     "author": "Davvag",
-    "version": "0.5.2",
+    "version": "0.5.3",
     "gitUrl": "",
     "resources": {
         "files": [

@@ -1,8 +1,17 @@
 {
+    "dependency": {
+        "plugins": [
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
+            }
+        ]
+    },
     "name": "DAVVAG Agent Flow API",
     "description": "Loads ai-agent-creator agents, connector definitions, and saved agent flows.",
     "author": "Davvag",
-    "version": "0.1",
+    "version": "0.2",
     "gitUrl": "",
     "resources": {
         "files": [

@@ -1,4 +1,6 @@
 <?php
+
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
 require_once(PLUGIN_PATH . "/sossdata/SOSSData.php");
 if (file_exists(PLUGIN_PATH . "/auth/auth.php")) {
     require_once(PLUGIN_PATH . "/auth/auth.php");
@@ -2153,26 +2155,9 @@ class ViralContentManagerService {
             return $notes;
         }
 
-        $serviceFile = TENANT_RESOURCE_LOCATION . "/apps/ai-agent-creator/services/creator-api/service.php";
-        if (!file_exists($serviceFile)) {
-            $notes->status = "unavailable";
-            $notes->error = "ai-agent-creator service is not installed.";
-            $this->logAgent($contentUid, $agentCode, "InteractWithAgent", $notes->status, $prompt, "", $notes->error);
-            return $notes;
-        }
-
-        require_once($serviceFile);
-        if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-            $notes->status = "unavailable";
-            $notes->error = "CreatorService class was not loaded.";
-            $this->logAgent($contentUid, $agentCode, "InteractWithAgent", $notes->status, $prompt, "", $notes->error);
-            return $notes;
-        }
-
         try {
-            $creator = new \ai_agent_creator\CreatorService();
             $agentMessage = $this->agentMessageWithPayload($prompt, $payload);
-            $result = $creator->interactWithAgent(array(
+            $result = \AIAgent::Interact(array(
                 "agentCode" => $agentCode,
                 "message" => $agentMessage,
                 "appCode" => "davvag-viral-content-manager",
@@ -2313,19 +2298,8 @@ class ViralContentManagerService {
             return array();
         }
 
-        $serviceFile = TENANT_RESOURCE_LOCATION . "/apps/ai-agent-creator/services/creator-api/service.php";
-        if (!file_exists($serviceFile)) {
-            return array();
-        }
-
-        require_once($serviceFile);
-        if (!class_exists("\\ai_agent_creator\\CreatorService")) {
-            return array();
-        }
-
         try {
-            $creator = new \ai_agent_creator\CreatorService();
-            $result = $creator->getListAgents(null, null);
+            $result = \AIAgent::ListAgents();
             $agents = isset($result->agents) && is_array($result->agents) ? $result->agents : array();
             $safe = array();
             foreach ($agents as $agent) {

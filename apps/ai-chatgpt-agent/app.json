@@ -12,7 +12,7 @@
     "description": {
         "title": "AI ChatGPT Agent",
         "author": "Davvag",
-        "version": "0.2",
+        "version": "0.3",
         "icon": "ai-chatgpt-agent-icon.png"
     },
     "tags": [
@@ -42,7 +42,7 @@
         ],
         "workflows": [],
         "plugins": {
-            "local": [],
+            "local": ["AIAgent"],
             "global": ["auth","phpcache","sossdata"]
         },
         "php-extensions": [

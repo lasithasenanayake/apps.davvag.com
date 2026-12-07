@@ -54,3 +54,24 @@ Tokens are opaque authenticated/encrypted envelopes with tenant binding and expi
 Template previews use fictional variables, escaped content, sandboxed opaque-origin iframes, and restrictive CSP. URLs are HTTPS and domain-approved. There are no open pixels or click tracking by default. Provider bodies and content snapshots are encrypted; logs contain safe codes and IDs, not payloads. CSV exports are masked and protect spreadsheet formula prefixes.
 
 Run the bounded retention tooling and keep operational logs private. Sensitive snapshots have shorter retention than operational metadata. Suppression records use stable keyed identities and persist so archival cannot silently authorize recontact. Preserve the identity key during encryption-key rotation. See the operations guide for exact retention periods and backup/recovery steps.
+
+
+## Approved Events notifications returning to review
+
+Message approval and organizer verification are separate records. A policy export
+with approved moderation rows and an empty `consents` list has no verified
+organizer; the worker must continue holding those messages.
+
+In History, open the held notification and choose **Review organizer verification**.
+The Policy tab fills its owner profile ID. Record reviewed organizer evidence,
+check **Organizer identity and sending evidence verified**, leave **revoked**
+unchecked, and apply the audited action. Return to the same notification and
+choose **Recheck approved notification**. This queues the existing delivery for
+the next worker run; it does not create another email or reset quotas.
+
+Approval now remains `pending_review` with `organizer_verification_required`
+until that prerequisite is met, rather than briefly reporting `queued` and
+returning to review at dispatch. The detail response exposes policy flags only;
+private content, recipient contacts and invitation links remain protected.
+Existing approvals stored as `"1"` remain valid. Suppression, source/token checks,
+organizer revocation, expiry and dispatch quotas still apply.

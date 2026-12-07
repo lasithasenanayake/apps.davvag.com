@@ -64,7 +64,7 @@
     "description": {
         "title": "Travel Destinations",
         "author": "DAVVAG",
-        "version": "0.7.2",
+        "version": "0.7.3",
         "icon": "appicon.png"
     },
     "tags": [
@@ -142,8 +142,7 @@
     "dependencies": {
         "apps": [
 
-            "davvag-tools",
-            "ai-agent-creator"
+            "davvag-tools"
         ],
         "schemas": [
 
@@ -165,24 +164,26 @@
             "travel_destination_map_settings",
             "travel_destination_description_chunk",
             "travel_destination_weather_settings",
-            "travel_destination_ai_settings"
-            ,"travel_destination_route"
-            ,"travel_destination_list"
-            ,"travel_destination_list_item"
-            ,"travel_destination_visit"
-            ,"travel_destination_guide"
-            ,"travel_destination_guide_destination"
-            ,"travel_destination_availability"
-            ,"travel_destination_notification_preference"
-            ,"travel_destination_translation"
-            ,"travel_destination_collection"
-            ,"travel_destination_collection_item"
-            ,"travel_destination_trip"
-            ,"travel_destination_trip_item"
+            "travel_destination_ai_settings",
+            "travel_destination_route",
+            "travel_destination_list",
+            "travel_destination_list_item",
+            "travel_destination_visit",
+            "travel_destination_guide",
+            "travel_destination_guide_destination",
+            "travel_destination_availability",
+            "travel_destination_notification_preference",
+            "travel_destination_translation",
+            "travel_destination_collection",
+            "travel_destination_collection_item",
+            "travel_destination_trip",
+            "travel_destination_trip_item",
+            "ai_agent_billing_usage",
+            "ai_agent_error_log"
         ],
         "workflows": [],
         "plugins": {
-            "local": ["profile"],
+            "local": ["profile", "AIAgent"],
             "global": ["auth","phpcache","sossdata"]
         },
         "php-extensions": [

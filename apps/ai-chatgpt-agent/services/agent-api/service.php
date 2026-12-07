@@ -1,6 +1,8 @@
 <?php
 namespace ai_chatgpt_agent;
 
+require_once((defined("PLUGIN_PATH_LOCAL") ? PLUGIN_PATH_LOCAL : dirname(__DIR__, 4) . "/plugins") . "/AIAgent/AIAgent.php");
+
 if (defined("PLUGIN_PATH")) {
     if (file_exists(PLUGIN_PATH . "/sossdata/SOSSData.php")) {
         require_once(PLUGIN_PATH . "/sossdata/SOSSData.php");
@@ -119,40 +121,7 @@ class AgentService {
             return $this->fail("Message is required.");
         }
 
-        if (!function_exists("curl_init")) {
-            return $this->fail("PHP cURL is not enabled. Enable the curl extension before using the AI agent.");
-        }
-
-        $payload = array(
-            "model" => $config->model ? $config->model : $this->defaultModel,
-            "instructions" => $config->instructions ? $config->instructions : $this->defaultInstructions,
-            "input" => $this->buildInput($body, $message)
-        );
-
-        if (isset($config->temperature) && $config->temperature !== "") {
-            $payload["temperature"] = (float)$config->temperature;
-        }
-
-        if (isset($config->maxOutputTokens) && (int)$config->maxOutputTokens > 0) {
-            $payload["max_output_tokens"] = (int)$config->maxOutputTokens;
-        }
-
-        $apiResult = $this->callResponsesApi($config->apiKey, $payload);
-        if (!$apiResult->success) {
-            return $apiResult;
-        }
-
-        $reply = $this->extractReply($apiResult->response);
-        if ($reply === "") {
-            return $this->fail("OpenAI returned a response, but no text output was found.");
-        }
-
-        $out = $this->ok();
-        $out->reply = $reply;
-        $out->model = isset($apiResult->response->model) ? $apiResult->response->model : $payload["model"];
-        $out->responseId = isset($apiResult->response->id) ? $apiResult->response->id : "";
-        $out->usage = isset($apiResult->response->usage) ? $apiResult->response->usage : null;
-        return $out;
+        return \AIAgent::Chat($config, $this->buildInput($body, $message));
     }
 
     private function body($req) {
@@ -417,70 +386,6 @@ class AgentService {
         );
 
         return $input;
-    }
-
-    private function callResponsesApi($apiKey, $payload) {
-        $ch = curl_init("https://api.openai.com/v1/responses");
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-        curl_setopt($ch, CURLOPT_POST, true);
-        curl_setopt($ch, CURLOPT_HTTPHEADER, array(
-            "Content-Type: application/json",
-            "Authorization: Bearer " . $apiKey
-        ));
-        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
-
-        $raw = curl_exec($ch);
-        $curlError = curl_error($ch);
-        $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $ch = null;
-
-        if ($raw === false) {
-            return $this->fail("OpenAI request failed: " . $curlError);
-        }
-
-        $response = json_decode($raw);
-        if (!is_object($response)) {
-            return $this->fail("OpenAI returned a non-JSON response.");
-        }
-
-        if ($httpCode < 200 || $httpCode >= 300) {
-            $message = "OpenAI request failed with HTTP " . $httpCode . ".";
-            if (isset($response->error) && isset($response->error->message)) {
-                $message = $response->error->message;
-            }
-            return $this->fail($message);
-        }
-
-        $out = $this->ok();
-        $out->response = $response;
-        return $out;
-    }
-
-    private function extractReply($response) {
-        if (isset($response->output_text) && is_string($response->output_text)) {
-            return trim($response->output_text);
-        }
-
-        $chunks = array();
-        if (isset($response->output) && is_array($response->output)) {
-            foreach ($response->output as $item) {
-                if (!isset($item->content) || !is_array($item->content)) {
-                    continue;
-                }
-
-                foreach ($item->content as $content) {
-                    if (isset($content->type) && $content->type === "output_text" && isset($content->text)) {
-                        $chunks[] = $content->text;
-                    }
-                    if (isset($content->type) && $content->type === "refusal" && isset($content->refusal)) {
-                        $chunks[] = $content->refusal;
-                    }
-                }
-            }
-        }
-
-        return trim(implode("\n", $chunks));
     }
 
     private function stringValue($body, $key, $default) {

@@ -2,7 +2,7 @@
     "name": "api",
     "description": "Validated travel destination application services",
     "author": "DAVVAG",
-    "version": "0.7.0",
+    "version": "0.7.1",
     "resources": {
         "files": [
             {
@@ -32,6 +32,11 @@
                 "type": "php",
                 "plugin_location": "local",
                 "location": "/profile/profile.php"
+            },
+            {
+                "type": "php",
+                "plugin_location": "local",
+                "location": "/AIAgent/AIAgent.php"
             }
         ]
     },
