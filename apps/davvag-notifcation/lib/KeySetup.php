@@ -5,14 +5,24 @@ namespace davvag_notification;
 final class KeySetup {
     const LOCATOR='notification-runtime.json';
     private static function configDirectory(): string {return TENANT_RESOURCE_LOCATION.'/global/config';}
-    private static function readJson($file): array {
-        if(is_link($file)||!is_file($file)||filesize($file)>32768)Support::fail('invalid_private_key_configuration',503);
-        try{$v=json_decode(@file_get_contents($file),true,24,JSON_THROW_ON_ERROR);}catch(\Throwable $e){Support::fail('invalid_private_key_configuration',503);}
-        if(!is_array($v))Support::fail('invalid_private_key_configuration',503);return $v;
+    private static string $configurationIssue='';
+    private static function invalidConfiguration($issue): never {self::$configurationIssue=$issue;Support::fail('invalid_private_key_configuration',503);}
+    public static function configurationMessage(): string {
+        $issue=self::$configurationIssue;
+        if(str_contains($issue,'tenant'))return 'The saved notification keys belong to a different website tenant. In Setup, restore the original private key folder for this website.';
+        if(str_contains($issue,'unreadable'))return 'The server cannot read its saved notification key configuration. In Setup, select the existing private key folder and check the hosting account file permissions.';
+        return 'The saved notification key configuration is invalid. In Setup, restore the complete original private key folder or its backup. Keep the existing keys so saved SMTP settings and messages remain readable.';
+    }
+    private static function readJson($file,$kind='configuration'): array {
+        clearstatcache(true,$file);
+        if(is_link($file)||!is_file($file)||!is_readable($file))self::invalidConfiguration($kind.'_unreadable');
+        if(filesize($file)>32768)self::invalidConfiguration($kind.'_too_large');
+        try{$raw=file_get_contents($file);$raw=preg_replace('/^\xEF\xBB\xBF/','',$raw);$v=json_decode($raw,true,24,JSON_THROW_ON_ERROR);}catch(\Throwable $e){self::invalidConfiguration($kind.'_json_invalid');}
+        if(!is_array($v))self::invalidConfiguration($kind.'_structure_invalid');return $v;
     }
     public static function locator(): ?array {
-        $file=self::configDirectory().'/'.self::LOCATOR;if(!file_exists($file))return null;$v=self::readJson($file);
-        if(($v['version']??0)!==1||($v['tenant']??'')!==Support::tenant()||!preg_match('/^[a-f0-9]{32}$/D',$v['generation']??'')||!is_string($v['privateDirectory']??null)||!is_string($v['publicRoot']??null))Support::fail('invalid_private_key_configuration',503);
+        $file=self::configDirectory().'/'.self::LOCATOR;if(!file_exists($file))return null;$v=self::readJson($file,'locator');if(($v['tenant']??'')!==Support::tenant())self::invalidConfiguration('locator_tenant_mismatch');
+        if(($v['version']??0)!==1||($v['tenant']??'')!==Support::tenant()||!preg_match('/^[a-f0-9]{32}$/D',$v['generation']??'')||!is_string($v['privateDirectory']??null)||!is_string($v['publicRoot']??null))self::invalidConfiguration('structure_invalid');
         return $v;
     }
     private static function normal($path): string {$p=rtrim(str_replace('\\','/',$path),'/');return PHP_OS_FAMILY==='Windows'?strtolower($p):$p;}
@@ -46,12 +56,12 @@ final class KeySetup {
     }
     public static function ring(?array $locator=null): ?array {
         $locator=$locator??self::locator();if(!$locator)return null;$directory=self::directory($locator['privateDirectory']);
-        $v=self::readJson($directory.'/keyring.json');
-        if(($v['version']??0)!==1||($v['tenant']??'')!==Support::tenant()||!is_int($v['revision']??null)||$v['revision']<1||!is_array($v['old']??null)||count($v['old'])>5||!is_array($v['configuration']??null))Support::fail('invalid_private_key_configuration',503);
-        foreach(array_merge([$v['active']??''],$v['old']) as $name)if(!is_string($name)||!preg_match('/^encryption-[a-f0-9]{16}\.key$/D',$name))Support::fail('invalid_private_key_configuration',503);
-        if(!is_string($v['identity']??null)||!preg_match('/^identity-[a-f0-9]{16}\.key$/D',$v['identity'])||!is_array($v['operations']??null)||count($v['operations'])>10)Support::fail('invalid_private_key_configuration',503);
-        foreach($v['configuration'] as $name=>$value)if(!in_array($name,['publicUrl','adminOrigin','smtpHosts','linkHosts','metaVersions'],true)||!is_string($value)||strlen($value)>2000)Support::fail('invalid_private_key_configuration',503);
-        foreach($v['operations'] as $op)if(!is_array($op)||!is_string($op['id']??null)||!preg_match('/^[a-f0-9]{48}$/D',$op['id'])||!is_string($op['payloadHash']??null)||!preg_match('/^[a-f0-9]{64}$/D',$op['payloadHash']))Support::fail('invalid_private_key_configuration',503);
+        $v=self::readJson($directory.'/keyring.json','keyring');if(($v['tenant']??'')!==Support::tenant())self::invalidConfiguration('keyring_tenant_mismatch');
+        if(($v['version']??0)!==1||($v['tenant']??'')!==Support::tenant()||!is_int($v['revision']??null)||$v['revision']<1||!is_array($v['old']??null)||count($v['old'])>5||!is_array($v['configuration']??null))self::invalidConfiguration('structure_invalid');
+        foreach(array_merge([$v['active']??''],$v['old']) as $name)if(!is_string($name)||!preg_match('/^encryption-[a-f0-9]{16}\.key$/D',$name))self::invalidConfiguration('structure_invalid');
+        if(!is_string($v['identity']??null)||!preg_match('/^identity-[a-f0-9]{16}\.key$/D',$v['identity'])||!is_array($v['operations']??null)||count($v['operations'])>10)self::invalidConfiguration('structure_invalid');
+        foreach($v['configuration'] as $name=>$value)if(!in_array($name,['publicUrl','adminOrigin','smtpHosts','linkHosts','metaVersions'],true)||!is_string($value)||strlen($value)>2000)self::invalidConfiguration('structure_invalid');
+        foreach($v['operations'] as $op)if(!is_array($op)||!is_string($op['id']??null)||!preg_match('/^[a-f0-9]{48}$/D',$op['id'])||!is_string($op['payloadHash']??null)||!preg_match('/^[a-f0-9]{64}$/D',$op['payloadHash']))self::invalidConfiguration('structure_invalid');
         return $v;
     }
     public static function paths(): ?array {
@@ -63,9 +73,9 @@ final class KeySetup {
     }
     private static function writableAncestor($directory): bool {while(!file_exists($directory)){$next=dirname($directory);if($next===$directory)return false;$directory=$next;}return is_dir($directory)&&is_writable($directory);}
     public static function status(): array {
-        $out=['mode'=>'unconfigured','revision'=>'unconfigured','keysReady'=>false,'publicUrlReady'=>false,'ready'=>false,'canRotate'=>false,'oldKeyCount'=>0,'privateDirectory'=>'','configuration'=>['publicUrl'=>'','smtpHosts'=>'','linkHosts'=>'','metaVersions'=>''],'error'=>'','operation'=>Support::id(),'configurationWritable'=>is_writable(self::configDirectory())];
+        self::$configurationIssue='';$out=['mode'=>is_file(self::configDirectory().'/'.self::LOCATOR)?'managed':'unconfigured','revision'=>'unconfigured','keysReady'=>false,'publicUrlReady'=>false,'ready'=>false,'canRotate'=>false,'oldKeyCount'=>0,'privateDirectory'=>'','configuration'=>['publicUrl'=>'','smtpHosts'=>'','linkHosts'=>'','metaVersions'=>''],'error'=>'','operation'=>Support::id(),'configurationWritable'=>is_writable(self::configDirectory())];
         try{
-            $locator=self::locator();$out['mode']=$locator?'managed':(getenv('DAVVAG_NOTIFICATION_KEY_FILE')?'environment':'unconfigured');if($locator)$out['revision']=$locator['generation'].':unavailable';$ring=self::ring($locator);
+            $locator=self::locator();if($locator)$out['privateDirectory']=$locator['privateDirectory'];$out['mode']=$locator?'managed':(getenv('DAVVAG_NOTIFICATION_KEY_FILE')?'environment':'unconfigured');if($locator)$out['revision']=$locator['generation'].':unavailable';$ring=self::ring($locator);
             $out['privateDirectory']=$locator?self::directory($locator['privateDirectory']):self::suggestedDirectory();$out['folderWritable']=self::writableAncestor($out['privateDirectory']);
             if($ring){$out['revision']=$locator['generation'].':'.$ring['revision'];$out['oldKeyCount']=count($ring['old']);$out['updatedAt']=$ring['updatedAt']??0;}
             foreach(['publicUrl'=>'DAVVAG_NOTIFICATION_PUBLIC_URL','smtpHosts'=>'DAVVAG_NOTIFICATION_SMTP_HOSTS','linkHosts'=>'DAVVAG_NOTIFICATION_LINK_HOSTS','metaVersions'=>'DAVVAG_NOTIFICATION_META_VERSIONS'] as $name=>$env)$out['configuration'][$name]=self::configuration($name,$env);
@@ -73,6 +83,7 @@ final class KeySetup {
             try{Support::baseUrl();$out['publicUrlReady']=true;}catch(Fault $e){}
             $out['ready']=$out['keysReady']&&$out['publicUrlReady'];$out['canRotate']=$out['mode']==='managed'&&$out['keysReady']&&$out['oldKeyCount']<5;
         }catch(Fault $e){$out['error']=$e->reason;}
+        if($out['error']==='invalid_private_key_configuration'){$out['configurationIssue']=self::$configurationIssue;$out['message']=self::configurationMessage();}
         return $out;
     }
     /** Actual request origin is used only for authenticated administration, never as recipient link authority. */

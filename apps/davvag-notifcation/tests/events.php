@@ -32,7 +32,7 @@ class EventReviewResponse {public $error=null;public function SetError($error){$
     $reviewed=$admin->postReview(new EventReviewRequest($reviewInput),$response);
     check(!$response->error&&$reviewed['status']==='queued'&&$reviewed['policyReview']['organizerVerified'],'rechecking approved notification after verification queues the original delivery');
     $w=new Worker('event-fixture',new FakeAdapter());
-    $admin->postPolicyAction(new EventReviewRequest(['action'=>'organizer','owner'=>'event-owner','verified'=>true,'revoked'=>true,'reason'=>'fixture organizer verification revoked','csrf'=>$csrf]),$response);
+    $admin->postPolicyAction(new EventReviewRequest(['action'=>'organizer','owner'=>'event-owner','verified'=>false,'revoked'=>true,'reason'=>'fixture organizer verification revoked','csrf'=>$csrf]),$response);
     $before=FakeAdapter::$calls;check($w->process($w->claim())==='pending_review'&&FakeAdapter::$calls===$before&&Store::get('deliveries',$relay['id'])['lastCode']==='organizer_verification_required','worker holds an approved message with a specific reason if organizer verification is revoked');
     $admin->postPolicyAction(new EventReviewRequest(['action'=>'organizer','owner'=>'event-owner','verified'=>true,'revoked'=>false,'reason'=>'fixture renewed organizer evidence','csrf'=>$csrf]),$response);
     $reviewed=$admin->postReview(new EventReviewRequest($reviewInput),$response);check($reviewed['status']==='queued','renewed organizer verification permits rechecking the same original delivery');

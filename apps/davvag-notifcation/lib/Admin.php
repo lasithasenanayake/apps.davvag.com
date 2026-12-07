@@ -14,7 +14,7 @@ abstract class Service {
         header('Cache-Control: no-store, private');header('Referrer-Policy: no-referrer');header('X-Content-Type-Options: nosniff');
         try{if($admin)self::admin();if((int)($_SERVER['CONTENT_LENGTH']??0)>65536)Support::fail('body_too_large',413);$in=$mutation?$req->Body(true,65536):$req->Query();$in=json_decode(json_encode($in??[],JSON_THROW_ON_ERROR),true,32,JSON_THROW_ON_ERROR);if(!is_array($in))Support::fail('object_required');if($mutation){if(($_SERVER['REQUEST_METHOD']??'')!=='POST')Support::fail('post_required',405);if($setup)KeySetup::csrf($in);else self::csrf($in);}return Store::scope(fn()=>$fn($in));}
         catch(\LengthException $e){http_response_code(413);$res->SetError(['code'=>'body_too_large']);return null;}
-        catch(Fault $e){http_response_code($e->status);$res->SetError(['code'=>$e->reason]);return null;}
+        catch(Fault $e){http_response_code($e->status);$error=['code'=>$e->reason];if($e->reason==='invalid_private_key_configuration'){$error['message']=KeySetup::configurationMessage();$error['setupRequired']=true;}$res->SetError($error);return null;}
         catch(\Throwable $e){http_response_code(503);$res->SetError(['code'=>'notification_unavailable']);Support::log('service_failure');return null;}
     }
 }
@@ -57,6 +57,7 @@ final class AdminService extends Service {
                 if($action==='organizer'){$identity=Support::text($in['owner']??'',100,true);$id=hash('sha256','organizer|'.$identity);$purpose='organizer';}
                 else{$channel=Support::channel($in['channel']??'email');$identity=Policy::identity($channel,Support::contact($channel,$in['recipient']??''));Policy::gate($identity);$purpose=Support::code($in['purpose']??'');$id=Policy::consentId($identity,$purpose);}
                 $old=Store::get('consents',$id);$row=['id'=>$id,'identity'=>$identity,'purpose'=>$purpose,'verified'=>($in['verified']??false)===true,'revoked'=>($in['revoked']??false)===true,'evidence'=>$reason,'source'=>'admin_evidence_review','at'=>time(),'revision'=>($old['revision']??0)+1,'lastInteractionAt'=>0,'authorizedInteraction'=>false,'account'=>''];
+                if($action==='organizer'&&$row['verified']&&$row['revoked'])Support::fail('choose_one_organizer_status');
                 // Messaging windows may be established by the verified interaction importer, never a browser timestamp.
                 if($old)Store::cas('consents',$row,['revision'=>$old['revision']]);else Store::insert('consents',$row);
             }elseif($action==='clear-suppression'){$id=Support::text($in['id']??'',64,true);$old=Store::get('suppressions',$id);if(!$old)Support::fail('not_found',404);$c=Store::get('consents',Policy::consentId($old['identity'],$old['purpose']));if(empty($c['verified'])||!empty($c['revoked'])||$c['at']<=$old['createdAt'])Support::fail('new_verified_reconsent_required',409);Policy::gate($old['identity']);$old['active']=false;Store::change('suppressions',$old);}

@@ -135,3 +135,22 @@ To rotate managed encryption keys, back up the private folder, then use **Setup 
 For environment-only installations, pause/stop workers, freeze the original identity file, generate a new encryption key, update `DAVVAG_NOTIFICATION_KEY_FILE` and `DAVVAG_NOTIFICATION_OLD_KEY_FILES`, and restart every process consistently before migration. Adopting these keys in Setup avoids further manual environment changes.
 
 For rollback, pause dispatch and stop workers first. Restore compatible code and source/config backups together. Reconcile/drain shared queued, processing, review, and uncertain work before switching a gate back to legacy; the command refuses a blind rollback with active work. Relayed source jobs remain relayed and must not be reset to queued. Never run an old direct sender alongside the new worker, and never replay imported legacy sent history. Restore original template/config files only from the private backup; secrets are not exported by the console.
+
+
+## Private-key configuration errors in the console
+
+`invalid_private_key_configuration` is a site setup error, not an organizer policy
+failure. The console now opens Setup and identifies invalid JSON, an unreadable
+configuration or a tenant mismatch without showing key material. A malformed
+managed locator remains in recovery mode, so it does not look like a new site.
+
+Restore the original private folder for this website using **Use an existing
+private key folder**. If the website moved, select its current server path; if
+configuration files are damaged, restore their complete backup with the original
+keys. PHP must be able to read the folder. Do not replace the keys for encrypted
+SMTP settings or queued messages. This recovery is once per site, not per user.
+UTF-8 BOMs introduced by hosting editors are accepted, while tenant binding and
+key file validation remain enforced.
+
+Organizer exceptions use a single status choice; a record cannot be both verified
+and revoked. Saving contradictory organizer flags through the API is rejected.
