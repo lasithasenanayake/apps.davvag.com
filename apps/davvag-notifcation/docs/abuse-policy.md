@@ -2,7 +2,7 @@
 
 ## Policy at enqueue and submission
 
-Authorization, CSRF, and possession of an event link do not establish recipient consent. Events external sends require an authenticated source owner and administrator-recorded organizer verification. An organizer's `emailConsent` checkbox is recorded as an assertion. It does not become recipient-verified opt-in. Unverified organizers/recipients and risky message links enter review; approval does not bypass organizer verification, quotas, suppression, expiry, or dispatch guards.
+Events emails send automatically using the recipient permission recorded by their authenticated source owner. No administrator organizer-verification record, separate recipient-verification record, or per-message approval is required for email. New profiles use the same default. Admins can block a sender/profile in Policy, and the block is checked at enqueue and again immediately before submission. Existing organizer revocations and owner/event suspensions remain effective. Recipient opt-outs and explicit consent revocations remain effective. Other messaging channels keep their verified consent requirements. See [email policy](email-policy.md).
 
 Recipient consent records identify channel, purpose, scope, source/evidence reference, time, verification, and revocation. Audit records preserve changes. Signed Meta interactions establish conversation evidence, not blanket marketing permission. Browser clients cannot create their own authoritative priority, category, identity, consent, provider account, or sender address. Only sysadmin policy actions or verified provider events change protected evidence. Public routes only unsubscribe/report or verify provider events.
 
@@ -56,22 +56,6 @@ Template previews use fictional variables, escaped content, sandboxed opaque-ori
 Run the bounded retention tooling and keep operational logs private. Sensitive snapshots have shorter retention than operational metadata. Suppression records use stable keyed identities and persist so archival cannot silently authorize recontact. Preserve the identity key during encryption-key rotation. See the operations guide for exact retention periods and backup/recovery steps.
 
 
-## Approved Events notifications returning to review
+## Existing email review holds
 
-Message approval and organizer verification are separate records. A policy export
-with approved moderation rows and an empty `consents` list has no verified
-organizer; the worker must continue holding those messages.
-
-In History, open the held notification and choose **Review organizer verification**.
-The Policy tab fills its owner profile ID. Record reviewed organizer evidence,
-check **Organizer identity and sending evidence verified**, leave **revoked**
-unchecked, and apply the audited action. Return to the same notification and
-choose **Recheck approved notification**. This queues the existing delivery for
-the next worker run; it does not create another email or reset quotas.
-
-Approval now remains `pending_review` with `organizer_verification_required`
-until that prerequisite is met, rather than briefly reporting `queued` and
-returning to review at dispatch. The detail response exposes policy flags only;
-private content, recipient contacts and invitation links remain protected.
-Existing approvals stored as `"1"` remain valid. Suppression, source/token checks,
-organizer revocation, expiry and dispatch quotas still apply.
+The worker rechecks old Events email `pending_review` rows in bounded batches and queues eligible work with its original delivery ID. It rechecks the current event, token and recipient permission at the dispatch boundary. Blocked, cancelled, expired, uncertain, already-submitted and completed messages are not replayed. No individual approval is needed.

@@ -35,6 +35,22 @@ final class NotificationQueue {
             if(in_array($state,['suppressed','blocked'],true))Policy::release($row);Store::insert('deliveries',$row);Store::audit($c['owner'],'enqueue',$id,['state'=>$state,'consentEvidence'=>$c['consent'],'supersedes'=>$row['supersedes'],'resendAuthorizedBy'=>$row['resendAuthorizedBy']]);return ['id'=>$id,'status'=>$state];
         })));
     }
+    /** Upgrade old email review holds in bounded batches, retaining the original delivery IDs. */
+    public static function resumeEmailReviews($limit=50): int {
+        if(Settings::get()['paused'])return 0;$count=0;
+        $where=[Store::eq('sourceApp','davvag-events'),Store::eq('channel','email'),Store::eq('state','pending_review'),Store::eq('nextAttemptAt',time(),'<=')];
+        foreach(Store::rows('deliveries',$where,$limit,0,[['column'=>'nextAttemptAt','direction'=>'ASC'],['column'=>'id','direction'=>'ASC']]) as $row){
+            $count+=(int)Store::retry(fn()=>Store::tx(function()use($row){
+                Policy::globalGate();$d=Store::get('deliveries',$row['id']);if(!$d||$d['state']!=='pending_review')return false;
+                if($d['submissionAt']||$d['outcome']!=='not_submitted'){$d['nextAttemptAt']=time()+300;Store::change('deliveries',$d);return false;}
+                if($d['expiresAt']<=time())$state='expired';else{try{$state=Policy::evaluate($d,Support::decrypt($d['payload']));}catch(Fault $e){if($e->status>=500)throw $e;$state='blocked';}}
+                $d['state']=$state;$d['lastCode']=$state==='queued'?'automatic_email_policy':$state;$d['nextAttemptAt']=max(time(),(int)$d['scheduledAt']);$d['updatedAt']=time();
+                if(in_array($state,['blocked','suppressed','expired'],true))Policy::release($d);
+                if($state==='pending_review')$d['nextAttemptAt']=time()+300;
+                Store::change('deliveries',$d);Store::audit('worker','email_policy_recheck',$d['id'],['state'=>$state]);return $state==='queued';
+            }));
+        }return $count;
+    }
     public static function projection($row): array {return array_intersect_key($row,array_flip(['id','sourceApp','owner','sourceReference','recipientReference','purpose','channel','recipientMasked','template','templateVersion','state','outcome','createdAt','updatedAt','scheduledAt','expiresAt','nextAttemptAt','attempts','maxAttempts','providerAccount','providerMessageId','lastCode','priority','supersedes','resendAuthorizedBy']));}
     public static function cancel($id,$actor): array {
         return Store::tx(function()use($id,$actor){$d=Store::get('deliveries',$id);if(!$d)Support::fail('not_found',404);if(!in_array($d['state'],['queued','retry_wait','pending_review','blocked'],true)||$d['submissionAt'])Support::fail('cannot_cancel_submission',409);Policy::release($d);$d['state']='cancelled';$d['lastCode']='admin_cancelled';$d['updatedAt']=time();$d=Store::change('deliveries',$d);Store::audit($actor,'cancel',$id);return self::projection($d);});

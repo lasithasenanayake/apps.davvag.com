@@ -65,7 +65,7 @@ final class Worker {
     private function defer($claim,$code): string {return Store::tx(function()use($claim,$code){$d=self::owned($claim);$d['state']='retry_wait';$d['lastCode']=$code;$d['nextAttemptAt']=time()+random_int(30,75);$d['leaseToken']='';$d['leaseUntil']=0;Store::change('deliveries',$d,['leaseToken'=>$claim['leaseToken']]);return 'retry_wait';});}
     private function stop($claim,$state,$code): string {try{return Store::tx(function()use($claim,$state,$code){$d=self::owned($claim);$d['state']=$state;$d['lastCode']=$code;$d['leaseToken']='';$d['leaseUntil']=0;Policy::release($d);Store::change('deliveries',$d,['leaseToken'=>$claim['leaseToken']]);return $state;});}catch(Fault $e){if(in_array($e->reason,['lease_lost','conflict'],true))return 'lease_lost';throw $e;}}
     public function run($limit,$seconds): int {
-        $start=microtime(true);$n=0;$this->heartbeat('running');$this->reclaim();NotificationQueue::expire();NotificationQueue::suppressionSweep();Webhooks::reconcile(50);
+        $start=microtime(true);$n=0;$this->heartbeat('running');$this->reclaim();NotificationQueue::expire();NotificationQueue::suppressionSweep();NotificationQueue::resumeEmailReviews();Webhooks::reconcile(50);
         while($n<$limit&&microtime(true)-$start<$seconds){$claim=$this->claim();if(!$claim)break;$status=$this->process($claim);$n++;$this->heartbeat('running',$n);Support::log('job_processed',$claim['id'],$status);}
         $this->heartbeat('idle',$n);return $n;
     }

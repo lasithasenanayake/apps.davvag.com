@@ -86,7 +86,7 @@ Authentication mappings are restricted to the actual framework phpauth producer,
 ## Worker switch sequence
 
 1. Pause dispatch; stop every old Events/email worker and every shared notification worker. Back up and deploy engine, app, schemas, and source bridge together. Restart Apache/PHP to invalidate stale code. Web producers can continue recording transactional source outbox intents.
-2. Configure keys, trusted URL, provider setup, approved templates, organizer verification, consent evidence, and moderation. Run the check/installer and fake test suites. Keep dispatch paused.
+2. Configure keys, trusted URL, provider setup, approved templates, recipient permission and the sender/profile blocklist. Run the check/installer and fake test suites. Keep dispatch paused.
 3. Preview source import: `php bin/migrate.php events`. Running and uncertain source jobs are counted and left untouched. Old invitations without a secure contact/token snapshot require explicit owner review. Completed/sent records import only historical submission evidence, never a delivered claim or guessed recipient.
 4. Preview and apply `php bin/migrate.php rollout eventsMode queue --apply`. This is an operator-only filesystem gate, independent of database availability. Events email now always uses the shared queue plugin; this Events gate remains for compatibility with older deployments. The shared worker is still paused. With old workers stopped, run `php bin/migrate.php events --apply`. Transfers are idempotent; existing personal links are not re-rotated by relay retries.
 5. Use the HTTP cron endpoint for email relay/dispatch, or resume the newly deployed Events worker for its business jobs and email relay. It relays all invitation/greeting email through the framework SOSSNotifications plugin and never submits SMTP directly, independently of legacy Notify rollout. Confirm source jobs become relayed and carry shared durable IDs. No old binary/process may still run.
@@ -154,3 +154,6 @@ key file validation remain enforced.
 
 Organizer exceptions use a single status choice; a record cannot be both verified
 and revoked. Saving contradictory organizer flags through the API is rejected.
+
+
+Emails now use the automatic send policy described in [email policy](email-policy.md). Organizer verification and individual email approvals are not deployment steps. After code deployment, the next unpaused worker/cron run rechecks old Events email review holds automatically. Existing sender bans, recipient opt-outs, source guards, provider settings and dispatch pacing remain effective.

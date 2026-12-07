@@ -75,3 +75,22 @@ test('additional SVG illustrations are added as independent groups without repla
 test('typed scene rendering rejects property injection, cycles and missing gradient references',async t=>{
     const h=await mount(t),b=h.Art.blank(),n=h.Art.create('rect',b.canvas);b.nodes=[n];n.props.onload='bad()';assert.throws(()=>h.Art.render(b,true));delete n.props.onload;n.props.fill='url(https://untrusted.example)';assert.throws(()=>h.Art.compile(b));n.props.fill='url(#art-missing)';assert.throws(()=>h.Art.compile(b));n.tag='use';n.props={id:'art-loop',href:'#art-loop'};assert.throws(()=>h.Art.compile(b));assert.deepEqual(h.errors,[]);
 });
+
+
+test('fixed message boxes expose width, height and wrapping, and persist in saved templates',async t=>{
+    const h=await mount(t);h.m.artExample();const text=h.Art.flatten(h.d.templateForm.builder.nodes).find(r=>r.node.tag==='text').node;h.m.artSelect(text);h.m.artToggleTextBox(true);text.binding='message';h.d.templateForm.message='A blessed Christmas. '+('A long message with Sinhala සිංහල and new lines. '.repeat(8))+'\nA final line.';await settle();
+    function input(label){return [...h.document.querySelectorAll('label')].find(l=>l.textContent.startsWith(label)).querySelector('input');}
+    const width=input('Text box width'),height=input('Text box height');width.value='960.5';width.dispatchEvent(new h.w.Event('input',{bubbles:true}));height.value='220.25';height.dispatchEvent(new h.w.Event('input',{bubbles:true}));await settle();
+    assert.equal(text.textBox.width,960.5);assert.equal(text.textBox.height,220.25);let object=h.document.querySelector('.de-art-board foreignObject');assert.equal(object.getAttribute('width'),'960.5');assert.equal(object.getAttribute('height'),'220.25');assert.equal(object.firstElementChild.firstElementChild.style.whiteSpace,'pre-wrap');assert.match(object.textContent,/A final line/);
+    await h.m.saveTemplate();const payload=h.calls.find(c=>c.name==='SaveTemplate').input;assert.equal(h.Art.flatten(payload.builder.nodes).find(r=>r.node.id===text.id).node.textBox.width,960.5);const reopened=await mount(t,copy(h.d.templateForm));const saved=reopened.Art.flatten(reopened.d.templateForm.builder.nodes).find(r=>r.node.id===text.id).node;assert.equal(saved.textBox.height,220.25);
+    const message='<img src=x onerror=alert(1)> {{venue}} [media]\n'+('ContinuousText'.repeat(40));const document=h.w.DavvagEventCards.document(h.d.templateForm,{message},h.d.templateForm.design,true);assert.match(document,/foreignObject/);assert.match(document,/overflow-wrap:anywhere/);assert.match(document,/&lt;img/);assert(!document.includes('<img src=x'));assert(!document.includes('needs valid card HTML'));
+    h.m.artToggleTextBox(false);await settle();assert.equal(h.document.querySelector('.de-art-board foreignObject'),null);assert.deepEqual(h.errors,[]);assert.deepEqual(reopened.errors,[]);
+});
+
+test('text box resize changes wrapping dimensions without scaling the font, and SVG export imports safely',async t=>{
+    const h=await mount(t);h.m.startArtCanvas();h.d.templateForm.builder.nodes=[];h.m.artAdd('text');await settle();geometry(h);const text=h.d.templateForm.builder.nodes[0],before=copy(text.textBox),font=text.props['font-size'];
+    h.m.artResize({clientX:250,clientY:250,preventDefault(){},stopPropagation(){}});pointer(h,'pointermove',270,280);pointer(h,'pointerup',270,280);await settle();assert(text.textBox.width>before.width);assert(text.textBox.height>before.height);assert.equal(text.props['font-size'],font);assert.equal(text.motion.sx,1);assert.equal(text.motion.sy,1);
+    text.text='Literal <script> text and සිංහල';const markup=h.Art.render(h.d.templateForm.builder,false,{}),roundtrip=h.Art.parse(markup,'');const imported=h.Art.flatten(roundtrip.nodes).find(r=>r.node.tag==='text').node;assert.equal(imported.textBox.width,text.textBox.width);assert.equal(imported.textBox.height,text.textBox.height);assert.equal(imported.text,text.text);
+    for(const box of [{width:0},{height:-1},{wrap:'false'},{overflow:'scroll;position:fixed'}]){const bad=copy(h.d.templateForm.builder);bad.nodes[0].textBox=box;assert.throws(()=>h.Art.render(bad,true));}
+    assert.throws(()=>h.Art.parse(markup.replace('<div xmlns=','<script>alert(1)</script><div xmlns='),''));assert.deepEqual(h.errors,[]);
+});

@@ -2,7 +2,7 @@
 
 The app code is **davvag-notifcation**, including that spelling. It uses the existing DAVVAG services, SOSSData facade, tenant schemas, authentication, and Vue conventions. No separate application server or Redis service is required.
 
-Installation leaves rollout in legacy mode, dispatch paused, and providers disabled. Configure keys, approved senders, consent, callbacks, and worker scheduling before live use. Development and regression tests use fictional recipients and fake transports.
+Installation leaves rollout in legacy mode, dispatch paused, and providers disabled. Configure keys, SMTP, callbacks, and worker scheduling before live use. Emails send automatically unless the sender or recipient is blocked; organizer verification and per-message approval are not required. Development and regression tests use fictional recipients and fake transports.
 
 Open **DAVVAG Notifications → Setup** as a sysadmin to generate private key files, save the public HTTPS URL and approved SMTP hosts, rotate encryption keys, or restore a private folder after moving servers. Web and CLI processes for the same tenant discover this configuration automatically. PHP needs write access to a private folder outside the web root and to tenant `global/config`. See the operations guide for permissions and backups.
 
@@ -37,3 +37,6 @@ These tests create uniquely named test databases and temporary fixture tenants, 
 For DOM workflow tests, install the locked development dependency with `npm ci --ignore-scripts` in this app, then run `node tests/ui.test.cjs` from the framework root using its app-relative filename. Node 24 is used for the supplied jsdom lockfile. The harness listens only on `127.0.0.1:8127`, uses an isolated database, and never controls the user's browser.
 
 Services should import `plugins/notifications/notifications.php` and call `SOSSNotifications::QueueEmail` using a trusted producer. See framework `docs/16-service-email-queue.md` for the complete contract, transaction wrapper, and Events integration. Run `tests/common_plugin.php` for the isolated common-plugin checks.
+
+
+Use **Policy ? Email sending** to block or unblock an organizer/profile by ID, or use **History ? Inspect ? Manage sender / profile** to prefill the ID. See [email policy and sender blocks](docs/email-policy.md). Existing unsent Events emails in review are automatically rechecked by the next unpaused worker run, retaining their original IDs.

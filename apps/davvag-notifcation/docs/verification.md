@@ -63,3 +63,8 @@ Cron Run now accepts GET with `cronKey`, `limit`, and `maxSeconds` query paramet
 ## SMTP settings and test service controls
 
 The console suite covers labeled SMTP inputs, secure-port selection, encrypted provider save/password clearing, explicit approval of test inboxes, rejection of unapproved test recipients, durable queued test status, and refreshed submission evidence after the fake worker runs. It also verifies settings remain saveable after key re-encryption refreshes their revisions. No real SMTP connection or recipient delivery is performed by the suite.
+
+
+## Automatic email and sender blocklist verification
+
+118 MySQL/integration/provider checks passed with fake transports, including 100 new profiles without policy records, sender blocking after worker claim, block/unblock for Events and generic email producers, legacy ban compatibility, recipient revocation preservation, automatic recovery of old review holds by the worker, and exclusion of uncertain sends. The console passed 42 HTTP/DOM workflows, including block/unblock without JSON, SMTP configuration, cron authentication and encryption rotation. Three key-error/status workflows also passed. No live email transport was invoked.

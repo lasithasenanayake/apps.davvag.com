@@ -22,12 +22,32 @@ final class Policy {
     public static function suppressInside($identity,$purpose,$reason,$actor): void {
         self::gate($identity);$id=self::consentId($identity,$purpose);$old=Store::get('suppressions',$id);if($old&&!empty($old['active'])&&$old['reason']===$reason)return;$row=['id'=>$id,'identity'=>$identity,'purpose'=>$purpose,'active'=>true,'reason'=>$reason,'createdAt'=>time(),'revision'=>($old['revision']??0)+1];if($old)Store::cas('suppressions',$row,['revision'=>$old['revision']]);else Store::insert('suppressions',$row);Store::audit($actor,'suppress',$identity,['purpose'=>$purpose,'reason'=>$reason]);
     }
+    /** A missing sender record means allowed. Legacy explicit bans remain effective. */
+    public static function senderBlocked($owner): bool {
+        return !empty(Store::get('consents',hash('sha256','sender|'.$owner))['revoked'])
+            || !empty(Store::get('consents',hash('sha256','organizer|'.$owner))['revoked'])
+            || !empty(Store::get('moderation',hash('sha256','owner:'.$owner))['suspended']);
+    }
+    public static function senderDecision($owner,$blocked,$reason,$actor): void {
+        $owner=Support::text($owner,100,true);if(!is_bool($blocked))Support::fail('invalid_sender_status');
+        $id=hash('sha256','sender|'.$owner);$old=Store::get('consents',$id);
+        $row=['id'=>$id,'identity'=>$owner,'purpose'=>'sender','verified'=>false,'revoked'=>$blocked,'evidence'=>$reason,'source'=>'admin_sender_blocklist','at'=>time(),'revision'=>($old['revision']??0)+1,'lastInteractionAt'=>0,'authorizedInteraction'=>false,'account'=>''];
+        if($old)Store::cas('consents',$row,['revision'=>$old['revision']]);else Store::insert('consents',$row);
+        // Unblock explicitly clears older organizer/owner bans too; recipient and event bans stay intact.
+        if(!$blocked){$old=Store::get('consents',hash('sha256','organizer|'.$owner));if($old&&!empty($old['revoked'])){$old['revoked']=false;Store::change('consents',$old);}
+            $old=Store::get('moderation',hash('sha256','owner:'.$owner));if($old&&!empty($old['suspended'])){$old['suspended']=false;Store::change('moderation',$old);}}
+        Store::audit($actor,$blocked?'sender_blocked':'sender_unblocked',$owner,['reason'=>$reason]);
+    }
+    public static function senderBlocks($offset=0): array {
+        $rows=Store::rows('consents',[Store::eq('purpose','sender')],100,$offset);
+        return array_map(fn($r)=>['owner'=>$r['identity'],'blocked'=>self::senderBlocked($r['identity']),'reason'=>$r['evidence'],'at'=>(int)$r['at']],$rows);
+    }
     /** Operational policy flags only; never expose contacts, content or invitation links. */
     public static function reviewStatus($delivery): array {
-        $required=$delivery['sourceApp']==='davvag-events';
+        $required=$delivery['sourceApp']==='davvag-events'&&$delivery['channel']!=='email';
         $organizer=$required?Store::get('consents',hash('sha256','organizer|'.$delivery['owner'])):null;
         $decision=Store::get('moderation',$delivery['id']);
-        return ['organizerRequired'=>$required,'organizerVerified'=>$required&&!empty($organizer['verified'])&&empty($organizer['revoked']),'organizerRevoked'=>!empty($organizer['revoked']),'messageApproved'=>!empty($decision['approved'])];
+        return ['automaticEmail'=>$delivery['channel']==='email','senderBlocked'=>self::senderBlocked($delivery['owner']),'organizerRequired'=>$required,'organizerVerified'=>$required&&!empty($organizer['verified'])&&empty($organizer['revoked']),'organizerRevoked'=>!empty($organizer['revoked']),'messageApproved'=>!empty($decision['approved'])];
     }
     public static function reviewCode($delivery): string {
         $review=self::reviewStatus($delivery);
@@ -36,10 +56,13 @@ final class Policy {
     public static function evaluate($d,$snapshot,$dispatch=false): string {
         $s=Settings::get();$provider=$s['providers'][$d['channel']]??[];
         if(self::suppression($d['recipientHash'],$d['purpose']))return 'suppressed';
+        if(self::senderBlocked($d['owner']))return 'blocked';
         foreach(['owner:'.$d['owner'],'event:'.$d['sourceReference']] as $scope)if(Store::get('moderation',hash('sha256',$scope))['suspended']??false)return 'blocked';
         if($dispatch&&($s['paused']||empty($provider['enabled'])))return 'paused';
         if(!Templates::enabled($snapshot['template']))return 'blocked';
-        if($d['sourceApp']==='davvag-events'){
+        $decision=Store::get('moderation',$d['id']);if($decision&&empty($decision['approved']))return 'blocked';
+        if($d['sourceApp']==='davvag-events'&&$d['channel']==='email'){$consent=Store::get('consents',self::consentId($d['recipientHash'],$d['purpose']));if(!empty($consent['revoked']))return 'blocked';}
+        if($d['sourceApp']==='davvag-events'&&$d['channel']!=='email'){
             $organizer=Store::get('consents',hash('sha256','organizer|'.$d['owner']));if(empty($organizer['verified'])||!empty($organizer['revoked']))return 'pending_review';
             $consent=Store::get('consents',self::consentId($d['recipientHash'],$d['purpose']));$decision=Store::get('moderation',$d['id']);
             if((empty($consent['verified'])||!empty($consent['revoked']))&&empty($decision['approved']))return 'pending_review';

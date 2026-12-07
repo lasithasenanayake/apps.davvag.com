@@ -13,7 +13,7 @@ The schema loader now supports validated `indexes` declarations, installs them b
 | provider_events | Verified, encrypted provider payloads; durable deduplication primary key; pending/time and delivery/time indexes. |
 | templates | Immutable content versions, independent publication/disable state, declared placeholder schemas; template/channel/purpose/version index. |
 | settings | Encrypted tenant configuration, provider secrets, imported globals, and CAS revision. |
-| consents | Verified evidence, assertions' distinction, revocation, organizer verification, and signed interaction history projections. |
+| consents | Sender/profile blocklist decisions, recipient consent evidence/revocation, legacy organizer bans, and signed interaction history projections. |
 | suppressions | Tenant-scoped recipient/channel/purpose blocks, HMAC recipient identity, reason, and revision. |
 | counters | CAS quota, cooldown, backlog, policy gate, spend reservation, and provider circuit records. |
 | moderation | Per-delivery review and owner/event suspensions. |

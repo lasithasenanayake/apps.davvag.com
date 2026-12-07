@@ -46,3 +46,19 @@ The versioned library is stored only inside this app at `templates/library.json`
 No framework core, tenant registry or external schema files were changed for this update. Existing event records were not rewritten. Legacy published invitations without a template snapshot keep their previous header until the host saves and republishes a design.
 
 Checks: 26 PHP date/template/security/versioning checks, 13 JavaScript editor/preview checks, the existing identity/Retry checks, syntax/resource/descriptor checks and all 14 route templates (including the three editor steps) using installed Vue 2.0.3. Browser visual inspection was blocked: the browser connector was unavailable, and automatic approval review rejected inspecting the existing Edge window because it contained unrelated signed-in pages.
+
+
+## Fixed text boxes in the canvas editor
+
+Select a text or heading layer and enable **Fixed text box** in Layer properties. Set **Text box width** and **Text box height** in canvas pixels, then enable **Wrap text within box**. Bound content such as Event: message wraps using its actual invitation message, including explicit line breaks and long words. Dragging the resize handle changes the box dimensions without changing the font size; hold Shift to keep the box proportions.
+
+Choose **Clip to box** to keep excess text inside the fixed rectangle, or **Show overflow** to display text beyond it. Top, Middle and Bottom control vertical alignment. Increase the height or reduce the font size if clipping hides part of a message. Newly added headings and text have a fixed box; older imported and saved text stays unchanged until the option is enabled. Solid text colours and card fonts are supported; SVG gradient fills and strokes remain available on ordinary SVG text.
+
+Save the template to retain these settings. Existing published invitations use their saved template snapshot: select the saved template version in the event editor, save the event and publish it again to update its invitation link. Updating the reusable template alone does not rewrite a published invitation.
+
+
+## Invite cards and sharing
+
+The editor review step shows a short publish/share summary and **Your invites**. **Add invite** opens a popup; standalone greetings support a personal message for each recipient, and events use the existing guest/party form. Invites appear as searchable cards with their email status, **Private link**, **Send email** and an **Options** menu. Private links open in a popup with Copy link and WhatsApp sharing. Card previews also open in a popup.
+
+**Send all** opens a recipient review popup before queuing emails. It includes unsent invites with an email address and permission to email. Previously queued, submitted, sent, failed or uncertain sends are excluded from this bulk action; use the individual card and existing resend review for another message. Requests run sequentially and maintain the latest event revision. Partial failures appear on their invite cards, alongside a queued/failed summary. Queued means waiting for notification review/delivery, not delivered. No provider, consent or moderation policy changes are made by this UI update.
