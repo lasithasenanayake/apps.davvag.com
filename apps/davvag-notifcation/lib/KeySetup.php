@@ -9,7 +9,7 @@ final class KeySetup {
     private static function invalidConfiguration($issue): never {self::$configurationIssue=$issue;Support::fail('invalid_private_key_configuration',503);}
     public static function configurationMessage(): string {
         $issue=self::$configurationIssue;
-        if(str_contains($issue,'tenant'))return 'The saved notification keys belong to a different website tenant. In Setup, restore the original private key folder for this website.';
+        if(str_contains($issue,'tenant'))return 'The saved notification keys belong to a different website tenant. In Setup, start fresh for a new website copy, or restore this website\'s original private key folder.';
         if(str_contains($issue,'unreadable'))return 'The server cannot read its saved notification key configuration. In Setup, select the existing private key folder and check the hosting account file permissions.';
         return 'The saved notification key configuration is invalid. In Setup, restore the complete original private key folder or its backup. Keep the existing keys so saved SMTP settings and messages remain readable.';
     }
@@ -20,11 +20,12 @@ final class KeySetup {
         try{$raw=file_get_contents($file);$raw=preg_replace('/^\xEF\xBB\xBF/','',$raw);$v=json_decode($raw,true,24,JSON_THROW_ON_ERROR);}catch(\Throwable $e){self::invalidConfiguration($kind.'_json_invalid');}
         if(!is_array($v))self::invalidConfiguration($kind.'_structure_invalid');return $v;
     }
-    public static function locator(): ?array {
-        $file=self::configDirectory().'/'.self::LOCATOR;if(!file_exists($file))return null;$v=self::readJson($file,'locator');if(($v['tenant']??'')!==Support::tenant())self::invalidConfiguration('locator_tenant_mismatch');
-        if(($v['version']??0)!==1||($v['tenant']??'')!==Support::tenant()||!preg_match('/^[a-f0-9]{32}$/D',$v['generation']??'')||!is_string($v['privateDirectory']??null)||!is_string($v['publicRoot']??null))self::invalidConfiguration('structure_invalid');
+    private static function locatorRecord($sameTenant=true): ?array {
+        $file=self::configDirectory().'/'.self::LOCATOR;if(!file_exists($file))return null;$v=self::readJson($file,'locator');if($sameTenant&&($v['tenant']??'')!==Support::tenant())self::invalidConfiguration('locator_tenant_mismatch');
+        if(($v['version']??0)!==1||!is_string($v['tenant']??null)||$v['tenant']===''||strlen($v['tenant'])>254||!preg_match('/^[a-f0-9]{32}$/D',$v['generation']??'')||!is_string($v['privateDirectory']??null)||!is_string($v['publicRoot']??null))self::invalidConfiguration('structure_invalid');
         return $v;
     }
+    public static function locator(): ?array {return self::locatorRecord();}
     private static function normal($path): string {$p=rtrim(str_replace('\\','/',$path),'/');return PHP_OS_FAMILY==='Windows'?strtolower($p):$p;}
     private static function within($path,$root): bool {$a=self::normal($path);$b=self::normal($root);return $a===$b||str_starts_with($a,$b.'/');}
     public static function protectedRoots(): array {
@@ -83,6 +84,10 @@ final class KeySetup {
             try{Support::baseUrl();$out['publicUrlReady']=true;}catch(Fault $e){}
             $out['ready']=$out['keysReady']&&$out['publicUrlReady'];$out['canRotate']=$out['mode']==='managed'&&$out['keysReady']&&$out['oldKeyCount']<5;
         }catch(Fault $e){$out['error']=$e->reason;}
+        if(self::$configurationIssue==='locator_tenant_mismatch'){
+            try{$foreign=self::locatorRecord(false);$out['foreignSetup']=true;$out['savedTenant']=$foreign['tenant'];$out['tenant']=Support::tenant();$out['revision']='foreign:'.hash_file('sha256',self::configDirectory().'/'.self::LOCATOR);$out['privateDirectory']=self::suggestedDirectory();$out['folderWritable']=self::writableAncestor($out['privateDirectory']);}
+            catch(Fault $ignored){}
+        }
         if($out['error']==='invalid_private_key_configuration'){$out['configurationIssue']=self::$configurationIssue;$out['message']=self::configurationMessage();}
         return $out;
     }
@@ -119,13 +124,50 @@ final class KeySetup {
     private static function probe($keys): void {
         foreach(['settings'=>'content','templates'=>'content','deliveries'=>'payload','provider_events'=>'payload'] as $table=>$field){$row=Store::rows($table,[Store::eq($field,'','!=')],1)[0]??null;if($row)Support::decryptWithKeys($row[$field],$keys);}
     }
+    /** Explicit new-copy setup. Foreign key files are never opened or changed. */
+    private static function initializeCopiedWebsite($in,$actor,$current,$directory,$configuration,$operation,$payloadHash): array {
+        if(($in['freshInstallation']??false)!==true||($in['confirmTenant']??'')!==Support::tenant())Support::fail('confirm_new_website_setup',409);
+        if(!is_string($in['revision']??null)||!hash_equals($current['revision'],$in['revision']))Support::fail('key_setup_changed_refresh',409);
+        $foreign=self::locatorRecord(false);if(!$foreign||$foreign['tenant']===Support::tenant())Support::fail('copied_website_setup_required',409);
+        $pointer=self::configDirectory().'/'.self::LOCATOR;$original=file_get_contents($pointer);
+        $mask=umask(0077);try{if(!is_dir($directory)&&!@mkdir($directory,0700,true)&&!is_dir($directory))Support::fail('private_folder_not_writable',503);}finally{umask($mask);}
+        self::assertPrivate(realpath($directory)?:$directory);
+        if(PHP_OS_FAMILY!=='Windows'&&((fileperms($directory)&0022)!==0))Support::fail('private_folder_must_not_be_group_or_world_writable');
+        if(!is_writable($directory))Support::fail('private_folder_not_writable',503);
+        if(file_exists($directory.'/keyring.json'))Support::fail('existing_private_folder_use_restore',409);
+        $created=[];$archive=null;$pointerWritten=false;$archiveName='copied-notifications-'.$operation.'.ndjson';$archivePath=$directory.'/'.$archiveName;
+        try{
+            $active=self::keyFile($directory,'encryption',random_bytes(32));$created[]=$directory.'/'.$active;
+            $identity=self::keyFile($directory,'identity',random_bytes(32));$created[]=$directory.'/'.$identity;
+            $ring=['version'=>1,'tenant'=>Support::tenant(),'revision'=>1,'active'=>$active,'identity'=>$identity,'old'=>[],'configuration'=>$configuration,'updatedAt'=>time(),'operations'=>[['id'=>$operation,'payloadHash'=>$payloadHash,'actor'=>(string)$actor,'action'=>'initialize','at'=>time()]]];
+            $candidate=['version'=>1,'tenant'=>Support::tenant(),'generation'=>bin2hex(random_bytes(16)),'privateDirectory'=>$directory,'publicRoot'=>realpath($_SERVER['DOCUMENT_ROOT']??BASE_PATH)?:BASE_PATH,'identityKeyId'=>substr($identity,9,16)];
+            $mask=umask(0077);try{$archive=@fopen($archivePath,'xb');}finally{umask($mask);}if(!$archive)Support::fail('private_archive_not_writable',503);$created[]=$archivePath;
+            $bytes=0;$hash=hash_init('sha256');$write=function($record)use($archive,&$bytes,$hash){$line=Support::json($record)."\n";$bytes+=strlen($line);if($bytes>67108864)Support::fail('copied_notification_archive_limit',409);if(fwrite($archive,$line)!==strlen($line))Support::fail('private_file_write_failed',503);hash_update($hash,$line);};
+            $write(['type'=>'header','fromTenant'=>$foreign['tenant'],'tenant'=>Support::tenant(),'locator'=>$foreign,'actor'=>(string)$actor,'at'=>time()]);
+            $counts=Store::tx(function()use($actor,$operation,$write,$archive,&$hash,$archiveName,$foreign,$directory,$ring,$candidate,$pointer,&$pointerWritten,&$created){
+                Policy::globalGate();$counts=[];$total=0;
+                foreach(Store::TABLES as $table){$counts[$table]=0;do{$rows=Store::rows($table,[],500);foreach($rows as $row){if(++$total>10000)Support::fail('copied_notification_archive_limit',409);$write(['type'=>'record','table'=>$table,'record'=>$row]);Store::checked(\SOSSData::Delete(Store::ns($table),(object)['id'=>$row['id']]));$counts[$table]++;}}while(count($rows)===500);}
+                $digest=hash_final($hash);$footer=Support::json(['type'=>'footer','counts'=>$counts,'sha256'=>$digest])."\n";
+                if(fwrite($archive,$footer)!==strlen($footer)||!fflush($archive))Support::fail('private_file_write_failed',503);if(function_exists('fsync')&&!fsync($archive))Support::fail('private_file_write_failed',503);
+                $created[]=$directory.'/keyring.json';self::writeAtomic($directory.'/keyring.json',Support::json($ring));
+                self::writeAtomic($pointer,Support::json($candidate));$pointerWritten=true;
+                Store::audit($actor,'new_website_setup',$operation,['fromTenant'=>$foreign['tenant'],'archive'=>$archiveName,'archived'=>$counts,'paused'=>true]);return $counts;
+            });
+        }catch(\Throwable $error){
+            $restored=true;if($pointerWritten){try{self::writeAtomic($pointer,$original);}catch(\Throwable $restoreError){$restored=false;Support::log('fresh_setup_recovery_needed');}}
+            if(is_resource($archive))fclose($archive);$archive=null;
+            if($restored)foreach(array_reverse($created) as $file)if(is_file($file)&&!is_link($file))@unlink($file);
+            throw $error;
+        }finally{if(is_resource($archive))fclose($archive);}
+        $out=self::status();$out['freshInstallation']=true;$out['archivedRecords']=array_sum($counts);return $out;
+    }
     public static function mutate($action,$in,$actor): array {
         if(!in_array($action,['initialize','save','rotate','restore'],true))Support::fail('invalid_key_setup_action');
         $operation=Support::text($in['operation']??'',80,true);if(!preg_match('/^[a-f0-9]{48}$/D',$operation))Support::fail('invalid_setup_operation');
         $configuration=self::config($in,$action==='initialize');$configuration['adminOrigin']=self::requestOrigin();$directory=self::directory($in['privateDirectory']??'');$payloadHash=hash('sha256',Support::json([$action,$directory,$configuration]));$lockPath=self::configDirectory().'/.notification-setup.lock';
         if(is_link($lockPath))Support::fail('private_configuration_link_denied');$lock=@fopen($lockPath,'c');if(!$lock)Support::fail('tenant_configuration_folder_not_writable',503);
         try{if(!flock($lock,LOCK_EX|LOCK_NB))Support::fail('key_setup_busy',409);
-            $current=self::status();try{$locator=self::locator();$oldRing=self::ring($locator);}catch(Fault $e){if($action!=='restore')throw $e;$locator=null;$oldRing=null;}
+            $current=self::status();if($action==='initialize'&&!empty($current['foreignSetup']))return self::initializeCopiedWebsite($in,$actor,$current,$directory,$configuration,$operation,$payloadHash);try{$locator=self::locator();$oldRing=self::ring($locator);}catch(Fault $e){if($action!=='restore')throw $e;$locator=null;$oldRing=null;}
             foreach($oldRing['operations']??[] as $op)if(hash_equals($op['id'],$operation)){if(!hash_equals($op['payloadHash'],$payloadHash))Support::fail('setup_operation_payload_mismatch',409);return self::status();}
             if(!is_string($in['revision']??null)||!hash_equals($current['revision'],$in['revision']))Support::fail('key_setup_changed_refresh',409);
             if($locator&&$action!=='restore'&&self::normal($directory)!==self::normal($locator['privateDirectory']))Support::fail('use_restore_to_change_private_key_folder');
