@@ -62,3 +62,10 @@ Save the template to retain these settings. Existing published invitations use t
 The editor review step shows a short publish/share summary and **Your invites**. **Add invite** opens a popup; standalone greetings support a personal message for each recipient, and events use the existing guest/party form. Invites appear as searchable cards with their email status, **Private link**, **Send email** and an **Options** menu. Private links open in a popup with Copy link and WhatsApp sharing. Card previews also open in a popup.
 
 **Send all** opens a recipient review popup before queuing emails. It includes unsent invites with an email address and permission to email. Previously queued, submitted, sent, failed or uncertain sends are excluded from this bulk action; use the individual card and existing resend review for another message. Requests run sequentially and maintain the latest event revision. Partial failures appear on their invite cards, alongside a queued/failed summary. Queued means waiting for notification review/delivery, not delivered. No provider, consent or moderation policy changes are made by this UI update.
+
+
+## Stable personal invitation links
+
+**Private link**, sending email, and an explicitly authorized resend reuse the same active URL for each party or greeting recipient. Opening or copying a link does not revoke credentials, cancel queued mail, or invalidate a link already sent. The owner copy is encrypted using the shared Notifications keyring; normal event/guest/public projections do not expose it.
+
+Existing emailed URLs are recovered from their encrypted job snapshots where available. Older manual links with only a one-way hash remain valid when a reusable owner copy must be created. Only explicit **Revoke links**, recipient removal/contact-address changes, event cancellation, or natural expiry invalidate access. Revoked links are never silently revived. After revocation/expiry, requesting Private link creates a new stable URL. Already-invalidated email links need a new owner-authorized email or the current private link.

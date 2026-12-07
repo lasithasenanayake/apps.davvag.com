@@ -40,9 +40,9 @@ final class GreetingRecipients {
     public static function link(&$e,$id,$revokeOnly=false) {
         self::assertGreeting($e);self::index($e,$id);
         if(!$revokeOnly&&(!$e['published']||!in_array($e['status'],['published','closed'],true)))Support::fail('PUBLISH','Publish this greeting before creating recipient links.',409);
-        self::revoke($e,$id);if($revokeOnly)return ['revoked'=>true];
-        $secret=Domain::issue($e,'greeting',$id);
-        return ['url'=>Support::publicUrl($e['id'],$secret),'recipientId'=>$id];
+        if($revokeOnly){self::revoke($e,$id);return ['revoked'=>true];}
+        $link=Domain::invitationLink($e,'greeting',$id);
+        return ['url'=>$link['url'],'recipientId'=>$id,'reused'=>$link['reused']];
     }
     public static function invitation($e,$id) {
         $r=$e['greetingRecipients'][self::index($e,$id)];$d=OccasionRules::publicSnapshot($e);
@@ -54,8 +54,8 @@ final class GreetingRecipients {
         if(!$r['email']||!$r['emailConsent'])Support::fail('CONSENT','Add an email address and confirm permission to send this greeting.');
         $op=Support::text($in['operation']??'',80,true);$key='greeting-mail-'.$id.'-'.$op;
         foreach($e['jobs'] as $job)if($job['key']===$key)return ['queued'=>true,'jobId'=>$job['id']];
-        $resend=Jobs::resendDetails($e,'greeting_email',$id,$in);$link=self::link($e,$id);$token=$e['tokens'][array_key_last($e['tokens'])];
-        $payload=['url'=>$link['url'],'email'=>$r['email'],'name'=>$r['name'],'tokenHash'=>$token['hash'],'publishedRevision'=>$e['publishedRevision'],'resend'=>$resend];
+        $resend=Jobs::resendDetails($e,'greeting_email',$id,$in);$link=Domain::invitationLink($e,'greeting',$id);
+        $payload=['url'=>$link['url'],'email'=>$r['email'],'name'=>$r['name'],'tokenHash'=>$link['tokenHash'],'publishedRevision'=>$e['publishedRevision'],'resend'=>$resend];
         $job=Jobs::enqueue($e,'greeting_email',$id,$key,['delivery'=>Jobs::protectDelivery($payload)]);
         $e['greetingRecipients'][$i]['delivery']='queued';return ['queued'=>true,'jobId'=>$job];
     }

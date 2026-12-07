@@ -99,6 +99,41 @@ final class Domain {
     public static function issue(&$e,$scope,$reference,$expires=null) {
         $secret=Support::secret();$e['tokens'][]=['hash'=>hash('sha256',$secret),'scope'=>$scope,'reference'=>$reference,'expires'=>$expires??gmdate('Y-m-d\TH:i:s\Z',max(time()+86400,strtotime($e['draft']['end']?:'+30 days')+86400)),'revoked'=>false];return $secret;
     }
+    /** Reuse one protected invitation URL for sharing and email; never revoke during lookup. */
+    public static function invitationLink(&$e,$scope,$reference) {
+        if(!in_array($scope,['rsvp','greeting'],true))Support::fail('CREDENTIAL','Unsupported invitation scope.');
+        if(empty($e['published'])||!in_array($e['status'],['published','closed'],true))Support::fail('PUBLISH','Publish this invitation before sharing its private link.',409);
+        if($scope==='rsvp')self::partyIndex($e,$reference);else {GreetingRecipients::assertGreeting($e);GreetingRecipients::index($e,$reference);}
+        $active=[];foreach($e['tokens'] as $i=>$token)if($token['scope']===$scope&&$token['reference']===$reference&&!$token['revoked']&&$token['expires']>Support::now())$active[]=$i;
+        $active=array_reverse($active);
+        foreach($active as $i){$token=$e['tokens'][$i];if(empty($token['privateLink']))continue;
+            $payload=Jobs::deliveryPayload(['payload'=>['delivery'=>$token['privateLink']]]);$link=self::invitationPayload($e,$scope,$reference,$token,$payload);
+            if(!$link)Support::fail('CREDENTIAL','The saved private link is invalid. Revoke it explicitly before creating a replacement.',409);
+            return $link+['reused'=>true];
+        }
+        // Adopt pre-update emailed links from their encrypted snapshots, including already-sent email.
+        $type=$scope==='greeting'?'greeting_email':'email';
+        if($active)foreach(array_reverse($e['jobs']) as $job){if($job['type']!==$type||$job['reference']!==$reference||empty($job['payload']['delivery']))continue;
+            $payload=Jobs::deliveryPayload($job);foreach($active as $i){$token=$e['tokens'][$i];if(($payload['tokenHash']??'')!==$token['hash'])continue;
+                $link=self::invitationPayload($e,$scope,$reference,$token,$payload);if($link){self::rememberInvitation($e,$i,$scope,$reference,$link);return $link+['reused'=>true];}
+            }
+        }
+        // Old manual links had only a one-way hash. Keep them valid while saving a reusable URL.
+        $secret=self::issue($e,$scope,$reference);$i=array_key_last($e['tokens']);$token=$e['tokens'][$i];
+        $link=['url'=>Support::publicUrl($e['id'],$secret),'credential'=>$secret,'tokenHash'=>$token['hash'],'expires'=>$token['expires']];
+        self::rememberInvitation($e,$i,$scope,$reference,$link);return $link+['reused'=>false];
+    }
+    private static function rememberInvitation(&$e,$i,$scope,$reference,$link) {
+        $e['tokens'][$i]['privateLink']=Jobs::protectDelivery(['eventId'=>$e['id'],'scope'=>$scope,'reference'=>$reference,'url'=>$link['url'],'tokenHash'=>$link['tokenHash']]);
+    }
+    private static function invitationPayload($e,$scope,$reference,$token,$payload) {
+        foreach(['eventId'=>$e['id'],'scope'=>$scope,'reference'=>$reference] as $key=>$value)if(isset($payload[$key])&&$payload[$key]!==$value)return null;
+        $url=$payload['url']??null;if(!is_string($url))return null;$parts=parse_url($url);$fragment=$parts['fragment']??'';$pos=strpos($fragment,'?');
+        if(($parts['scheme']??'')!=='https'||empty($parts['host'])||isset($parts['user'])||$pos===false||substr($fragment,0,$pos)!=='/app/davvag-events/invitation')return null;
+        parse_str(substr($fragment,$pos+1),$query);$secret=$query['credential']??null;
+        if(($query['eventId']??null)!==$e['id']||!is_string($secret)||!preg_match('/^[A-Za-z0-9_-]{43}$/D',$secret)||!hash_equals($token['hash'],hash('sha256',$secret))||($payload['tokenHash']??'')!==$token['hash'])return null;
+        return ['url'=>$url,'credential'=>$secret,'tokenHash'=>$token['hash'],'expires'=>$token['expires']];
+    }
     public static function capability($e,$scope,$secret=null) {
         if(in_array($e['status'],['cancelled','archived'],true))Support::fail('EVENT_CLOSED','This event has been cancelled or archived.',410);
         $hash=$secret!==null?hash('sha256',Support::text($secret,200,true)):($_SESSION['davvag_events_caps'][$e['id']][$scope]['hash']??'');

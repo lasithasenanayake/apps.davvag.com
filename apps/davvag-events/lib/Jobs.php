@@ -26,8 +26,7 @@ final class Jobs {
         Domain::publicView($e);$op=Support::text($in['operation']??'',80,true);$key='invite-'.$p['id'].'-'.$op;
         foreach($e['jobs'] as $j)if($j['key']===$key)return ['queued'=>true,'jobId'=>$j['id']];
         $resend=self::resendDetails($e,'email',$p['id'],$in);
-        foreach($e['tokens'] as &$t)if($t['scope']==='rsvp'&&$t['reference']===$p['id'])$t['revoked']=true;unset($t);
-        $secret=Domain::issue($e,'rsvp',$p['id']);$payload=['url'=>Support::publicUrl($e['id'],$secret),'email'=>$p['email'],'name'=>$p['label'],'tokenHash'=>hash('sha256',$secret),'publishedRevision'=>$e['publishedRevision'],'resend'=>$resend];
+        $link=Domain::invitationLink($e,'rsvp',$p['id']);$payload=['url'=>$link['url'],'email'=>$p['email'],'name'=>$p['label'],'tokenHash'=>$link['tokenHash'],'publishedRevision'=>$e['publishedRevision'],'resend'=>$resend];
         $job=self::enqueue($e,'email',$p['id'],$key,['delivery'=>self::protectDelivery($payload)],Support::instant($in['runAt']??Support::now()));
         return ['queued'=>true,'jobId'=>$job];
     }
