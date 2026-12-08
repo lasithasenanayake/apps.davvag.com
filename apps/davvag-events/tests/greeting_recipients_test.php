@@ -3,7 +3,7 @@ ob_start();ini_set('session.save_path',sys_get_temp_dir());if(!session_start())t
 // Both applications run against a temporary tenant/keyring and an isolated database.
 foreach(['events','public','guests'] as $service){$to=TENANT_RESOURCE_LOCATION.'/apps/davvag-events/services/'.$service;mkdir($to,0700,true);copy(dirname(__DIR__).'/services/'.$service.'/service.php',$to.'/service.php');require_once $to.'/service.php';}
 $_SERVER['SCRIPT_NAME']='/davvag-core/components/index.php';$_SERVER['HTTP_HOST']='notifications.example.invalid';$_SERVER['HTTPS']='on';
-function eventsNamespaces(){return ['davvag_events_events','davvag_events_keys','davvag_events_limits','davvag_events_drive_connections'];}
+function eventsNamespaces(){return ['davvag_events_events','davvag_events_keys','davvag_events_limits','davvag_events_drive_connections','davvag_events_card_opens'];}
 function testConnection($select=true){return testDb($select);}
 function testStorage(){SOSSData::WithServiceNamespaces(eventsNamespaces(),fn()=>SOSSData::Transaction(eventsNamespaces(),function(){}));}
 function fixture(){return \davvag_events\Domain::create(['title'=>'Fictional event','contentType'=>'event','occasion'=>'wedding','timezone'=>'UTC','start'=>gmdate('Y-m-d\TH:i:s\Z',time()+3600),'end'=>gmdate('Y-m-d\TH:i:s\Z',time()+21600),'capacity'=>30,'privacy'=>'public'],'101');}

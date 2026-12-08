@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "1.10.2",
+  "version": "1.10.6",
   "resources": {
     "files": [
       {
@@ -16,7 +16,8 @@
       "davvag_events_events",
       "davvag_events_keys",
       "davvag_events_drive_connections",
-      "profile"
+      "profile",
+      "davvag_events_card_opens"
     ],
     "methods": {
       "Session": {

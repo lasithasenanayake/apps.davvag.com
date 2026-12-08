@@ -1,5 +1,7 @@
 # DAVVAG Events
 
+Version 1.10.6 adds recipient card-open reports and shared Notifications email statistics, recipient search, open filters and CSV export. Personal-link opens begin recording on installation, once per recipient/browser session every 30 minutes. Reports identify the link recipient or invitation party, not a verified person. Historical and anonymous opens and email inbox opens are unavailable. Sent reflects provider acceptance; delivered requires provider confirmation. Report access remains owner-only. Deploy the new `davvag_events_card_opens` tenant schema with the app; SOSSData creates its storage on first use. Card opens do not change the event edit revision. Run `tests/reports_test.php` and `node --test tests/reports-ui.test.cjs` for targeted regression checks.
+
 Version 1.10.0 adds [multiple greeting recipients](docs/greeting-recipients.md). Reopen a saved greeting to add people, inherit the published main message or write a custom message, preview/download their cards, and create personal sharing links or queue email.
 
 Version 1.8.0 adds an **advanced free canvas** to the dedicated template editor. Position, resize and rotate vector layers; style text and gradients; group, lock and reorder artwork; draw freehand; and import SVG cards with their CSS. **Peace & Light example** opens the supplied Christmas/Hanukkah card as editable vector artwork. HTML and SVG downloads preserve the design. See [advanced canvas](docs/advanced-canvas.md).

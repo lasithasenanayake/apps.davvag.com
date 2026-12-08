@@ -116,7 +116,7 @@
   "description": {
     "title": "DAVVAG Events",
     "author": "DAVVAG",
-    "version": "1.9.12",
+    "version": "1.10.6",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -184,7 +184,8 @@
     "apps": [
       "userapp",
       "davvag-cms-v7",
-      "davvag-credit-points"
+      "davvag-credit-points",
+      "davvag-notifcation"
     ],
     "schemas": [
       "profile",
@@ -192,7 +193,8 @@
       "davvag_events_events",
       "davvag_events_keys",
       "davvag_events_drive_connections",
-      "davvag_events_limits"
+      "davvag_events_limits",
+      "davvag_events_card_opens"
     ],
     "workflows": [],
     "plugins": {

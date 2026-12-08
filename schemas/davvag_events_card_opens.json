@@ -1,0 +1,66 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "description": "Personal invitation card opens, separate from event edit revisions",
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "isPrimary": true,
+        "maxLen": 64
+      }
+    },
+    {
+      "fieldName": "eventId",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 32
+      }
+    },
+    {
+      "fieldName": "scope",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 16
+      }
+    },
+    {
+      "fieldName": "reference",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 32
+      }
+    },
+    {
+      "fieldName": "firstAt",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 25
+      }
+    },
+    {
+      "fieldName": "lastAt",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 25
+      }
+    },
+    {
+      "fieldName": "count",
+      "dataType": "int",
+      "annotations": {
+        "default": 0
+      }
+    }
+  ],
+  "indexes": [
+    {
+      "name": "event_card_opens",
+      "columns": [
+        "eventId",
+        "id"
+      ]
+    }
+  ]
+}

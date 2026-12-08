@@ -1,6 +1,6 @@
 {
   "name": "public",
-  "version": "1.10.0",
+  "version": "1.10.6",
   "resources": {
     "files": [
       {
@@ -15,7 +15,8 @@
     "serviceNamespaces": [
       "davvag_events_events",
       "davvag_events_keys",
-      "davvag_events_limits"
+      "davvag_events_limits",
+      "davvag_events_card_opens"
     ],
     "methods": {
       "Exchange": {

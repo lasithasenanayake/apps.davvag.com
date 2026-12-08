@@ -67,6 +67,26 @@ final class EventsBridge {
         \davvag_events\Identity::authorize($event,$actor,'guests');
         return Store::scope(function()use($event,$offset){return array_map([NotificationQueue::class,'projection'],Store::rows('deliveries',[Store::eq('sourceApp','davvag-events'),Store::eq('owner',(string)$event['ownerProfile']),Store::eq('sourceReference',$event['id'])],50,$offset,[['column'=>'createdAt','direction'=>'DESC'],['column'=>'id','direction'=>'ASC']]));});
     }
+    /** Owner-scoped email evidence for Events reports; never expose encrypted snapshots. */
+    public static function ownerReport($event,$actor): array {
+        \davvag_events\Identity::authorize($event,$actor,'reports');
+        return Store::scope(function()use($event){
+            $jobs=[];foreach($event['jobs'] as $job)if(in_array($job['type'],['email','greeting_email'],true))$jobs[Support::digest($job['id'])]=$job['id'];
+            $result=[];$offset=0;
+            do{
+                $batch=Store::rows('deliveries',[Store::eq('tenant',Support::tenant()),Store::eq('sourceApp','davvag-events'),Store::eq('owner',(string)$event['ownerProfile']),Store::eq('sourceReference',$event['id']),Store::eq('channel','email')],500,$offset);
+                foreach($batch as $row){
+                    $item=NotificationQueue::projection($row);
+                    $item['sourceJobId']=$jobs[$row['operationHash']]??null;
+                    // Imported historical sends use a different operation hash.
+                    if(!$item['sourceJobId'])foreach($event['jobs'] as $job)if(($job['notificationId']??'')===$row['id']||$row['id']===hash('sha256',Support::tenant().'|davvag-events|legacy-history|'.$event['id'].'|'.$job['id'])){$item['sourceJobId']=$job['id'];break;}
+                    $result[]=$item;
+                }
+                $offset+=500;
+            }while(count($batch)===500);
+            return $result;
+        });
+    }
     public static function migrate($apply=false): array {
         require_once TENANT_RESOURCE_LOCATION.'/apps/davvag-events/lib/bootstrap.php';
         return \SOSSData::WithServiceNamespaces(['davvag_events_events','davvag_events_keys'],function()use($apply){$counts=['eligible'=>0,'relayed'=>0,'legacySubmitted'=>0,'legacyImported'=>0,'runningOrUncertain'=>0,'requiresReview'=>0,'invalid'=>0];$offset=0;
