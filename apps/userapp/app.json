@@ -52,7 +52,7 @@
   "description": {
     "title": "User App",
     "author": "Davvag",
-    "version": "0.6",
+    "version": "0.6.1",
     "icon": "appicon.png"
   },
   "tags": [

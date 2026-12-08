@@ -78,7 +78,18 @@
             editorStep: 'details', pickerDates: {start:'',end:'',rsvpDeadline:''}, timezones: [], templateForm: {id:null,version:0,name:'',thumbnail:'',occasion:'all',html:'',css:'',active:true,design:{accent:'#264b42',background:'#f4f9f6',font:'serif'}}, templateBuilderOpen:false, templateSearch:'', templateFilter:'all', previewWidth:'phone', pendingTemplate:null, wallet:{available:false,balance:null,owned:[]}, walletLoaded:false, designerCodes:['participation','greeting','media'], imageBusy:false,
             notificationRows: [], notificationOffset: null, screen: screen, eventId: eventId, publicScreen: publicScreen, loading: true, busy: false, error: '', notice: '', session: null,
             usedTemplates: [], events: [], nextOffset: null, event: null, form: {}, templates: [], partyForm: { names: '', email: '', whatsapp: '', group: '', vip: false, plusOnes: 0, emailConsent: false },
-            contentFilter:'all', access:null, pendingFeature:null, joinDetails:null, hostSearch:'', hostProfiles:[], occasions: [], adminSettings: null, customOccasions: [], newOccasion: '',
+            welcomeFeatures:[
+                {icon:'◇',title:'Create events',text:'Plan in-person or online occasions, from birthdays and weddings to business gatherings.'},
+                {icon:'♡',title:'Send personal greetings',text:'Create one beautiful greeting and add a personal message for each recipient.'},
+                {icon:'✦',title:'Design your invitations',text:'Choose a template or create your own card with images, colours, lettering and editable artwork.'},
+                {icon:'↗',title:'Invite your people',text:'Send email invitations, copy stable private links, or share a link through WhatsApp.'},
+                {icon:'✓',title:'Manage guests and RSVPs',text:'Keep guest lists, record responses and import guests from CSV or Excel.'},
+                {icon:'▦',title:'Arrange the seating',text:'Build table and row plans, group guests and give everyone a place.'},
+                {icon:'▤',title:'Offer tickets',text:'Manage free or paid admission and ticket options for your event.'},
+                {icon:'⌁',title:'Welcome guests at check-in',text:'Use QR codes, attendance records and seat lookup to make arrival easier.'},
+                {icon:'❀',title:'Collect memories',text:'Let guests leave wishes on a live memory wall and share photos or videos with connected storage.'},
+                {icon:'↗',title:'Keep track of your occasion',text:'See responses, attendance and delivery reports from your event workspace.'}
+            ],contentFilter:'all', access:null, pendingFeature:null, joinDetails:null, hostSearch:'', hostProfiles:[], occasions: [], adminSettings: null, customOccasions: [], newOccasion: '',
             systemFonts:[],fontBusy:false,pendingSystemFont:null,systemFontName:'',
             designerMode:'visual',selectedBlockId:'',dragBlockId:'',designHistory:[],designRedo:[],builderFields:builderFields,showCardPreview:false,
             artSelection:[],artZoom:0.4,artSnap:true,artTool:'select',artBounds:null,artDragging:false,artImportBusy:false,
@@ -100,6 +111,7 @@
         exports.vue = {
             data: data,
             computed: {
+                profileRequired:function(){return !!(data.session&&data.session.identityError&&data.session.identityError.code==='PROFILE_REQUIRED');},
                 inviteCards:inviteCards,
                 filteredInvites:function(){var q=data.inviteSearch.trim().toLowerCase();return inviteCards().filter(function(r){return !q||[r.name,r.email,inviteDeliveryLabel(r.delivery)].join(' ').toLowerCase().indexOf(q)>=0;});},
                 readyInvites:readyInvites,
@@ -176,7 +188,7 @@
                 addCardBlock:addCardBlock,selectCardBlock:function(b){data.selectedBlockId=b.id;},removeCardBlock:removeCardBlock,moveCardBlock:moveCardBlock,duplicateCardBlock:duplicateCardBlock,blockText:blockText,blockStyle:blockStyle,editBlockText:editBlockText,rememberDesign:rememberDesign,undoDesign:undoDesign,redoDesign:redoDesign,applyCardPreset:applyCardPreset,convertToVisual:convertToVisual,enterHtmlMode:enterHtmlMode,exportCard:exportCard,dragCardBlock:dragCardBlock,dropCardBlock:dropCardBlock,blockLabel:blockLabel,
                 saveGoogleSettings: function(){return saveAdminSettings('google');}, saveOccasions: function(){if(data.newOccasion.trim()&&!addOccasion())return Promise.resolve();return saveAdminSettings('occasions');}, addOccasion: addOccasion, occasionName: occasionName,
                 previewTemplate:previewTemplate, closeTemplatePreview:closeTemplatePreview, applyPreviewTemplate:applyPreviewTemplate, previewKeys:previewKeys, templateImage:templateImage, inspectTemplate:openTemplateEditor, newVisualTemplate:newVisualTemplate, buildVisualTemplate:buildVisualTemplate, updateDesignerCodes:updateDesignerCodes, uploadCardImage:uploadCardImage, clearCardImage:clearCardImage, templatePrice:templatePrice, isTemplateLocked:isTemplateLocked, unlockTemplate:unlockTemplate, useDesignerTemplate:useDesignerTemplate, scrollToActivity:scrollToActivity,
-                navigate: navigate, refresh: refresh, create: create, saveEvent: saveEvent, transition: transition, chooseTemplate: chooseTemplate, continueToDesign: continueToDesign, reviewInvitation: reviewInvitation, changeTimezone: changeTimezone, templateThumbnail: templateThumbnail, openTemplateEditor: openTemplateEditor, saveTemplate: saveTemplate,
+                beginAuth:beginAuth,navigate: navigate, refresh: refresh, create: create, saveEvent: saveEvent, transition: transition, chooseTemplate: chooseTemplate, continueToDesign: continueToDesign, reviewInvitation: reviewInvitation, changeTimezone: changeTimezone, templateThumbnail: templateThumbnail, openTemplateEditor: openTemplateEditor, saveTemplate: saveTemplate,
                 addAgenda: function () { data.form.agenda.push({ id: randomKey(), title: '', time: '', description: '' }); },
                 removeAgenda: function (i) { data.form.agenda.splice(i, 1); }, moveSection: moveSection,
                 toggleSection: function(name) { var a=data.form.design.sections, i=a.indexOf(name); if(i<0)a.push(name);else a.splice(i,1); },
@@ -199,7 +211,7 @@
             beforeDestroy: function () { disposed = true;if(artCleanup)artCleanup(); clearTimeout(timer); stopCamera();if(document.fonts&&document.fonts.delete)Object.keys(loadedFonts).forEach(function(k){document.fonts.delete(loadedFonts[k]);}); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
         exports.onReady = function () {
-        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.10.3";
+        var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.10.5";
         var link = document.getElementById(id);
         if (!link) {
             link = document.createElement("link"); link.id = id; link.rel = "stylesheet";
@@ -225,12 +237,13 @@
         function refresh() { return !publicScreen && (!data.session || !data.session.actor) ? bootstrap() : load(); }
         function bootstrap() {
             data.loading = true; data.error = '';
-            return call('events', 'Session').then(function (s) { data.session = s;data.access=s.hostAccess||null; data.templates = s.templates; data.systemFonts=s.fonts||[]; data.occasions=s.occasions||[{id:'wedding',label:'Wedding',active:true},{id:'birthday',label:'Birthday',active:true},{id:'business',label:'Business party',active:true},{id:'corporate',label:'Corporate gathering',active:true},{id:'ticketed',label:'Ticketed event',active:true}]; if (!publicScreen && !s.actor) { data.error = s.identityError ? s.identityError.message : 'Sign in to DAVVAG to manage events.'; data.loading = false; return; }
+            return call('events', 'Session').then(function (s) { data.session = s;data.access=s.hostAccess||null; data.templates = s.templates; data.systemFonts=s.fonts||[]; data.occasions=s.occasions||[{id:'wedding',label:'Wedding',active:true},{id:'birthday',label:'Birthday',active:true},{id:'business',label:'Business party',active:true},{id:'corporate',label:'Corporate gathering',active:true},{id:'ticketed',label:'Ticketed event',active:true}]; if (!publicScreen && !s.actor) { data.error = s.identityError&&s.identityError.code==='PROFILE_REQUIRED'?s.identityError.message:''; data.loading = false; return; }
                 if(screen==='template-editor')return loadWallet().then(load);if(!publicScreen&&['editor','template-designer'].indexOf(screen)>=0)loadWallet(); if (query.get('credential')) return exchange(query.get('credential')).then(load); return load();
             }).catch(function (e) { data.error = errorMessage(e); data.loading = false; });
             document.addEventListener('visibilitychange', visibility);
         }
         function visibility() { clearTimeout(timer); if (!document.hidden && (screen === 'wall' || screen === 'invitation')) pollWall(); }
+        function beginAuth(mode){var route=location.pathname+'#/app/davvag-events/';try{sessionStorage.setItem('davvag_events_auth_return',route);}catch(e){}location.hash='#/app/userapp/login'+(mode==='register'?'?mode=register':'');}
         function navigate(tab, id) { var targetId = typeof id === 'string' ? id : eventId; var tail = tab + (targetId ? '?eventId=' + encodeURIComponent(targetId) : ''); if (router && router.appNavigate) router.appNavigate('../' + tail); else location.hash = '#/app/davvag-events/' + tail; }
         function load() {
             data.loading = true; data.error = '';

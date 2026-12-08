@@ -160,3 +160,6 @@ See [occasion and feature access](docs/occasion-access.md) for the new workflows
 
 
 Private invitation links now remain the same when opened again, emailed or resent. See [stable personal invitation links](docs/invitation-templates.md#stable-personal-invitation-links). Revoke links explicitly when access should end.
+
+
+At `#/app/davvag-events/`, signed-out visitors see a welcome page describing events, greetings, invitations, guests, seating, tickets, check-in, memories and reports. **Create an account** opens the existing User App registration form directly. **Sign in** returns to the Events dashboard after authentication. Signed-in profiles see their own existing dashboard; public invitation links do not require registration. Deploy the accompanying User App login-form update and its descriptors with Events.

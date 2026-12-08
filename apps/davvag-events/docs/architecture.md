@@ -88,3 +88,12 @@ OccasionRules handles snapshot-specific type, admission, conditional readiness, 
 ## Greeting recipients (1.10.0)
 
 The existing event aggregate contains owner-only greetingRecipients. Personal links use independently revocable greeting capabilities, not event RSVP capabilities. Public snapshots substitute only the selected name/message and never include contact lists. Greeting email uses encrypted durable greeting_email jobs with consent/contact/token checks, idempotent queue operations and the existing ambiguous-delivery policy. See [greeting recipients](greeting-recipients.md).
+
+
+## Events welcome and account handoff
+
+The root/dashboard route calls the public Session service. An absent actor shows the welcome page and account calls to action without fetching ListEvents or other private resources. A valid server actor loads the existing private dashboard. A signed-in account missing a linked profile gets an explicit profile setup action, rather than a request to create another account. Failed session requests retain their retry error. Public invitation and activity routes keep their existing anonymous access.
+
+Events uses the existing User App login page with `mode=register` for direct registration. It stores a return route under `davvag_events_auth_return`; the login form accepts only the current origin/path and the exact Events root/dashboard hash. This route survives a logged-out LoginState failure and is consumed after a successful session refresh. Successful registration shows sign-in with an account-created message; it does not bypass authentication or host/profile access checks. Other User App and marketplace login flows remain available.
+
+Validation: eight welcome/account DOM workflows, the existing editor, invitation, greeting, private-workspace and account-return regressions (27 passing Node test entries, including 13 editor-flow checks), two Session/profile retry checks, and all 17 route templates compiled/rendered with Vue 2.0.3. No real account was registered and no messages were sent.

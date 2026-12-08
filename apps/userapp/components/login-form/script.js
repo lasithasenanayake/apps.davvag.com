@@ -1,5 +1,8 @@
 WEBDOCK.component().register(function(exports){
     var scope;
+    function eventsReturnRoute(){var route=sessionStorage.getItem('davvag_events_auth_return');if(!route)return null;try{var url=new URL(route,location.origin);return url.origin===location.origin&&url.pathname===location.pathname&&!url.search&&/^#\/app\/davvag-events\/(?:dashboard)?$/.test(url.hash)?url:null;}catch(e){return null;}}
+    function resumeEvents(){var route=eventsReturnRoute();if(!route)return false;sessionStorage.removeItem('davvag_events_auth_return');location.href=route.pathname+route.hash;return true;}
+    function showAuthForm(mode){$('#logreg-forms .form-reset').hide();$('#logreg-forms .form-signin')[mode==='register'?'hide':'show']();$('#logreg-forms .form-signup')[mode==='register'?'show':'hide']();$(mode==='register'?'#user-name':'#inputEmail').focus();}
     function resumeMarketplace(){var route=sessionStorage.getItem('lmp_signin_return');if(/^#\/app\/lesson-market-place\/(package\?slug=[a-z0-9-]+|my-enrolments)$/.test(route||'')){sessionStorage.removeItem('lmp_signin_return');location.href=location.pathname+route;return true;}return false;}
 
     function refreshSession(done){
@@ -100,6 +103,7 @@ WEBDOCK.component().register(function(exports){
         data :bindData,
         onReady: function(s){
             scope = s;
+            if(new URLSearchParams(location.hash.split('?')[1]||'').get('mode')==='register')showAuthForm('register');
             //scope.isBusy=true;
             pInstance = exports.getShellComponent("soss-routes");
             //routeData = pInstance.getInputData();
@@ -111,7 +115,7 @@ WEBDOCK.component().register(function(exports){
                     localStorage.loginData = JSON.stringify(result.result);
                     localStorage.profile = JSON.stringify(result.result.profile);
                     refreshSession(function(){
-                        if(resumeMarketplace())return;
+                        if(resumeEvents()||resumeMarketplace())return;
                         if(sessionStorage.redirecturl){
                             location.href=sessionStorage.redirecturl;
                         }else{
@@ -121,7 +125,7 @@ WEBDOCK.component().register(function(exports){
                 }
             }).error(function(result){
                 localStorage.clear();
-                var marketplaceReturn=sessionStorage.getItem('lmp_signin_return');sessionStorage.clear();if(marketplaceReturn)sessionStorage.setItem('lmp_signin_return',marketplaceReturn);
+                var marketplaceReturn=sessionStorage.getItem('lmp_signin_return'),eventsReturn=sessionStorage.getItem('davvag_events_auth_return');sessionStorage.clear();if(marketplaceReturn)sessionStorage.setItem('lmp_signin_return',marketplaceReturn);if(eventsReturn)sessionStorage.setItem('davvag_events_auth_return',eventsReturn);
                 //pInstance.appNavigate("/login");
             });
         }
@@ -152,8 +156,8 @@ WEBDOCK.component().register(function(exports){
                     if(result.result.error!=null){
                         bindData.submitErrors.push(result.result.message);
                     }else{
-                        handler = exports.getShellComponent("soss-routes");
-                        handler.appNavigate("..");
+                        if(eventsReturnRoute()){bindData.loginForm.email=bindData.signupForm.email||'';bindData.signupForm.password='';bindData.signupForm.confirmpassword='';showAuthForm('login');history.replaceState(null,'',location.pathname+location.search+'#/app/userapp/login');bindData.submitInfo.push('Account created. Sign in to open your Events dashboard.');}
+                        else {handler = exports.getShellComponent("soss-routes");handler.appNavigate("..");}
                     }
                     
                 }else {
@@ -203,7 +207,7 @@ WEBDOCK.component().register(function(exports){
                             if(cb){
                                 cb();
                             }else{
-                                if(resumeMarketplace())return;
+                                if(resumeEvents()||resumeMarketplace())return;
                                 if(sessionStorage.redirecturl){
                                     var redirect = sessionStorage.redirecturl;
                                     sessionStorage.removeItem("redirecturl");
