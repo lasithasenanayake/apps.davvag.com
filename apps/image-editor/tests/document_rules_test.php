@@ -46,6 +46,12 @@ check($normalized->pages[0]->elements[0]->properties->text === "Hello", "Markup 
 check(ImageEditorDocument::fontIds($normalized) === array(7), "Font references were not collected.");
 check(strlen(ImageEditorDocument::checksum($normalized)) === 64, "Checksum must be SHA-256.");
 
+$transparent = json_decode(json_encode($document));
+$transparent->pages[0]->background->color = "#7C3AED00";
+$transparentNormalized = ImageEditorDocument::normalize($transparent, $project);
+check($transparentNormalized->pages[0]->background->color === "#7c3aed00", "Transparent background must survive normalization.");
+check(ImageEditorDocument::normalize(json_decode(json_encode($transparentNormalized)), $project)->pages[0]->background->color === "#7c3aed00", "Transparent background must survive a save/reload round trip.");
+
 $multiPage = json_decode(json_encode($document));
 $multiPage->pages[] = (object) array(
     "pageUuid" => "page-0002",

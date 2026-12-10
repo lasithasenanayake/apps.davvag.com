@@ -521,9 +521,20 @@ function initializeImageEditorRuntime(exports) {
             var viewport = self.canvas.viewportTransform.slice();
             self.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
             self.canvas.discardActiveObject(); self.canvas.requestRenderAll();
-            var dataUrl = self.canvas.toDataURL({ format: format === 'jpg' ? 'jpeg' : format, multiplier: multiplier || 1, quality: quality || 0.92, enableRetinaScaling: false });
-            self.canvas.setViewportTransform(viewport); self.canvas.requestRenderAll();
-            return dataUrl;
+            try {
+                if (format === 'jpeg' || format === 'jpg') {
+                    // Composite behind all artwork so transparent pixels become white in JPEG.
+                    var output = self.canvas.toCanvasElement(multiplier || 1, { enableRetinaScaling: false });
+                    var context = output.getContext('2d');
+                    context.globalCompositeOperation = 'destination-over';
+                    context.fillStyle = '#ffffff';
+                    context.fillRect(0, 0, output.width, output.height);
+                    return output.toDataURL('image/jpeg', quality || 0.92);
+                }
+                return self.canvas.toDataURL({ format: format, multiplier: multiplier || 1, quality: quality || 0.92, enableRetinaScaling: false });
+            } finally {
+                self.canvas.setViewportTransform(viewport); self.canvas.requestRenderAll();
+            }
         });
     };
 

@@ -1,0 +1,55 @@
+﻿<!doctype html><html><head><meta charset="utf-8"></head><body>
+<canvas id="test"></canvas><pre id="result">RUNNING</pre>
+<script>window.WEBDOCK={component:function(){return {register:function(){}}}};</script>
+<script src="../components/editor-runtime/vendor/fabric-7.4.0.min.js"></script>
+<script src="../components/editor-runtime/script.js"></script>
+<script>
+(async function () {
+    function check(value, message) { if (!value) throw new Error(message); }
+    async function pixel(url, x, y, size) {
+        var image = new Image(); image.src = url; await image.decode();
+        check(image.width === size && image.height === size, 'Export dimensions');
+        var output = document.createElement('canvas'); output.width = image.width; output.height = image.height;
+        var ctx = output.getContext('2d'); ctx.drawImage(image, 0, 0);
+        return Array.from(ctx.getImageData(x,y,1,1).data);
+    }
+    try {
+        var adapter = window.DAVVAGImageEditorRuntime.create('test', {width:64,height:64});
+        adapter.setBackground('#7c3aed00');
+        adapter.addShape('rect', {x:24,y:24,width:16,height:16,fill:'#ff0000'});
+        var saved = adapter.serialize();
+        check(saved.pages[0].background.color === '#7c3aed00', 'Serialize alpha');
+        await adapter.load(JSON.parse(JSON.stringify(saved)));
+        check(adapter.background === '#7c3aed00', 'Reload alpha');
+        await adapter.addPage(true);
+        check(adapter.background === '#7c3aed00', 'Duplicate alpha');
+        adapter.setBackground('#112233');
+        await adapter.undo();
+        check(adapter.background === '#7c3aed00', 'Undo alpha');
+        await adapter.redo();
+        check(adapter.background === '#112233', 'Redo solid');
+        await adapter.switchPage(0);
+        check(adapter.background === '#7c3aed00', 'Switch alpha');
+        for (var format of ['png','webp']) {
+            var url = await adapter.exportDataUrl(format, 2, 1);
+            check((await pixel(url, 0, 0, 128))[3] === 0, format + ' transparent corner');
+            var red = await pixel(url, 48, 48, 128);
+            check(red[0] > 240 && red[1] < 15 && red[3] === 255, format + ' visible artwork');
+        }
+        var jpeg = await adapter.exportDataUrl('jpeg',2,1);
+        var white = await pixel(jpeg,0,0,128);
+        check(white[0] > 250 && white[1] > 250 && white[2] > 250 && white[3] === 255, 'JPEG white matte');
+        check(adapter.background === '#7c3aed00' && adapter.canvas.backgroundColor === '#7c3aed00', 'JPEG leaves design transparent');
+        adapter.canvas.setViewportTransform([1,0,0,1,12,9]);
+        var original = adapter.canvas.toDataURL;
+        adapter.canvas.toDataURL = function(){throw new Error('expected failure')};
+        try { await adapter.exportDataUrl('png',1,1); throw new Error('Expected export error'); }
+        catch(error) { check(error.message === 'expected failure', 'Propagate export failure'); }
+        adapter.canvas.toDataURL = original;
+        check(adapter.canvas.viewportTransform[4] === 12 && adapter.canvas.viewportTransform[5] === 9, 'Restore viewport after failure');
+        document.getElementById('result').textContent='PASS: real Fabric canvas save/reload, page duplication/switching, undo/redo, PNG/WebP alpha and artwork, JPEG white matte, 2x dimensions, export failure cleanup.';
+    } catch (error) { document.getElementById('result').textContent='FAIL: '+error.stack; }
+})();
+</script></body></html>
+
+

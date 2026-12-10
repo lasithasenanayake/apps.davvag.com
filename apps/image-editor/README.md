@@ -1,4 +1,4 @@
-# DAVVAG Image Editor
+﻿# DAVVAG Image Editor
 
 Version 0.2.0 starts Phase 2 while preserving the secure Phase 1 editor for
 thumbnails, posters, social graphics, and reusable tenant templates.
@@ -6,6 +6,11 @@ thumbnails, posters, social graphics, and reusable tenant templates.
 Version 0.2.1 keeps the templates compatible with the dock's Vue 2.0.3 runtime.
 It fixes the null multi-selection render error in the editor and restores the
 My Designs loading/empty/results branch so returned projects render correctly.
+
+Version 0.2.2 adds a per-page Transparent background checkbox under Tools.
+The editor shows a checkerboard behind transparent areas. Transparency is retained
+in saved revisions, undo/redo, duplicated pages, and PNG/WebP exports. JPEG exports
+composite transparent areas onto white.
 
 ## Phase 2 slice: pages and versions
 
@@ -55,5 +60,8 @@ C:\xampp\php\php.exe davvag-core\localhost\apps\image-editor\tests\document_rule
 node davvag-core\localhost\apps\image-editor\tests\workspace_render_test.js
 ```
 
+Open `tests/transparency_test.html` in a browser to check real Fabric canvas alpha, page/history round trips, PNG/WebP pixels, JPEG compositing, and export cleanup.
+
 The app's schema files are service-only. All reads and writes go through the app
 service and are authorized against the current DAVVAG profile.
+

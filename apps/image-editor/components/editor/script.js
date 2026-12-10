@@ -1,10 +1,10 @@
 WEBDOCK.component().register(function (exports) {
     var api, runtime, routes, adapter, autosaveTimer, changeVersion = 0, saveQueued = false;
-    var data = { project: {}, revisionId: null, ready: false, dirty: false, saving: false, saveState: 'Loading', error: '', selection: null, fonts: [], assets: [], uploading: false, zoom: 1, background: '#ffffff', pages: [], currentPage: 0, maxPages: 30, revisionOpen: false, revisionLoading: false, revisions: [], revisionLabel: '', restoringRevisionId: null, exportOpen: false, exporting: false, exportForm: { format: 'png', scale: 1, quality: 0.92 } };
+    var data = { project: {}, revisionId: null, ready: false, dirty: false, saving: false, saveState: 'Loading', error: '', selection: null, fonts: [], assets: [], uploading: false, zoom: 1, background: '#ffffff', transparentBackground: false, pages: [], currentPage: 0, maxPages: 30, revisionOpen: false, revisionLoading: false, revisions: [], revisionLabel: '', restoringRevisionId: null, exportOpen: false, exporting: false, exportForm: { format: 'png', scale: 1, quality: 0.92 } };
 
     exports.vue = {
         data: data,
-        methods: { goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
+        methods: { goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, toggleTransparentBackground: toggleTransparentBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
         onReady: init
     };
 
@@ -16,7 +16,6 @@ WEBDOCK.component().register(function (exports) {
         Promise.all([request(api.services.GetProject({ projectId: id })), request(api.services.ListFonts({ pageSize: 200 })), request(api.services.Capabilities())]).then(function (responses) {
             var payload = unwrap(responses[0]); data.project = payload.project; data.revisionId = payload.revisionId || null; data.fonts = unwrap(responses[1]).items || [];
             var capabilities = unwrap(responses[2]) || {}; data.maxPages = capabilities.limits && capabilities.limits.maxPages || 30;
-            data.background = payload.document.pages[0].background.color;
             return waitForCanvas(60).then(function () {
                 adapter = runtime.create('ie-design-canvas', { width: data.project.width_px, height: data.project.height_px, onChange: markDirty, onSelection: function (selection) { data.selection = selection; }, onPage: syncPageState });
                 return loadDocumentFonts(payload.document).then(function () { return adapter.load(payload.document); });
@@ -70,7 +69,9 @@ WEBDOCK.component().register(function (exports) {
     function syncPageState(state) {
         data.pages = state.pages || [];
         data.currentPage = Number(state.index) || 0;
-        data.background = state.background || '#ffffff';
+        var background = state.background || '#ffffff';
+        data.transparentBackground = background === 'transparent' || /^#[0-9a-f]{6}00$/i.test(background);
+        data.background = /^#[0-9a-f]{6}/i.test(background) ? background.slice(0, 7) : '#ffffff';
         data.selection = null;
     }
     function switchPage(index) {
@@ -130,7 +131,8 @@ WEBDOCK.component().register(function (exports) {
     function flipImage(axis) { var changes = {}; changes[axis] = !data.selection[axis]; adapter.updateSelected(changes); }
     function undo() { adapter.undo().then(function (changed) { if (changed) markDirty(); }); }
     function redo() { adapter.redo().then(function (changed) { if (changed) markDirty(); }); }
-    function changeBackground() { adapter.setBackground(data.background); }
+    function changeBackground() { if (adapter && data.ready) adapter.setBackground(data.background + (data.transparentBackground ? '00' : '')); }
+    function toggleTransparentBackground() { changeBackground(); }
     function applyZoom() { if (adapter) adapter.setZoom(data.zoom); }
     function changeZoom(delta) { data.zoom = Math.max(0.1, Math.min(2, data.zoom + delta)); applyZoom(); }
     function fitZoom() {

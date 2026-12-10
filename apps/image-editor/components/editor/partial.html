@@ -23,7 +23,8 @@
       <label class="ie-tool-btn ie-upload-label"><span>＋</span>Upload image<input type="file" accept="image/png,image/jpeg,image/webp" v-on:change="uploadImage" :disabled="uploading"></label>
       <button type="button" class="ie-tool-btn" v-on:click="goFonts"><span>Aa</span>Fonts</button>
       <hr>
-      <label class="ie-field">Background<input type="color" v-model="background" v-on:input="changeBackground"></label>
+      <label class="ie-field">Background<input type="color" v-model="background" v-on:input="changeBackground" :disabled="!ready||transparentBackground"></label>
+      <label class="ie-field ie-background-toggle"><input type="checkbox" v-model="transparentBackground" v-on:change="toggleTransparentBackground" :disabled="!ready">Transparent background</label>
     </aside>
 
     <main class="ie-stage-wrap">
@@ -82,6 +83,6 @@
   </div>
 
   <div class="ie-modal" v-if="exportOpen" role="dialog" aria-modal="true" aria-labelledby="ie-export-title">
-    <div class="ie-modal-card"><h2 id="ie-export-title">Export design</h2><label class="ie-field">Format<select v-model="exportForm.format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></label><label class="ie-field">Scale<select v-model.number="exportForm.scale"><option :value="1">1×</option><option :value="2">2×</option></select></label><label class="ie-field" v-if="exportForm.format!=='png'">Quality<input type="range" min="0.5" max="1" step="0.05" v-model.number="exportForm.quality"></label><div class="ie-modal-actions"><button class="ie-btn ie-btn-secondary" type="button" v-on:click="exportOpen=false">Cancel</button><button class="ie-btn ie-btn-primary" type="button" v-on:click="exportDesign" :disabled="exporting">{{exporting?'Exporting…':'Download'}}</button></div></div>
+    <div class="ie-modal-card"><h2 id="ie-export-title">Export design</h2><label class="ie-field">Format<select v-model="exportForm.format"><option value="png">PNG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></label><label class="ie-field">Scale<select v-model.number="exportForm.scale"><option :value="1">1×</option><option :value="2">2×</option></select></label><label class="ie-field" v-if="exportForm.format!=='png'">Quality<input type="range" min="0.5" max="1" step="0.05" v-model.number="exportForm.quality"></label><p class="ie-modal-copy" v-if="transparentBackground">{{exportForm.format==='jpeg'?'JPEG uses a white background. Choose PNG or WebP to keep transparency.':'The background will remain transparent.'}}</p><div class="ie-modal-actions"><button class="ie-btn ie-btn-secondary" type="button" v-on:click="exportOpen=false">Cancel</button><button class="ie-btn ie-btn-primary" type="button" v-on:click="exportDesign" :disabled="exporting">{{exporting?'Exporting…':'Download'}}</button></div></div>
   </div>
 </section>
