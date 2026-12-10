@@ -116,7 +116,7 @@
   "description": {
     "title": "DAVVAG Events",
     "author": "DAVVAG",
-    "version": "1.10.7",
+    "version": "1.10.8",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -185,7 +185,8 @@
       "userapp",
       "davvag-cms-v7",
       "davvag-credit-points",
-      "davvag-notifcation"
+      "davvag-notifcation",
+      "asset-library"
     ],
     "schemas": [
       "profile",

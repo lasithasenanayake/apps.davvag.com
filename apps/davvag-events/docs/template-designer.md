@@ -1,5 +1,7 @@
 # Visual HTML card designer (1.6.0)
 
+Version 1.10.8 adds **Choose from Asset Library** beside card image uploads and **Asset Library** in the advanced canvas. Browse/search the shared library, acquire a free image or explicitly purchase it with Davvag credits, then select it for your greeting. Covers, backgrounds, icons, thumbnails and canvas image layers are supported. The acquired original is optimized and embedded into the card, so recipients and standalone HTML downloads do not need an Asset Library login. SVG assets are rasterized for the embedded card image format; the original SVG stays in Asset Library. Image imports can be undone in the template designer.
+
 Version 1.8.0 adds a positioned vector canvas and the editable **Peace & Light** starter based on the supplied Christmas/Hanukkah greeting. Choose **Open advanced canvas**, import SVG/HTML with its CSS, or add an illustration to an existing composition. See [advanced canvas](advanced-canvas.md) for layer, drawing, typography, gradient and export controls.
 
 Version 1.7.0 adds shared system fonts and custom font uploads under **Card appearance**. The selected font is embedded in saved templates, invitations and HTML downloads. See [font uploads](fonts.md).

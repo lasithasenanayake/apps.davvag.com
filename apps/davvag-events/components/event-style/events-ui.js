@@ -70,13 +70,13 @@
     window.DavvagEventsUI = function (exports, screen) {
         var router, vm, timer, stream, detector, disposed = false, modalReturnFocus, planReturnFocus, templateReturnFocus, guestReturnFocus;
         var loadedFonts=Object.create(null),inviteReturnFocus=null,shareReturnFocus=null,inviteOperations=Object.create(null);
-        var artCleanup=null;
+        var artCleanup=null, libraryPicker=null;
         var publicScreen = ['invitation', 'wall', 'upload', 'tickets'].indexOf(screen) >= 0;
         var query = new URLSearchParams((location.hash.split('?')[1] || ''));
         var eventId = query.get('eventId') || '';
         var data = {
             editorStep: 'details', pickerDates: {start:'',end:'',rsvpDeadline:''}, timezones: [], templateForm: {id:null,version:0,name:'',thumbnail:'',occasion:'all',html:'',css:'',active:true,design:{accent:'#264b42',background:'#f4f9f6',font:'serif'}}, templateBuilderOpen:false, templateSearch:'', templateFilter:'all', previewWidth:'phone', pendingTemplate:null, wallet:{available:false,balance:null,owned:[]}, walletLoaded:false, designerCodes:['participation','greeting','media'], imageBusy:false,
-            notificationRows: [], notificationOffset: null, screen: screen, eventId: eventId, publicScreen: publicScreen, loading: true, busy: false, error: '', notice: '', session: null,
+            libraryLoading:false, notificationRows: [], notificationOffset: null, screen: screen, eventId: eventId, publicScreen: publicScreen, loading: true, busy: false, error: '', notice: '', session: null,
             usedTemplates: [], events: [], nextOffset: null, event: null, form: {}, templates: [], partyForm: { names: '', email: '', whatsapp: '', group: '', vip: false, plusOnes: 0, emailConsent: false },
             welcomeFeatures:[
                 {icon:'◇',title:'Create events',text:'Plan in-person or online occasions, from birthdays and weddings to business gatherings.'},
@@ -186,7 +186,7 @@
                 openGuest:openGuest,openGuestImport:openGuestImport,openGuestResponse:openGuestResponse,closeGuestModal:closeGuestModal,guestModalKeys:guestModalKeys,downloadGuestTemplate:downloadGuestTemplate,
                 changeContent:changeContent,changeAttendance:changeAttendance,changeAdmission:changeAdmission,featureAllowed:featureAllowed,showFeature:showFeature,closeFeature:closeFeature,confirmFeature:confirmFeature,featureKeys:featureKeys,refreshAccess:refreshAccess,saveAccess:function(){return saveAdminSettings('access');},searchHosts:searchHosts,saveHostTier:saveHostTier,joinEvent:joinEvent,downloadOccasion:downloadOccasion,
                 startArtCanvas:startArtCanvas,artExample:artExample,artAdd:artAdd,artSelect:artSelect,artPointerDown:artPointerDown,artResize:function(e){artTransformPointer(e,'resize');},artRotate:function(e){artTransformPointer(e,'rotate');},artSetProp:artSetProp,artToggleTextBox:artToggleTextBox,artRemove:artRemove,artDuplicate:artDuplicate,artOrder:artOrder,artGroup:artGroup,artUngroup:artUngroup,artAlign:artAlign,artSetPaint:artSetPaint,artSetGradient:artSetGradient,artGradientDirection:artGradientDirection,artValue:artValue,artImport:artImport,artAddImage:artAddImage,artFit:artFit,artRefresh:artRefresh,artPrepare:artPrepare,artKeys:artKeys,artExportSvg:artExportSvg,artToggle:artToggle,artExpandSymbol:artExpandSymbol,artDoubleClick:function(){var el=document.getElementById('de-art-text');if(el)el.focus();},
-                uploadCardFont:uploadCardFont,selectCardFont:selectCardFont,removeCardFont:removeCardFont,saveSystemFont:saveSystemFont,toggleSystemFont:toggleSystemFont,
+                chooseLibraryImage:chooseLibraryImage,uploadCardFont:uploadCardFont,selectCardFont:selectCardFont,removeCardFont:removeCardFont,saveSystemFont:saveSystemFont,toggleSystemFont:toggleSystemFont,
                 addCardBlock:addCardBlock,selectCardBlock:function(b){data.selectedBlockId=b.id;},removeCardBlock:removeCardBlock,moveCardBlock:moveCardBlock,duplicateCardBlock:duplicateCardBlock,blockText:blockText,blockStyle:blockStyle,editBlockText:editBlockText,rememberDesign:rememberDesign,undoDesign:undoDesign,redoDesign:redoDesign,applyCardPreset:applyCardPreset,convertToVisual:convertToVisual,enterHtmlMode:enterHtmlMode,exportCard:exportCard,dragCardBlock:dragCardBlock,dropCardBlock:dropCardBlock,blockLabel:blockLabel,
                 saveGoogleSettings: function(){return saveAdminSettings('google');}, saveOccasions: function(){if(data.newOccasion.trim()&&!addOccasion())return Promise.resolve();return saveAdminSettings('occasions');}, addOccasion: addOccasion, occasionName: occasionName,
                 previewTemplate:previewTemplate, closeTemplatePreview:closeTemplatePreview, applyPreviewTemplate:applyPreviewTemplate, previewKeys:previewKeys, templateImage:templateImage, inspectTemplate:openTemplateEditor, newVisualTemplate:newVisualTemplate, buildVisualTemplate:buildVisualTemplate, updateDesignerCodes:updateDesignerCodes, uploadCardImage:uploadCardImage, clearCardImage:clearCardImage, templatePrice:templatePrice, isTemplateLocked:isTemplateLocked, unlockTemplate:unlockTemplate, useDesignerTemplate:useDesignerTemplate, scrollToActivity:scrollToActivity,
@@ -210,7 +210,7 @@
             },
             watch:{'templateForm.design.customFont':function(f){registerFont(f).catch(function(e){data.error=errorMessage(e);});},'form.design.customFont':function(f){registerFont(f).catch(function(e){data.error=errorMessage(e);});}},
             onReady: function (app) { vm = app; router = exports.getShellComponent('soss-routes'); bootstrap(); },
-            beforeDestroy: function () { disposed = true;if(artCleanup)artCleanup(); clearTimeout(timer); stopCamera();if(document.fonts&&document.fonts.delete)Object.keys(loadedFonts).forEach(function(k){document.fonts.delete(loadedFonts[k]);}); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
+            beforeDestroy: function () { disposed = true;if(libraryPicker)libraryPicker.close(true);if(artCleanup)artCleanup(); clearTimeout(timer); stopCamera();if(document.fonts&&document.fonts.delete)Object.keys(loadedFonts).forEach(function(k){document.fonts.delete(loadedFonts[k]);}); document.removeEventListener('visibilitychange', visibility);document.removeEventListener('keydown',modalKeys);document.removeEventListener('keydown',planKeys); }
         };
         exports.onReady = function () {
         var id = "davvag-events-common-css", href = "components/davvag-events/event-style/file/events.css?v=1.10.5";
@@ -504,17 +504,78 @@
             }
             throw Error('Your browser could not prepare this image for the card. Try saving it as a new JPEG, PNG or WebP file.');
         }
+        function prepareCardImage(file){
+            return new Promise(function(resolve,reject){var reader=new FileReader();
+                reader.onerror=function(){reject(Error('The image could not be read. Choose another file.'));};
+                reader.onload=function(){var image=new Image();image.onerror=function(){reject(Error('The image could not be opened. Choose another valid image.'));};image.onload=function(){try{resolve(fitCardImage(image));}catch(e){reject(e);}};image.src=reader.result;};
+                reader.readAsDataURL(file);
+            });
+        }
         function uploadCardImage(event,target,key){
             var file=event.target.files&&event.target.files[0];event.target.value='';if(!file||data.imageBusy)return Promise.resolve();
             if(['image/jpeg','image/png','image/webp'].indexOf(file.type)<0||file.size>10000000){data.error='Choose a JPEG, PNG or WebP image under 10 MB.';return Promise.resolve();}
             data.imageBusy=true;data.error='';data.notice='';
-            return new Promise(function(resolve,reject){var reader=new FileReader();
-                reader.onerror=function(){reject(Error('The image could not be read. Choose another file.'));};
-                reader.onload=function(){var image=new Image();image.onerror=function(){reject(Error('The image could not be opened. Choose a valid JPEG, PNG or WebP file.'));};image.onload=function(){try{resolve(fitCardImage(image));}catch(e){reject(e);}};image.src=reader.result;};
-                reader.readAsDataURL(file);
-            }).then(function(value){if(disposed)return;setCardImage(target,key,value);data.notice='Image optimized and added. Your preview is up to date.';})
+            return prepareCardImage(file).then(function(value){if(disposed)return;setCardImage(target,key,value);data.notice='Image optimized and added. Your preview is up to date.';})
                 .catch(function(e){if(!disposed)data.error=errorMessage(e);})
                 .then(function(){data.imageBusy=false;});
+        }
+        function chooseLibraryImage(target,key){
+            if(disposed||data.imageBusy||data.libraryLoading||data.fontBusy||data.busy)return Promise.resolve();
+            // Keep the intended document/layer even if selection changes while the picker is open.
+            var form=target==='event'?data.form:data.templateForm, design=form.design, builder=form.builder;
+            data.libraryLoading=true;data.error='';
+            return new Promise(function(resolve,reject){
+                if(typeof exports.getAppComponent!=='function'){reject(Error('Asset Library is unavailable.'));return;}
+                exports.getAppComponent('asset-library','asset-picker',function(picker){
+                    if(disposed){resolve();return;}
+                    if(!picker||picker.error||typeof picker.open!=='function'){reject(Error('Asset Library is unavailable. Refresh the app and try again.'));return;}
+                    resolve(Promise.resolve().then(function(){return picker.open({title:'Choose an image for your card'},function(asset){
+                        if(disposed||data.imageBusy)return Promise.resolve();
+                        data.imageBusy=true;data.error='';data.notice='';
+                        return Promise.resolve().then(function(){
+                            var url=new URL(asset.downloadUrl,location.href);
+                            if(url.origin!==location.origin||url.username||url.password||!/\/components\/asset-library\/api\/service\/Download$/.test(url.pathname))throw Error('The library returned an invalid download link.');
+                            // Download the acquired original, never the watermarked public preview.
+                            return fetch(url.href,{credentials:'same-origin',redirect:'error'});
+                        }).then(function(response){
+                            if(!response.ok)throw Error('The library image could not be downloaded. Reopen Asset Library and try again.');
+                            var length=Number(response.headers.get('Content-Length')||0);
+                            if(length>20971520)throw Error('Choose a library image up to 20 MB.');
+                            return response.blob();
+                        }).then(function(blob){
+                            if(['image/png','image/jpeg','image/webp','image/svg+xml'].indexOf(blob.type)<0||blob.type!==asset.mimeType||!blob.size||blob.size>20971520)throw Error('Choose a valid SVG, PNG, JPEG or WebP library image up to 20 MB.');
+                            // SVG is decoded as an image and rasterized for the existing embedded card format.
+                            return prepareCardImage(blob);
+                        }).then(function(value){
+                            if(disposed)return;
+                            var current=target==='event'?data.form:data.templateForm;
+                            if(current!==form||current.design!==design||current.builder!==builder)throw Error('The card changed while the image was loading. Choose the image again.');
+                            if(target==='art'){
+                                var Art=window.DavvagCardArt;
+                                if(!builder||builder.version!==2)throw Error('Open the advanced canvas before adding this image.');
+                                var candidate=clone(builder),node;
+                                if(key){
+                                    var row=artRows(false).filter(function(r){return r.node.id===key;})[0];
+                                    if(!row||row.node.tag!=='image'||artLocked(row.node))throw Error('Select an unlocked image layer and try again.');
+                                    node=Art.flatten(candidate.nodes).filter(function(r){return r.node.id===key;})[0].node;
+                                }else{node=Art.create('image',builder.canvas,design.accent);candidate.nodes.push(node);}
+                                node.props.href=value;node.label=String(asset.title||'Library image').slice(0,80);
+                                Art.normalise(candidate); // Check the combined card budget before making any change.
+                                rememberDesign();
+                                if(key){row.node.props=Object.assign({},row.node.props,{href:value});artRefresh();}
+                                else{builder.nodes.push(node);artSelect(node);}
+                            }else{
+                                if(['cover','backgroundImage','iconImage'].indexOf(key)<0&&!(target==='template'&&key==='thumbnail'))throw Error('Choose a card image field.');
+                                if(target==='template')rememberDesign();
+                                setCardImage(target,key,value);
+                            }
+                            data.notice='Library image added to your card.'+(asset.mimeType==='image/svg+xml'?' SVG was converted to an embedded image.':'');
+                        }).catch(function(e){if(!disposed)data.error=errorMessage(e);}).then(function(){data.imageBusy=false;});
+                    });}));
+                });
+            }).then(function(handle){if(disposed){if(handle)handle.close(true);}else libraryPicker=handle;})
+                .catch(function(e){if(!disposed)data.error=errorMessage(e);})
+                .then(function(){data.libraryLoading=false;});
         }
         function scrollToActivity(name){var el=document.getElementById('de-activity-'+name);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});var heading=el.querySelector('h2');if(heading){heading.setAttribute('tabindex','-1');heading.focus({preventScroll:true});}}}
         function canSendInvites(){return !!(data.event&&data.event.publishedRevision&&['published','closed'].indexOf(data.event.status)>=0);}
