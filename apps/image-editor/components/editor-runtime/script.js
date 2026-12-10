@@ -538,6 +538,35 @@ function initializeImageEditorRuntime(exports) {
         });
     };
 
+    EditorAdapter.prototype.exportSVG = function () {
+        var self = this;
+        return document.fonts.ready.then(function () {
+            var viewport = self.canvas.viewportTransform.slice(), source;
+            self.canvas.setViewportTransform([1, 0, 0, 1, 0, 0]);
+            self.canvas.discardActiveObject();
+            try { source = self.canvas.toSVG(); }
+            finally { self.canvas.setViewportTransform(viewport); self.canvas.requestRenderAll(); }
+            // Export a standalone image. Protected editor URLs must never escape into a published SVG.
+            source = source.replace(/<!DOCTYPE[^>]*>/gi, '');
+            var dom = new DOMParser().parseFromString(source, 'image/svg+xml');
+            if (dom.querySelector('parsererror')) throw new Error('SVG export could not be generated.');
+            var jobs = Array.prototype.map.call(dom.querySelectorAll('image'), function (image) {
+                var href = image.getAttribute('href') || image.getAttributeNS('http://www.w3.org/1999/xlink', 'href');
+                if (!href || /^data:image\/(png|jpeg|webp);base64,/i.test(href)) return Promise.resolve();
+                var url = new URL(href, document.baseURI);
+                if (url.origin !== location.origin) throw new Error('SVG export cannot embed an external image.');
+                return fetch(url.href, { credentials: 'same-origin' }).then(function (response) {
+                    if (!response.ok) throw new Error('An image could not be embedded in the SVG.');
+                    return response.blob();
+                }).then(function (blob) {
+                    if (!/^image\/(png|jpeg|webp)$/.test(blob.type)) throw new Error('An SVG image resource is unavailable.');
+                    return new Promise(function (resolve, reject) { var reader = new FileReader(); reader.onload = function () { image.removeAttributeNS('http://www.w3.org/1999/xlink', 'href'); image.setAttribute('href', reader.result); resolve(); }; reader.onerror = reject; reader.readAsDataURL(blob); });
+                });
+            });
+            return Promise.all(jobs).then(function () { return new XMLSerializer().serializeToString(dom.documentElement); });
+        });
+    };
+
     EditorAdapter.prototype.setZoom = function (value) {
         this.zoom = Math.max(0.1, Math.min(3, Number(value) || 1));
         this.applyDisplaySize();

@@ -1,0 +1,110 @@
+<section class="al-app" v-on:keydown="popup ? null : keydown($event)">
+  <div class="al-alert al-error" v-if="error" role="alert">{{error}}</div>
+  <div class="al-alert al-success" v-if="notice" role="status">{{notice}}</div>
+
+  <template v-if="!settingsOpen">
+    <div class="al-hero" v-if="!popup">
+      <div class="al-eyebrow"><span></span> MADE TO BE PART OF SOMETHING</div>
+      <h1>A little inspiration.<br><em>A world of possibilities.</em></h1>
+      <p>Discover SVGs, images and creative essentials. Find your next starting point,<br class="al-desktop-break"> or share something of your own.</p>
+      <a class="al-text-link" href="#/app/image-editor/">Create artwork in Image Editor <span aria-hidden="true">↗</span></a>
+      <div class="al-hero-art" aria-hidden="true"><div class="al-art-card al-art-one"><div class="al-orbit"></div><small>MAKE SOMETHING</small></div><div class="al-art-card al-art-two"><i></i><i></i><i></i><small>beautiful.</small></div><span class="al-art-spark">✳</span></div>
+    </div>
+    <nav class="al-tabs" aria-label="Asset collections">
+      <button type="button" :class="{active:scope==='browse'}" :aria-pressed="scope==='browse'" v-on:click="navigate('browse')">Explore</button>
+      <button type="button" :class="{active:scope==='mine'}" :aria-pressed="scope==='mine'" v-on:click="navigate('mine')">My uploads</button>
+      <button type="button" :class="{active:scope==='acquired'}" :aria-pressed="scope==='acquired'" v-on:click="navigate('acquired')">My collection</button>
+      <button class="al-settings-link" type="button" v-if="actor.admin && !popup" v-on:click="openSettings">Storage &amp; earnings</button>
+    </nav>
+    <form class="al-search-row" v-on:submit.prevent="load">
+      <label class="al-search"><span aria-hidden="true">⌕</span><input type="search" v-model="search" placeholder="Search images, SVGs, tags and ideas…" aria-label="Search assets"><button type="submit" class="al-search-submit" :disabled="loading">Search <span aria-hidden="true">→</span></button></label>
+      <label class="al-filter"><span>Format</span><select v-model="format" v-on:change="load"><option value="">All formats</option><option value="svg">SVG</option><option value="png">PNG</option><option value="jpg">JPEG</option><option value="webp">WebP</option></select></label>
+      <label class="al-filter"><span>Price</span><select v-model="pricing" v-on:change="load"><option value="">All assets</option><option value="free">Free</option><option value="paid">Credits</option></select></label>
+    </form>
+    <div class="al-category-row"><button type="button" :class="{active:!category}" :aria-pressed="!category" v-on:click="category='';load()">All categories</button><button type="button" v-for="name in categories" :key="name" :class="{active:category===name}" :aria-pressed="category===name" v-on:click="category=name;load()">{{name}}</button></div>
+    <div class="al-section-title"><div><h2>{{scope==='mine'?'Made by you':scope==='acquired'?'Your creative collection':search?'Search results':'Find your next favorite'}}</h2><p>{{scope==='mine'?'Manage your listings and share your work.':scope==='acquired'?'Your acquired assets, ready when inspiration strikes.':'A fresh perspective for every project.'}}</p></div><div class="al-section-actions"><span class="al-result-note" aria-live="polite">{{loading?'Loading…':items.length+(hasMore?'+':'')+' assets'}}</span><button class="al-button al-primary" type="button" v-if="items.length" v-on:click="openUpload" :disabled="!ready || busy">Publish an asset <span aria-hidden="true">＋</span></button></div></div>
+    <div class="al-grid" v-if="items.length" :aria-busy="loading">
+      <button class="al-card" type="button" v-for="item in items" :key="item.id" v-on:click="showDetail(item)">
+        <div class="al-card-image"><img :src="item.previewUrl" :alt="item.title" loading="lazy" v-on:error="imageError"><span class="al-format-pill">{{item.format}}</span><span class="al-acquired-pill" v-if="item.acquired && !item.owner">✓ In your collection</span><span class="al-status-pill" v-if="item.status!=='published'">{{item.status}}</span></div>
+        <div class="al-card-body"><div class="al-card-title"><h3>{{item.title}}</h3><span aria-hidden="true">↗</span></div><p>{{item.creator}} <span>·</span> {{item.catogory}}</p><div class="al-card-footer"><span>{{item.width}} × {{item.height}}</span><strong :class="{'al-free':!item.priceCredits}">{{price(item)}}</strong></div></div>
+      </button>
+    </div>
+    <div class="al-empty" v-if="!items.length && !loading && ready"><span class="al-empty-mark" aria-hidden="true">▧</span><h3>{{scope==='mine'?'Your next creation belongs here.':scope==='acquired'?'Start your creative collection.':'Make room for inspiration.'}}</h3><p>{{search||category||format||pricing?'No assets match these filters. Try another search or category.':scope==='mine'?'Upload your work or publish a design from Image Editor.':'The library is ready for its first assets. Share an image, illustration or SVG.'}}</p><button class="al-button al-primary" type="button" v-on:click="openUpload">Publish an asset</button></div>
+    <div class="al-loading" v-if="loading && !items.length" role="status"><span></span> Gathering your assets…</div>
+    <div class="al-more" v-if="hasMore"><button class="al-button al-secondary" type="button" v-on:click="more" :disabled="loading">{{loading?'Loading…':'Discover more'}}</button></div>
+    <footer class="al-footer"><span>Made by creators. Ready for your ideas.</span><span>SVG · PNG · JPEG · WebP</span></footer>
+  </template>
+
+  <section class="al-settings" v-if="settingsOpen && actor.admin">
+    <button type="button" class="al-text-link" v-on:click="navigate('browse')">← Back to library</button><div class="al-eyebrow">LIBRARY SETTINGS</div><h1>Storage & seller payments</h1><p class="al-muted">Choose where new assets live and how creators earn credits.</p>
+    <form v-on:submit.prevent="saveSettings">
+      <div class="al-settings-card"><div><span class="al-step">01</span><h2>Seller payments</h2><p>Set commission to 0% for full payment to the creator. Commission is retained by the marketplace credit account.</p></div><label class="al-field">Marketplace commission (%)<input type="number" min="0" max="100" step="0.01" v-model.number="settings.commissionPercent" required><small>Applied to new purchases. Fractional commissions round down to whole credits.</small></label></div>
+      <div class="al-settings-card"><div><span class="al-step">02</span><h2>Asset storage</h2><p>Originals stay private. Existing assets keep their storage location when these settings change.</p></div>
+        <div><label class="al-field">Storage location<select v-model="settings.storage.driver"><option value="local">DAVVAG media folder (default)</option><option value="r2">Cloudflare R2 + CDN</option><option value="s3">S3-compatible object storage + CDN</option></select></label>
+          <div class="al-storage-note" v-if="settings.storage.driver==='local'">Uses DAVVAG’s configured MEDIA_FOLDER. No cloud account is needed.</div>
+          <template v-if="settings.storage.driver==='s3'||settings.storage.driver==='r2'">
+            <p class="al-storage-note" v-if="settings.storage.driver==='r2'">Keep originals in a private R2 bucket. Connect your CDN custom domain to a separate bucket containing only watermarked previews. Enter an R2 Access Key ID and Secret Access Key with access to both buckets.</p>
+            <p class="al-storage-note" v-else>Connect an S3-compatible endpoint. Keep originals private and restrict public CDN delivery to previews.</p>
+            <label class="al-field" v-if="settings.storage.driver==='r2'">Cloudflare account ID<input v-model.trim="settings.storage.accountId" maxlength="32" pattern="[a-fA-F0-9]{32}" placeholder="32-character account ID" required><small>The R2 endpoint is generated automatically; the region is auto.</small></label>
+            <label class="al-field" v-if="settings.storage.driver==='s3'">S3 API endpoint<input type="url" v-model.trim="settings.storage.endpoint" placeholder="https://s3.ap-south-1.amazonaws.com" required></label>
+            <div class="al-two-col"><label class="al-field">Originals bucket<input v-model.trim="settings.storage.bucket" placeholder="creative-assets-private" required></label><label class="al-field" v-if="settings.storage.driver==='s3'">Region<input v-model.trim="settings.storage.region" placeholder="ap-south-1 or auto for R2" required></label></div>
+            <label class="al-field">Preview bucket <span class="al-optional">{{settings.storage.driver==='r2'?'required for CDN':'optional'}}</span><input v-model.trim="settings.storage.previewBucket" placeholder="creative-assets-previews" :required="settings.storage.driver==='r2' && !!settings.storage.cdnBaseUrl"><small>Connect the public CDN domain to this bucket only.</small></label>
+            <label class="al-field">Object prefix<input v-model.trim="settings.storage.prefix" placeholder="asset-library"></label>
+            <label class="al-field">Access key ID<input v-model.trim="settings.storage.accessKey" autocomplete="off" required></label>
+            <label class="al-field">Secret access key<input type="password" v-model="settings.storage.secretKey" autocomplete="new-password" :placeholder="settings.storage.hasSecret?'Saved — leave blank to keep':'Enter secret access key'" :required="!settings.storage.hasSecret"></label>
+            <label class="al-field" v-if="settings.storage.driver==='s3'">Session token <span class="al-optional">optional</span><input type="password" v-model="settings.storage.sessionToken" autocomplete="new-password" :placeholder="settings.storage.hasSessionToken?'Saved — leave blank to keep':'For temporary AWS credentials'"></label>
+            <label class="al-field">Preview CDN base URL <span class="al-optional">optional</span><input type="url" v-model.trim="settings.storage.cdnBaseUrl" placeholder="https://assets.example.com"><small>Use the CDN origin URL; the library adds its tenant and preview paths. Paid originals are always delivered through an authorized download.</small></label>
+          </template>
+        </div>
+      </div>
+      <div class="al-settings-card"><div><span class="al-step">03</span><h2>Preview watermark</h2><p>Choose the text displayed on preview images in the library.</p></div><label class="al-field">Watermark text<input v-model.trim="settings.watermarkText" maxlength="80" required placeholder="Your studio · Preview"><small>Up to 80 characters on one line. Applies to new uploads; existing previews and original downloads stay unchanged.</small></label></div>
+      <div class="al-form-actions"><button class="al-button al-secondary" type="button" v-on:click="testStorage" :disabled="busy">Test saved connection</button><button class="al-button al-primary" type="submit" :disabled="busy">{{busy?'Working…':'Save settings'}}</button></div>
+    </form>
+  </section>
+
+  <div class="al-modal-backdrop" v-if="detail && !uploadOpen" v-on:click.self="closeModal">
+    <section class="al-modal al-detail" role="dialog" aria-modal="true" tabindex="-1" aria-label="Asset details">
+      <button class="al-modal-close" type="button" v-on:click="closeModal" :disabled="busy" aria-label="Close asset details">×</button>
+      <div class="al-detail-preview"><img :src="detail.previewUrl" :alt="detail.title"></div>
+      <div class="al-detail-content"><span class="al-eyebrow">{{detail.catogory}} / {{detail.format}}</span><h2>{{detail.title}}</h2><p class="al-creator">By {{detail.creator}}</p><p class="al-description">{{detail.description}}</p>
+        <div class="al-tags"><span v-for="tag in detail.tags" :key="tag">#{{tag}}</span></div>
+        <dl class="al-specs"><div><dt>Dimensions</dt><dd>{{detail.width}} × {{detail.height}} px</dd></div><div><dt>File size</dt><dd>{{bytes(detail.bytes)}}</dd></div><div><dt>License</dt><dd>{{detail.license==='cc0'?'CC0 — public domain':detail.license==='cc-by-4.0'?'CC BY 4.0 — attribution required':'Creator standard license'}}</dd></div></dl>
+        <p class="al-license-note" v-if="detail.license==='standard'">Use in personal and commercial projects. Do not resell or redistribute the standalone asset. The creator retains ownership.</p>
+        <div class="al-detail-price"><strong>{{detail.acquired?'Ready to use':price(detail)}}</strong><span>{{detail.acquired?'Already yours. Download any time.':detail.priceCredits?'One acquisition. Use in your projects.':'Add it to your collection at no cost.'}}</span></div>
+        <div class="al-alert al-error" v-if="error" role="alert">{{error}}</div>
+        <button class="al-button al-primary al-full" type="button" v-if="selectMode" v-on:click="selectAsset(detail)" :disabled="busy || detail.status==='blocked'">{{busy?'Working…':detail.acquired?'Use this asset':detail.priceCredits?'Buy & use · '+price(detail):'Add & use asset'}}</button>
+        <template v-else><button class="al-button al-primary al-full" type="button" v-if="!detail.acquired" v-on:click="buy(detail)" :disabled="busy || detail.status!=='published'">{{busy?'Working…':detail.priceCredits?'Buy for '+price(detail):'Add to collection · Free'}}</button><button class="al-button al-primary al-full" type="button" v-if="detail.acquired" v-on:click="download(detail)" :disabled="busy || detail.status==='blocked'">{{busy?'Preparing…':'Download '+detail.format}} <span aria-hidden="true">↓</span></button></template>
+        <div class="al-owner-actions" v-if="detail.owner"><p v-if="detail.priceCredits">You receive {{detail.sellerCredits.toLocaleString()}} credits per sale at the current commission rate.</p><button class="al-button al-secondary" type="button" v-on:click="edit(detail)" :disabled="busy || detail.status==='blocked'">Edit details</button><button class="al-button al-quiet" type="button" v-if="detail.status==='published'" v-on:click="change(detail,'withdraw')" :disabled="busy">Withdraw listing</button><button class="al-button al-quiet" type="button" v-if="detail.status==='withdrawn'" v-on:click="change(detail,'publish')" :disabled="busy">Publish again</button></div>
+        <button class="al-admin-block" type="button" v-if="actor.admin && detail.status!=='blocked'" v-on:click="change(detail,'block')" :disabled="busy">Block this asset as administrator</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="al-modal-backdrop" v-if="uploadOpen" v-on:click.self="closeModal">
+    <section class="al-modal al-upload" role="dialog" aria-modal="true" tabindex="-1" :aria-label="editItem?'Edit asset':'Publish an asset'">
+      <div class="al-upload-heading"><div><span class="al-eyebrow">SHARE YOUR CREATIVE SIDE</span><h2>{{editItem?'A few finishing touches.':'Something good to share?'}}</h2><p>{{editItem?'Update how people find your asset.':'Give your work a home. Make someone’s next project.'}}</p></div><button class="al-icon-button" type="button" v-on:click="closeModal" :disabled="busy" aria-label="Close publishing form">×</button></div>
+      <form v-on:submit.prevent="publish">
+        <div class="al-alert al-error" v-if="error" role="alert">{{error}}</div>
+        <div class="al-upload-columns">
+          <div>
+            <label class="al-dropzone" :class="{'al-has-file':filePreview}" v-on:dragover.prevent v-on:drop.prevent="dropFile">
+              <img v-if="filePreview" :src="filePreview" alt="Asset preview"><span class="al-drop-icon" v-if="!filePreview" aria-hidden="true">↑</span><strong>{{preparing?'Preparing preview…':file?file.name:editItem?'Original file is preserved':'Drop your image here'}}</strong><span v-if="!editItem">or click to browse your files</span><small v-if="!editItem">SVG, PNG, JPEG or WebP · up to {{bytes(maxBytes)}}</small><input v-if="!editItem" type="file" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" v-on:change="fileChanged" :disabled="busy || preparing" aria-label="Choose asset file">
+            </label>
+            <div class="al-preview-note">A small watermarked preview appears in the library. Downloads keep the original file and resolution.</div>
+            <label class="al-field">License<select v-model="form.license" :disabled="!!editItem"><option value="standard">Creator standard — personal & commercial projects</option><option value="cc0">CC0 — public domain dedication</option><option value="cc-by-4.0">CC BY 4.0 — attribution required</option></select></label>
+          </div>
+          <div>
+            <label class="al-field">Asset name<input v-model.trim="form.title" maxlength="160" placeholder="Give your asset a memorable name" required></label>
+            <label class="al-field">Description<textarea v-model.trim="form.description" maxlength="3000" rows="3" placeholder="What makes it useful? Tell people a little about your work." required></textarea></label>
+            <label class="al-field">Category<input v-model.trim="form.catogory" :list="categoryListId" maxlength="80" placeholder="Select or type a category" required><datalist :id="categoryListId"><option v-for="name in categories" :value="name"></option></datalist></label>
+            <label class="al-field">Search tags<input v-model.trim="form.tags" placeholder="minimal, botanical, green, nature" required><small>Separate tags with commas. Use up to 20.</small></label>
+            <div class="al-two-col"><label class="al-field">Make it available<select v-model="form.pricing"><option value="free">For free</option><option value="credits">For credits</option></select></label><label class="al-field" v-if="form.pricing==='credits'">Price in credits<input type="number" min="1" max="1000000000" step="1" v-model.number="form.priceCredits" required></label></div>
+            <div class="al-earnings" v-if="form.pricing==='credits'"><span>You earn</span><strong>{{sellerAmount().toLocaleString()}} credits</strong><small>{{commissionBps===0?'Full payment goes to you.':(commissionBps/100)+'% marketplace commission applies.'}}</small></div>
+          </div>
+        </div>
+        <label class="al-attestation" v-if="!editItem"><input type="checkbox" v-model="form.attested" required><span>I created this asset or have permission to distribute it under the selected license.</span></label>
+        <div class="al-form-actions"><span class="al-muted">{{editItem?'Existing buyers keep their original file and license.':'Your work. Your terms. New possibilities.'}}</span><button class="al-button al-secondary" type="button" v-on:click="closeModal" :disabled="busy">Cancel</button><button class="al-button al-primary" type="submit" :disabled="busy || preparing || (!editItem && !file)">{{busy?'Publishing…':editItem?'Save details':'Publish to library'}} <span aria-hidden="true">↗</span></button></div>
+      </form>
+    </section>
+  </div>
+</section>

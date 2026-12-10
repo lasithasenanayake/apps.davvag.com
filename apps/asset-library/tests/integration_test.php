@@ -1,0 +1,144 @@
+<?php
+ob_start();
+putenv('DAVVAG_ASSETS_TEST_DOMAIN=asset_library_test_'.bin2hex(random_bytes(8)));
+require __DIR__.'/bootstrap.php';
+if(!is_dir($run.'/sessions'))mkdir($run.'/sessions',0700,true);
+session_save_path($run.'/sessions');session_start();
+use davvag_assets\{Data,Library,Rules,Settings,Storage};
+use davvag_credit_points\CreditLedgerService;
+$dbConfig=json_decode(file_get_contents(DB_CONFIG_FILE));$database=$dbConfig->init_db.DATASTORE_DOMAIN;
+if(!preg_match('/^[A-Za-z0-9_]*asset_library_test_[a-f0-9]{16}$/D',$database))throw new RuntimeException('Unsafe test database name.');
+mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
+$admin=new mysqli($dbConfig->mysql_server,$dbConfig->mysql_username,$dbConfig->mysql_password);
+$exists=$admin->prepare('SELECT SCHEMA_NAME FROM information_schema.schemata WHERE SCHEMA_NAME=?');$exists->bind_param('s',$database);$exists->execute();
+if($exists->get_result()->num_rows)throw new RuntimeException('Refusing to reuse an existing database.');$exists->close();
+$created=false;$checks=0;
+function check($ok,$label){global $checks;if(!$ok)throw new RuntimeException($label);$checks++;echo 'PASS '.$label.PHP_EOL;}
+function rejects($call,$label){try{$call();}catch(Throwable $error){check(true,$label);return;}throw new RuntimeException('Expected rejection: '.$label);}
+function fund($ledger,$profile,$amount,$key){return $ledger->credit($profile,$amount,['sourceApp'=>'asset-test','referenceType'=>'fixture','referenceId'=>$key,'idempotencyKey'=>'asset-test:'.$key,'description'=>'Fictional test credits']);}
+function parallelAcquire($input){$workers=[];for($i=0;$i<2;$i++){$pipes=[];$process=proc_open([PHP_BINARY,'-d','xdebug.mode=off',__DIR__.'/purchase_worker.php'],[0=>['pipe','r'],1=>['pipe','w'],2=>['pipe','w']],$pipes);fwrite($pipes[0],json_encode($input)."\n");$workers[]=[$process,$pipes];}foreach($workers as[$process,$pipes])if(trim(fgets($pipes[1]))!=='READY')throw new RuntimeException('Worker bootstrap failed: '.stream_get_contents($pipes[2]));foreach($workers as[$process,$pipes]){fwrite($pipes[0],"GO\n");fclose($pipes[0]);}$results=[];foreach($workers as[$process,$pipes]){$output=stream_get_contents($pipes[1]);$error=stream_get_contents($pipes[2]);fclose($pipes[1]);fclose($pipes[2]);if(proc_close($process)!==0)throw new RuntimeException($error);$result=json_decode($output,true);if(!$result)throw new RuntimeException('Invalid worker response: '.$output);$results[]=$result;}return $results;}
+try{
+    $admin->query('CREATE DATABASE `'.$database.'` CHARACTER SET utf8mb4');$created=true;
+    check(Settings::read()['watermarkText']===Settings::DEFAULT_WATERMARK,'new settings retain the existing default preview watermark');
+    $legacy=Settings::read();unset($legacy['watermarkText']);file_put_contents(getenv('DAVVAG_ASSETS_CONFIG_FILE'),json_encode($legacy));
+    check(Settings::read()['watermarkText']===Settings::DEFAULT_WATERMARK,'existing settings without a watermark field remain compatible');
+    Data::ensure();$ledger=new CreditLedgerService();$db=$ledger->database();$library=new Library($ledger);
+    $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jN1sAAAAASUVORK5CYII=');
+    $preview='data:image/png;base64,'.base64_encode($png);
+    $terms=['title'=>'Fictional botanical icon','description'=>'An isolated illustration fixture.','catogory'=>'Illustrations','tags'=>'botanical, nature','priceCredits'=>25,'license'=>'standard','attested'=>true,'uploadKey'=>'fixture-paid-asset-0001'];
+    fund($ledger,101,200,'buyer');
+    $asset=$library->publish(202,'Fictional seller',$png,$preview,$terms);
+    check($asset['owner']&&$asset['priceCredits']===25&&$asset['format']==='PNG','creator publishes a priced asset');
+    check(Settings::read()['active']==='local'&&is_file(Storage::root().'/'.Data::asset($asset['id'])->object_key),'unconfigured storage uses the DAVVAG media folder');
+    check(is_file(Storage::root().'/.htaccess'),'local originals have a direct-web access deny file');
+    $repeat=$library->publish(202,'Fictional seller',$png,$preview,$terms);check($repeat['id']===$asset['id']&&count(Data::rows(Data::ASSETS))===1,'upload retry creates one library asset');
+    $changed=$terms;$changed['priceCredits']=26;rejects(fn()=>$library->publish(202,'Fictional seller',$png,$preview,$changed),'changed upload operation rejected');
+    $rows=$library->listing(101,['search'=>'botanical','catogory'=>'Illustrations','format'=>'png','pricing'=>'paid']);
+    check(count($rows['items'])===1&&!$rows['items'][0]['acquired'],'search finds title, category, format and tags');
+    check(!str_contains(json_encode($rows),'object_key')&&!str_contains(json_encode($rows),'originals/'),'listings do not expose original storage locations');
+    rejects(fn()=>$library->read(101,$asset['id']),'unpaid original download rejected');
+    rejects(fn()=>$library->acquire(101,['id'=>$asset['id'],'quote'=>'stale']),'stale price confirmation rejected');
+    $quote=$rows['items'][0]['quote'];$bought=$library->acquire(101,['id'=>$asset['id'],'quote'=>$quote]);
+    check($bought['asset']['acquired']&&$ledger->summary(101)->availableBalance===175,'buyer receives access with one authoritative debit');
+    check($ledger->summary(202)->availableBalance===25,'zero commission pays the full price to the seller');
+    check($library->read(101,$asset['id'])['bytes']===$png,'purchased original downloads at its stored checksum');
+    $again=$library->acquire(101,['id'=>$asset['id'],'quote'=>'ignored-on-owned']);
+    check($again['alreadyAcquired']&&$ledger->summary(101)->availableBalance===175&&$ledger->summary(202)->availableBalance===25,'purchase retries neither recharge nor repay seller');
+    rejects(fn()=>$library->read(303,$asset['id']),'another profile cannot use a buyer’s receipt');
+    $settings=Settings::save(['version'=>1,'commissionBps'=>2000,'watermarkText'=>'My Studio · Preview','storage'=>['driver'=>'local']]);
+    check($settings['watermarkText']==='My Studio · Preview'&&Settings::read()['watermarkText']==='My Studio · Preview','administrator watermark text is persisted and returned');
+    foreach(['',str_repeat('x',81),"Studio\nPreview",['invalid']] as $invalid)rejects(fn()=>Settings::save(['version'=>2,'commissionBps'=>2000,'watermarkText'=>$invalid,'storage'=>['driver'=>'local']]),'invalid watermark text is rejected');
+    $terms['uploadKey']='fixture-fee-asset-00002';$terms['priceCredits']=19;$terms['title']='Commission fixture';
+    $feeAsset=$library->publish(202,'Fictional seller',$png,$preview,$terms);
+    $library->acquire(101,['id'=>$feeAsset['id'],'quote'=>$library->safe(Data::asset($feeAsset['id']),101)['quote']]);
+    check($ledger->summary(101)->availableBalance===156&&$ledger->summary(202)->availableBalance===41,'commission sale charges 19 credits and pays 16 to seller');
+    $receipt=Data::right($feeAsset['id'],101);
+    check((int)$receipt->commission_credits===3&&(int)$receipt->seller_credits===16,'commission rounds down and is recorded on the receipt');
+    check((int)$db->one("SELECT posted_balance FROM davvag_credit_wallet WHERE wallet_type='SPEND_DESTINATION' LIMIT 1")->posted_balance===3,'marketplace retains only the commission');
+    rejects(fn()=>DavvagCredits::Refund('asset-library',101,(int)$receipt->transaction_id,'Unsafe one-sided refund',[],null,$ledger),'a multi-party sale cannot be refunded by minting a one-sided buyer reversal');
+    $terms['uploadKey']='fixture-rollback-asset-03';$terms['priceCredits']=10;$terms['title']='Rollback fixture';
+    $failed=$library->publish(202,'Fictional seller',$png,$preview,$terms);
+    $admin->select_db($database);$admin->query("CREATE TRIGGER asset_injected_failure BEFORE INSERT ON asset_library_entitlement FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='injected fixture failure'");
+    rejects(fn()=>$library->acquire(101,['id'=>$failed['id'],'quote'=>$library->safe(Data::asset($failed['id']),101)['quote']]),'receipt persistence failure rejects the purchase');
+    $admin->query('DROP TRIGGER asset_injected_failure');
+    check($ledger->summary(101)->availableBalance===156&&$ledger->summary(202)->availableBalance===41&&!Data::right($failed['id'],101),'failed entitlement rolls back buyer debit, seller payout and commission');
+    $terms['uploadKey']='fixture-free-asset-00004';$terms['priceCredits']=0;$terms['title']='Free illustration';
+    $free=$library->publish(202,'Fictional seller',$png,$preview,$terms);
+    $library->acquire(101,['id'=>$free['id'],'quote'=>$library->safe(Data::asset($free['id']),101)['quote']]);
+    check((int)Data::right($free['id'],101)->transaction_id===0&&$ledger->summary(101)->availableBalance===156,'free acquisition creates durable rights without a financial transaction');
+    $withdrawn=$library->change(202,false,['id'=>$free['id'],'revision'=>1,'action'=>'withdraw']);
+    check($library->read(101,$free['id'])['bytes']===$png,'withdrawn listing preserves existing buyer access');
+    rejects(fn()=>$library->acquire(404,['id'=>$free['id'],'quote'=>$withdrawn['quote']]),'withdrawn listing cannot be newly acquired');
+    rejects(fn()=>$library->change(101,false,['id'=>$asset['id'],'revision'=>1,'action'=>'withdraw']),'another user cannot modify a seller’s listing');
+    $blocked=$library->change(999,true,['id'=>$free['id'],'revision'=>2,'action'=>'block']);
+    rejects(fn()=>$library->read(101,$free['id']),'administrator block denies the original even to prior buyers');
+    $terms['uploadKey']='fixture-race-asset-00005';$terms['priceCredits']=20;$terms['title']='Concurrent fixture';
+    $race=$library->publish(202,'Fictional seller',$png,$preview,$terms);fund($ledger,606,20,'race-buyer');
+    $workers=parallelAcquire(['id'=>$race['id'],'profile'=>606,'quote'=>$library->safe(Data::asset($race['id']),606)['quote']]);
+    check(count(array_filter($workers,fn($row)=>$row['ok']))===2,'concurrent purchase retries converge on one receipt');
+    check($ledger->summary(606)->availableBalance===0&&$ledger->summary(202)->availableBalance===57,'concurrent purchase charges once and pays seller once');
+    check(count(Data::rows(Data::RIGHTS,[Data::where('asset_id',$race['id']),Data::where('buyer_profile_id',606)]))===1,'primary entitlement key prevents duplicate access receipts');
+    rejects(fn()=>$library->acquire(707,['id'=>$asset['id'],'quote'=>$library->safe(Data::asset($asset['id']),707)['quote']]),'insufficient balance does not grant an asset');
+    $svg='<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="8" fill="#6251d8"/></svg>';
+    $terms['uploadKey']='fixture-svg-asset-000006';$terms['priceCredits']=0;$terms['title']='SVG fixture';
+    $vector=$library->publish(202,'Fictional seller',$svg,$preview,$terms);check($vector['format']==='SVG'&&$library->read(202,$vector['id'])['mime']==='image/svg+xml','SVG uploads preserve the validated vector original');
+    $bad=$terms;$bad['attested']=false;rejects(fn()=>$library->publish(202,'Fictional seller',$png,$preview,$bad),'publishing requires a rights attestation');
+    $bad=$terms;$bad['uploadKey']='fixture-unsafe-svg-00007';rejects(fn()=>$library->publish(202,'Fictional seller','<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"><script>alert(1)</script></svg>',$preview,$bad),'unsafe SVG cannot enter storage or the library');
+    $query=SOSSData::Query(Data::ASSETS,'');check(!$query->success,'generic data endpoints cannot read service-only asset namespaces');
+    foreach([101,202,606] as $profile)check($ledger->reconcile($ledger->wallet($profile)->id)->balanced,'wallet '.$profile.' reconciles after sales');
+    foreach($db->all("SELECT transaction_id,SUM(CASE WHEN direction='CREDIT' THEN amount ELSE -amount END) delta FROM davvag_credit_entry GROUP BY transaction_id")as$tx)if((int)$tx->delta!==0)throw new RuntimeException('Unbalanced transaction');
+    check(true,'all buyer, seller and commission postings remain double-entry balanced');
+    $buyerBefore=$ledger->summary(101)->availableBalance;$sellerBefore=$ledger->summary(202)->availableBalance;
+    $fullCommission=DavvagCredits::Purchase('asset-library',101,202,1,'full-commission-fixture',['commissionBps'=>10000],null,$ledger);
+    check($fullCommission->sellerCredits===0&&$fullCommission->commissionCredits===1&&$ledger->summary(101)->availableBalance===$buyerBefore-1&&$ledger->summary(202)->availableBalance===$sellerBefore,'100% commission keeps the exact buyer charge without creating a zero-value seller entry');
+    rejects(fn()=>DavvagCredits::Purchase('asset-library',101,101,1,'self-purchase',[],null,$ledger),'self purchases are rejected');
+    rejects(fn()=>DavvagCredits::Purchase('asset-library',101,202,1,'invalid-commission',['commissionBps'=>1.5],null,$ledger),'fractional basis-point commission is rejected');
+    $sellerWallet=$ledger->wallet(202);$db->updateById('davvag_credit_wallet',$sellerWallet->id,['status'=>'SUSPENDED']);
+    rejects(fn()=>DavvagCredits::Purchase('asset-library',101,202,1,'suspended-seller',[],null,$ledger),'suspended seller rejects a purchase');
+    check($ledger->summary(101)->availableBalance===$buyerBefore-1&&$ledger->summary(202)->availableBalance===$sellerBefore,'seller failure rolls back the buyer debit');
+    $db->updateById('davvag_credit_wallet',$sellerWallet->id,['status'=>'ACTIVE']);
+    require_once $tenant.'/apps/asset-library/services/api/service.php';
+    class FixtureRequest{public function __construct(private $data=[]){ }public function Body($decode=true){return(object)$this->data;}}
+    class FixtureResponse{public $error;public function SetError($message){$this->error=$message;}}
+    $api=new \asset_library\ApiService();$response=new FixtureResponse();$bootstrap=$api->getBootstrap(new FixtureRequest(),$response);
+    check(!$response->error&&$bootstrap['actor']['id']===101&&strlen($bootstrap['csrf'])===64,'service bootstrap derives identity and creates a CSRF token');
+    check($bootstrap['watermarkText']==='My Studio · Preview'&&$bootstrap['settings']===null,'uploaders receive the configured watermark without administrative settings');
+    $response=new FixtureResponse();$api->postAcquire(new FixtureRequest(['id'=>$asset['id'],'quote'=>$quote]),$response);check($response->error!==null,'mutation without CSRF is rejected');
+    $response=new FixtureResponse();$api->postSaveSettings(new FixtureRequest(['csrf'=>$bootstrap['csrf'],'version'=>2,'commissionBps'=>0,'storage'=>['driver'=>'local']]),$response);check($response->error!==null,'ordinary users cannot change commission or storage');
+    Auth::$role='anonymous';$response=new FixtureResponse();$api->postList(new FixtureRequest(),$response);check($response->error!==null,'anonymous service access is rejected');Auth::$role='web_user';
+    $cloud=['driver'=>'s3','endpoint'=>'https://s3.example.invalid','bucket'=>'asset-fixtures','prefix'=>'assets','region'=>'auto','accessKey'=>'fixture-access','secretKey'=>'fixture-secret','cdnBaseUrl'=>'https://cdn.example.invalid'];
+    $public=Settings::save(['version'=>2,'commissionBps'=>0,'storage'=>$cloud]);
+    check($public['storage']['hasSecret']&&!isset($public['storage']['secretKey']),'saved cloud secrets are masked in administrator responses');
+    check(isset(Settings::read()['profiles']['local'])&&$library->read(101,$asset['id'])['bytes']===$png,'switching storage preserves existing local assets');
+    $cloud['secretKey']='';Settings::save(['version'=>3,'commissionBps'=>0,'storage'=>$cloud]);
+    check(Settings::profile(Settings::read()['active'])['secretKey']==='fixture-secret','blank credential fields preserve the saved secret');
+    check(Settings::read()['watermarkText']==='My Studio · Preview','saving unrelated settings preserves the watermark text');
+    rejects(fn()=>Settings::save(['version'=>3,'commissionBps'=>100,'storage'=>['driver'=>'local']]),'stale settings updates are rejected');
+    $r2=['driver'=>'r2','accountId'=>str_repeat('a',32),'bucket'=>'r2-originals-private','previewBucket'=>'r2-previews-public','prefix'=>'asset-library',
+        'accessKey'=>'r2-fixture-access','secretKey'=>'r2-fixture-secret','cdnBaseUrl'=>'https://assets.example.invalid','sessionToken'=>'not-an-r2-token'];
+    $missing=$r2;unset($missing['previewBucket']);rejects(fn()=>Settings::save(['version'=>4,'commissionBps'=>0,'storage'=>$missing]),'R2 CDN requires a separate preview bucket');
+    $same=$r2;$same['previewBucket']=$same['bucket'];rejects(fn()=>Settings::save(['version'=>4,'commissionBps'=>0,'storage'=>$same]),'R2 CDN cannot publish the originals bucket');
+    $bad=$r2;$bad['accountId']='invalid';rejects(fn()=>Settings::save(['version'=>4,'commissionBps'=>0,'storage'=>$bad]),'R2 validates the account identifier');
+    $bad=$r2;$bad['cdnBaseUrl']='https://pub-fixture.r2.dev';rejects(fn()=>Settings::save(['version'=>4,'commissionBps'=>0,'storage'=>$bad]),'R2 development URLs are not accepted as a CDN');
+    $configured=Settings::save(['version'=>4,'commissionBps'=>0,'storage'=>$r2]);$config=Settings::read();$r2Profile=Settings::profile($config['active']);
+    check($r2Profile['driver']==='s3'&&$r2Profile['provider']==='cloudflare-r2'&&$r2Profile['region']==='auto'&&$r2Profile['endpoint']==='https://'.str_repeat('a',32).'.r2.cloudflarestorage.com','R2 preset constructs the endpoint and uses the S3 transport with auto region');
+    check($configured['storage']['accountId']===str_repeat('a',32)&&!isset($configured['storage']['secretKey'])&&$r2Profile['sessionToken']==='','R2 settings retain the account and mask credentials without an AWS session token');
+    check(\davvag_assets\S3::objectBucket($r2Profile,'originals/'.str_repeat('b',32).'/file.png')==='r2-originals-private','R2 originals are routed only to the private bucket');
+    check(\davvag_assets\S3::objectBucket($r2Profile,'previews/'.str_repeat('b',32).'/file.png')==='r2-previews-public','R2 previews are routed to the separate CDN bucket');
+    $cdn=Storage::previewUrl($config['active'],'previews/'.str_repeat('b',32).'/'.str_repeat('c',64).'.png');
+    check(str_starts_with($cdn,'https://assets.example.invalid/asset-library/')&&str_contains($cdn,'/previews/'),'R2 preview URLs use the custom CDN domain and object prefix');
+    check($library->read(101,$asset['id'])['bytes']===$png,'switching to R2 preserves existing local downloads');
+    $private=$r2;$private['previewBucket']='';$private['cdnBaseUrl']='';$private['secretKey']='';
+    Settings::save(['version'=>5,'commissionBps'=>0,'storage'=>$private]);$privateProfile=Settings::profile(Settings::read()['active']);
+    check($privateProfile['bucket']==='r2-originals-private'&&\davvag_assets\S3::objectBucket($privateProfile,'previews/file.png')==='r2-originals-private'&&Storage::previewUrl(Settings::read()['active'],'previews/file.png')===null,'one private R2 bucket works without a CDN domain or preview bucket');
+    check($privateProfile['secretKey']==='r2-fixture-secret','changing R2 preview routing preserves a matching saved access key secret');
+    echo $checks.' Asset Library integration checks passed.'.PHP_EOL;
+}finally{
+    if(session_status()===PHP_SESSION_ACTIVE)session_write_close();
+    if($created)$admin->query('DROP DATABASE `'.$database.'`');$admin->close();
+    $resolved=realpath($run);$allowed=realpath($framework.'/.tmp');
+    if($resolved&&$allowed&&str_starts_with(str_replace('\\','/',$resolved),str_replace('\\','/',$allowed).'/asset_library_test_')){
+        $iterator=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($resolved,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);
+        foreach($iterator as$file){if($file->isDir())rmdir($file->getPathname());else unlink($file->getPathname());}rmdir($resolved);
+    }
+}

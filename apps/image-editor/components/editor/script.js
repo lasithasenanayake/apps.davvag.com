@@ -4,7 +4,7 @@ WEBDOCK.component().register(function (exports) {
 
     exports.vue = {
         data: data,
-        methods: { goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, toggleTransparentBackground: toggleTransparentBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
+        methods: { goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, importLibrary: importLibrary, publishLibrary: publishLibrary, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, toggleTransparentBackground: toggleTransparentBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
         onReady: init
     };
 
@@ -146,7 +146,10 @@ WEBDOCK.component().register(function (exports) {
         applyZoom();
     }
     function uploadImage(event, replace) {
-        var file = event.target.files && event.target.files[0]; event.target.value = ''; if (!file || data.uploading) return;
+        var file = event.target.files && event.target.files[0]; event.target.value = ''; uploadImageFile(file, replace);
+    }
+    function uploadImageFile(file, replace) {
+        if (!file || data.uploading) return;
         data.uploading = true; data.error = ''; file.uploadName = uuid() + '.' + String(file.name.split('.').pop() || 'png').toLowerCase();
         exports.getAppComponent('davvag-tools', 'davvag-file-uploader', function (uploader) {
             uploader.initialize(); uploader.upload_uncompressed([file], 'image_editor_asset', null, function () {
@@ -163,12 +166,63 @@ WEBDOCK.component().register(function (exports) {
         Object.keys(ids).forEach(function (id) { var font = data.fonts.find(function (item) { return Number(item.id) === Number(id); }); if (font) jobs.push(runtime.loadFont(font)); });
         return Promise.all(jobs);
     }
+    function libraryPicker(callback) {
+        exports.getAppComponent('asset-library', 'asset-picker', function (picker) {
+            if (!picker || picker.error || typeof picker.open !== 'function') { fail(new Error('Asset Library is unavailable.')); return; }
+            callback(picker);
+        });
+    }
+    function importLibrary() {
+        libraryPicker(function (picker) {
+            picker.open({ title: 'Import an asset into your design' }, function (asset) {
+                fetch(asset.downloadUrl, { credentials: 'same-origin' }).then(function (response) {
+                    if (!response.ok) throw new Error('The library asset could not be downloaded.');
+                    return response.blob();
+                }).then(function (blob) {
+                    if (asset.mimeType !== 'image/svg+xml') return blob;
+                    // The editor's document format stores raster image layers. The library keeps the original SVG.
+                    return new Promise(function (resolve, reject) {
+                        var image = new Image(), url = URL.createObjectURL(blob);
+                        image.onload = function () {
+                            var canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+                            try { canvas.getContext('2d').drawImage(image, 0, 0); canvas.toBlob(function (result) { URL.revokeObjectURL(url); if (result) resolve(result); else reject(new Error('SVG import could not be rendered.')); }, 'image/png'); }
+                            catch (error) { URL.revokeObjectURL(url); reject(error); }
+                        };
+                        image.onerror = function () { URL.revokeObjectURL(url); reject(new Error('The SVG asset could not be rendered.')); };
+                        image.src = url;
+                    });
+                }).then(function (blob) {
+                    var extension = asset.mimeType === 'image/svg+xml' ? 'png' : asset.format.toLowerCase();
+                    var file = new File([blob], asset.title.replace(/[^a-z0-9_-]+/gi, '-') + '.' + extension, { type: blob.type });
+                    uploadImageFile(file, false);
+                }).catch(fail);
+            }).catch(fail);
+        });
+    }
+    function designFile() {
+        return loadDocumentFonts(adapter.serialize()).then(function () {
+            if (data.exportForm.format === 'svg') return adapter.exportSVG().then(function (source) { return new Blob([source], { type: 'image/svg+xml' }); });
+            return adapter.exportDataUrl(data.exportForm.format, data.exportForm.scale, data.exportForm.quality).then(function (url) { return fetch(url).then(function (response) { return response.blob(); }); });
+        }).then(function (blob) {
+            var suffix = data.pages.length > 1 ? '-page-' + (data.currentPage + 1) : '';
+            var name = String(data.project.title || 'design').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') + suffix;
+            return new File([blob], name + '.' + (data.exportForm.format === 'jpeg' ? 'jpg' : data.exportForm.format), { type: blob.type });
+        });
+    }
+    function publishLibrary() {
+        if (data.exporting) return; data.exporting = true; data.error = '';
+        designFile().then(function (file) {
+            libraryPicker(function (picker) {
+                picker.publish(file, { assetTitle: data.project.title || 'Untitled design', description: data.project.description || '' }, function () { data.exportOpen = false; }).catch(fail);
+            });
+        }).catch(fail).finally(function () { data.exporting = false; });
+    }
     function openExport() { data.exportOpen = true; }
     function exportDesign() {
         if (data.exporting) return; data.exporting = true; data.error = '';
-        loadDocumentFonts(adapter.serialize()).then(function () { return adapter.exportDataUrl(data.exportForm.format, data.exportForm.scale, data.exportForm.quality); }).then(function (url) {
-            var suffix = data.pages.length > 1 ? '-page-' + (data.currentPage + 1) : '';
-            var link = document.createElement('a'); link.href = url; link.download = String(data.project.title || 'design').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') + suffix + '.' + (data.exportForm.format === 'jpeg' ? 'jpg' : data.exportForm.format); document.body.appendChild(link); link.click(); link.remove(); data.exportOpen = false;
+        designFile().then(function (file) {
+            var url = URL.createObjectURL(file), link = document.createElement('a'); link.href = url; link.download = file.name; document.body.appendChild(link); link.click(); link.remove(); data.exportOpen = false;
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
         }).catch(function (error) { data.error = 'Export failed: ' + (error.message || 'required assets or fonts did not load.'); }).finally(function () { data.exporting = false; });
     }
     function handleKeydown(event) {

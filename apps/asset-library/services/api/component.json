@@ -1,0 +1,82 @@
+{
+  "name": "api",
+  "description": "Authenticated Asset Library API",
+  "author": "DAVVAG",
+  "version": "1.0.2",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  },
+  "dependency": {
+    "plugins": [
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/sossdata/SOSSData.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/auth/auth.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/profile/profile.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/davvag-credits/davvag-credits.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/davvag-assets/davvag-assets.php"
+      }
+    ]
+  },
+  "serviceHandler": {
+    "file": "service.php",
+    "class": "asset_library\\ApiService",
+    "serviceNamespaces": [
+      "asset_library_asset",
+      "asset_library_entitlement",
+      "asset_library_category"
+    ],
+    "methods": {
+      "Bootstrap": {
+        "method": "GET"
+      },
+      "List": {
+        "method": "POST"
+      },
+      "Upload": {
+        "method": "POST"
+      },
+      "Acquire": {
+        "method": "POST"
+      },
+      "Change": {
+        "method": "POST"
+      },
+      "Preview": {
+        "method": "GET"
+      },
+      "Download": {
+        "method": "GET"
+      },
+      "SaveSettings": {
+        "method": "POST"
+      },
+      "TestStorage": {
+        "method": "POST"
+      }
+    }
+  },
+  "transformers": {}
+}

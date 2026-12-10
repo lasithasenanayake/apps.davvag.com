@@ -1,6 +1,8 @@
 <?php
 namespace lesson_manager;
 
+require_once dirname(__DIR__,3).'/plugins/davvag-credits/davvag-credits.php';
+
 /** Source-aware entitlement contract. It does not bypass publication or learning progression. */
 final class LessonAccess
 {
@@ -28,10 +30,19 @@ final class LessonAccess
             if(!$course && !empty($row->class_grade_id)) { $classes=$this->rows('course_manager_classgrade',['id'=>(int)$row->class_grade_id]);$course=(int)($classes[0]->course_id ?? 0); }
             if($course)$out['courses'][$course]=true;
         }
-        // Legacy purchases intentionally retain the existing permanent-unlock interpretation.
-        if(is_file(SCHEMA_PATH.'/davvag_credit_lesson_unlock.json')) foreach($this->rows('davvag_credit_lesson_unlock',['profile_id'=>$profile]) as $unlock)$out['standalone'][(int)$unlock->lesson_id]=true;
+        // Keep legacy unlinked grants; recorded credit purchases must remain unreversed.
+        if(is_file(SCHEMA_PATH.'/davvag_credit_lesson_unlock.json')) {
+            $unlocks=$this->rows('davvag_credit_lesson_unlock',['profile_id'=>$profile]);
+            $ids=[];foreach($unlocks as $unlock)if(!empty($unlock->transaction_id))$ids[]=(int)$unlock->transaction_id;
+            $paid=$ids?array_flip(\DavvagCredits::ActiveTransactions('lesson-manager',$profile,$ids)):[];
+            foreach($unlocks as $unlock)if(empty($unlock->transaction_id)||isset($paid[(int)$unlock->transaction_id]))$out['standalone'][(int)$unlock->lesson_id]=true;
+        }
         if(is_file(SCHEMA_PATH.'/lmp_grant.json')) {
-            $active=[];foreach($this->rows('lmp_enrolment',['profile_id'=>$profile,'status'=>'active']) as $e)$active[(int)$e->id]=true;
+            $active=[];$attemptIds=[];
+            foreach($this->rows('lmp_enrolment',['profile_id'=>$profile,'status'=>'active']) as $e){$active[(int)$e->id]=true;if(!empty($e->current_attempt_id))$attemptIds[(int)$e->current_attempt_id]=(int)$e->id;}
+            $charged=[];
+            foreach($attemptIds as $attemptId=>$enrolmentId){$attempts=$this->rows('lmp_attempt',['id'=>$attemptId]);$attempt=$attempts[0]??null;if(!$attempt||$attempt->status!=='active'){unset($active[$enrolmentId]);continue;}if(!empty($attempt->transaction_id))$charged[(int)$attempt->transaction_id]=$enrolmentId;}
+            if($charged){$paid=array_flip(\DavvagCredits::ActiveTransactions('lesson-market-place',$profile,array_keys($charged)));foreach($charged as $tx=>$enrolment)if(!isset($paid[$tx]))unset($active[$enrolment]);}
             foreach($this->rows('lmp_grant',['profile_id'=>$profile,'status'=>'active']) as $grant)if(isset($active[(int)$grant->enrolment_id]))$out['packages'][(int)$grant->lesson_id][]=(int)$grant->enrolment_id;
         }
         return $this->cache[$profile]=$out;

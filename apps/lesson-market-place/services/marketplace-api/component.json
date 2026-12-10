@@ -1,6 +1,6 @@
 {
   "name": "marketplace-api",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "resources": {
     "files": [
       {
@@ -82,5 +82,14 @@
       "course_manager_notification"
     ]
   },
-  "transformers": {}
+  "transformers": {},
+  "dependency": {
+    "plugins": [
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/davvag-credits/davvag-credits.php"
+      }
+    ]
+  }
 }

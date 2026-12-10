@@ -9,7 +9,7 @@ if (defined("PLUGIN_PATH")) {
     if (!class_exists("Profile") && defined("PLUGIN_PATH_LOCAL") && file_exists(PLUGIN_PATH_LOCAL . "/profile/profile.php")) require_once(PLUGIN_PATH_LOCAL . "/profile/profile.php");
     if (file_exists(PLUGIN_PATH . "/davvag-flow/flow.php")) require_once(PLUGIN_PATH . "/davvag-flow/flow.php");
 }
-if (defined("TENANT_RESOURCE_LOCATION") && file_exists(TENANT_RESOURCE_LOCATION . "/apps/davvag-credit-points/lib/CreditLedgerService.php")) require_once(TENANT_RESOURCE_LOCATION . "/apps/davvag-credit-points/lib/CreditLedgerService.php");
+require_once dirname(__DIR__,4).'/plugins/davvag-credits/davvag-credits.php';
 
 class LessonRules {
     public static function truthy($value) {
@@ -443,7 +443,7 @@ class ApiService {
         $body=$this->body($req);$lesson=!empty($body->lesson_id)?$this->byId($this->lessonNs,$body->lesson_id):null;$student=$this->requestedStudent($body);
         if(!$lesson||$this->isDeleted($lesson)||!$this->validProfile($student))return$this->error($res,"A valid active lesson and learner profile are required.");
         if(!$this->canAccessLesson($lesson,$student->id)||!$this->progressionUnlockedFor($lesson,$student->id))return$this->error($res,"Complete the previous lesson requirements before opening this lesson.");
-        if(!$this->isTeacher()&&!$this->hasPaidLessonAccess($lesson,$student->id)){try{$this->creditLedger()->unlockLesson($student->id,$lesson->id,intval($lesson->required_credit_points),array("description"=>"Unlock lesson: ".strval($lesson->title)));}catch(\Throwable$e){return$this->error($res,$e->getMessage());}}
+        if(!$this->isTeacher()&&!$this->hasPaidLessonAccess($lesson,$student->id)){try{\DavvagCredits::UnlockLesson('lesson-manager',$student->id,$lesson->id,intval($lesson->required_credit_points),array("description"=>"Unlock lesson: ".strval($lesson->title)));}catch(\Throwable$e){return$this->error($res,$e->getMessage());}}
         $this->accessResolver=null;
         return $this->touchProgress($body,"viewed",$res);
     }
@@ -821,7 +821,7 @@ class ApiService {
     private function lessonUnlockedFor($target,$studentId){return $this->canAccessLesson($target,$studentId) && ($this->isTeacher() || ($this->progressionUnlockedFor($target,$studentId)&&$this->hasPaidLessonAccess($target,$studentId)));}
     private function progressionUnlockedFor($target,$studentId){if($this->isTeacher())return true;if(!$target||empty($target->subject_id))return false;if(isset($target->status)&&strtolower($target->status)!=="published")return false;$lessons=$this->rows($this->lessonNs,"subject_id:".intval($target->subject_id),"asc");usort($lessons,array($this,"sortLessons"));$previousMet=true;foreach($lessons as$lesson){if(isset($lesson->status)&&strtolower($lesson->status)!=="published")continue;$available=empty($lesson->available_at)||strtotime($lesson->available_at)<=time();if(strval($lesson->id)===strval($target->id))return$previousMet&&$available;$progress=$this->findOne($this->progressNs,"lesson_id:".intval($lesson->id).",student_id:".intval($studentId));$previousMet=!LessonRules::truthy(isset($lesson->progression_enabled)?$lesson->progression_enabled:true)||LessonRules::requirementsMet($lesson,$progress);}return false;}
     private function hasPaidLessonAccess($lesson,$studentId){return $this->isTeacher()?$this->canManageLesson($lesson):$this->access()->financiallyCovered($lesson,$studentId);}
-    private function creditLedger(){if(!class_exists("\\davvag_credit_points\\CreditLedgerService"))throw new \Exception("Credit Points is unavailable. Ask an administrator to install and configure it.");return new \davvag_credit_points\CreditLedgerService();}
+
     private function requestedStudent($body){if($this->isTeacher()&&isset($body->student_id)&&intval($body->student_id)>0)return $this->profile($body->student_id);return $this->currentProfile();}
     private function profile($id){$row=$this->byId("profile",$id);$out=new \stdClass();$out->id=intval($id);$out->name=$row&&isset($row->name)?$row->name:"Student #".$id;if($row&&isset($row->email))$out->email=$row->email;return $out;}
     private function currentProfile(){ $out=new \stdClass();$out->id=0;$out->name="Current user";if($this->currentRole()==="anonymous")return $out;if(class_exists("\\Profile")){$stored=\Profile::getUserProfile();$profile=is_object($stored)&&isset($stored->profile)?$stored->profile:$stored;if(is_object($profile)&&isset($profile->id)&&intval($profile->id)>0)return $profile;}return $out; }

@@ -3,6 +3,7 @@ namespace lesson_market_place;
 
 require_once __DIR__ . '/MarketplaceRules.php';
 require_once __DIR__ . '/MarketplaceData.php';
+require_once dirname(__DIR__,3).'/plugins/davvag-credits/davvag-credits.php';
 
 final class MarketplaceEnrolment
 {
@@ -124,13 +125,11 @@ final class MarketplaceEnrolment
         if ($attempt->status==='active') return $this->safeAttempt($attempt);
         $snapshot=$this->snapshot($attempt);
         MarketplaceRules::transition($attempt->status,'confirm',(int)$snapshot->credit_price);
-        if (!$this->ledger || (int)$snapshot->credit_price<1) throw new MarketplaceException('Payment is unavailable.');
+        if ((int)$snapshot->credit_price<1) throw new MarketplaceException('Payment is unavailable.');
 
         $context=[
             'programCode'=>$snapshot->program_code,
-            'sourceApp'=>'lesson-market-place',
             'referenceType'=>'enrolment',
-            'referenceId'=>(string)$attempt->enrolment_id,
             'idempotencyKey'=>'lmp:enrolment:'.$attempt->enrolment_id.':purchase',
             'description'=>'Enrol in '.$snapshot->name,
             'actorProfileId'=>(int)$profile,
@@ -139,7 +138,7 @@ final class MarketplaceEnrolment
 
         // CreditLedgerService owns this transaction. Its callback is the sole
         // direct-database exception so debit and entitlement grants are atomic.
-        $this->ledger->debit($profile,(int)$snapshot->credit_price,$context,function($db,$tx) use($profile,$attemptId,$versionId) {
+        \DavvagCredits::Spend('lesson-market-place',$profile,(int)$snapshot->credit_price,(string)$attempt->enrolment_id,$context,function($db,$tx) use($profile,$attemptId,$versionId) {
             [$package,$enrolment,$locked]=$this->lockAttemptInCreditTransaction($db,$attemptId);
             if((int)$enrolment->profile_id!==(int)$profile)throw new MarketplaceException('Request not found.');
             if ((int)$locked->version_id!==(int)$versionId) throw new MarketplaceException('Request version changed.');
@@ -149,7 +148,7 @@ final class MarketplaceEnrolment
             $this->catalog->deliverableInCreditTransaction($snapshot,$db);
             $this->grantInCreditTransaction($db,$enrolment,$locked,$snapshot,(int)$tx->id);
             $this->auditInCreditTransaction($db,$enrolment,$locked,$profile,$locked->status,'active','');
-        });
+        },$this->ledger);
 
         $attempt=$this->ownedAttempt((int)$profile,(int)$attemptId);
         $enrolment=$this->data->byId('lmp_enrolment',(int)$attempt->enrolment_id);

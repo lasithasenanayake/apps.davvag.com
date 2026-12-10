@@ -1,0 +1,21 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "fields": [
+    {
+      "fieldName": "id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 32,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "name",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 80
+      }
+    }
+  ]
+}

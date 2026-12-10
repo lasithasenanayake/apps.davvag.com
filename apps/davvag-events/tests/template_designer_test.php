@@ -1,5 +1,6 @@
 <?php
 define('DAVVAG_EVENTS_TESTING',true);
+if(!defined('TENANT_RESOURCE_LOCATION'))define('TENANT_RESOURCE_LOCATION',dirname(__DIR__,3));
 require dirname(__DIR__).'/lib/bootstrap.php';
 use davvag_events\{InvitationTemplates,Support,CardDesign,Domain,TemplateCredits,Fault};
 $checks=0;
@@ -9,7 +10,7 @@ class DesignerLedgerFixture {
     public $balance=100,$calls=0,$keys=[],$last;
     public function database(){return $this;}
     public function summary($id){return (object)['availableBalance'=>$this->balance];}
-    public function one($sql,$types,$params){return isset($this->keys[$params[0]])?(object)['id'=>1]:null;}
+    public function one($sql,$types,$params){return isset($this->keys['event-template:'.$params[4].':'.$params[3]])?(object)['id'=>1]:null;}
     public function debit($profile,$amount,$context){$this->last=$context;if(isset($this->keys[$context['idempotencyKey']]))return;if($amount>$this->balance)throw new RuntimeException('Insufficient balance');$this->calls++;$this->balance-=$amount;$this->keys[$context['idempotencyKey']]=true;}
 }
 $path=__DIR__.'/template-test-'.Support::id().'.json';InvitationTemplates::useTestLibrary($path);

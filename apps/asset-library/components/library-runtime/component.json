@@ -1,0 +1,14 @@
+{
+  "name": "library-runtime",
+  "description": "Asset Library library-runtime",
+  "author": "DAVVAG",
+  "version": "1.0.3",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  }
+}

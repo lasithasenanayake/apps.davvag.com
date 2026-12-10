@@ -1,0 +1,105 @@
+{
+  "components": {
+    "library": {
+      "type": "component",
+      "location": "components"
+    },
+    "asset-picker": {
+      "type": "service",
+      "location": "components"
+    },
+    "library-runtime": {
+      "type": "service",
+      "location": "components"
+    },
+    "asset-library-style": {
+      "type": "component",
+      "location": "components"
+    },
+    "api": {
+      "type": "service",
+      "location": "services"
+    }
+  },
+  "description": {
+    "title": "Asset Library",
+    "author": "DAVVAG",
+    "version": "1.0.4",
+    "icon": "appicon.svg"
+  },
+  "tags": [
+    "showindock",
+    "showincms"
+  ],
+  "configuration": {
+    "webdock": {
+      "startupComponent": "library",
+      "onLoad": [
+        "library-runtime",
+        "asset-library-style",
+        "api"
+      ],
+      "routes": {
+        "partials": {
+          "/": "library",
+          "/mine": "library",
+          "/acquired": "library",
+          "/settings": "library"
+        }
+      }
+    },
+    "dock": {
+      "subapps": [
+        {
+          "name": "Explore assets",
+          "path": "#/app/asset-library/"
+        },
+        {
+          "name": "My assets",
+          "path": "#/app/asset-library/mine"
+        },
+        {
+          "name": "Acquired assets",
+          "path": "#/app/asset-library/acquired"
+        },
+        {
+          "name": "Storage & earnings",
+          "path": "#/app/asset-library/settings"
+        }
+      ]
+    }
+  },
+  "dependencies": {
+    "apps": [
+      "davvag-credit-points"
+    ],
+    "schemas": [
+      "profile",
+      "asset_library_asset",
+      "asset_library_entitlement",
+      "asset_library_category"
+    ],
+    "workflows": [],
+    "plugins": {
+      "local": [
+        "profile",
+        "davvag-assets",
+        "davvag-credits"
+      ],
+      "global": [
+        "auth",
+        "sossdata",
+        "protected-media"
+      ]
+    },
+    "php-extensions": [
+      "fileinfo",
+      "dom",
+      "libxml",
+      "mbstring",
+      "curl",
+      "mysqli",
+      "openssl"
+    ]
+  }
+}

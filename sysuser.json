@@ -20,6 +20,9 @@
     },
     "davvag-tools": {
       "version": "latest"
+    },
+    "asset-library": {
+      "version": "latest"
     }
   },
   "webdock": {

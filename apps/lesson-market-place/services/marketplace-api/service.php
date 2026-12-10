@@ -6,7 +6,7 @@ if(!class_exists('Profile'))require_once PLUGIN_PATH_LOCAL . '/profile/profile.p
 require_once dirname(__DIR__,2) . '/lib/MarketplaceData.php';
 require_once dirname(__DIR__,2) . '/lib/MarketplaceCatalog.php';
 require_once dirname(__DIR__,2) . '/lib/MarketplaceEnrolment.php';
-require_once TENANT_RESOURCE_LOCATION . '/apps/davvag-credit-points/lib/CreditLedgerService.php';
+require_once dirname(__DIR__,4).'/plugins/davvag-credits/davvag-credits.php';
 
 class MarketplaceApi
 {
@@ -39,7 +39,7 @@ class MarketplaceApi
         return null;
     }
     private function id($body,$field='id') { return MarketplaceRules::integer($body->$field ?? 0,$field); }
-    private function engine($paid=false) { return new MarketplaceEnrolment($this->data,$this->catalog,$paid?new \davvag_credit_points\CreditLedgerService():null); }
+    private function engine($paid=false) { return new MarketplaceEnrolment($this->data,$this->catalog,null); }
     private function manage($package) { if (!$package || !$this->staff || (!$this->admin && (int)$package->owner_profile_id!==$this->profile)) throw new MarketplaceException('Package is outside your staff scope.'); return $package; }
     private function packageById($id) { return $this->data->byId('lmp_package',(int)$id); }
     private function page($body) { return [MarketplaceRules::integer($body->limit ?? 20,'Page size',1,100),MarketplaceRules::integer($body->offset ?? 0,'Offset',0,1000000)]; }
@@ -83,7 +83,7 @@ class MarketplaceApi
         foreach (['name','summary','description','cover_image','outcomes','audience','prerequisites'] as $field) $details->$field=$detailSource->$field ?? '';
         $detailsVersion=$package->status==='published' && $published ? (int)$package->published_version_id : $versionId;
         $balance=null; $walletError='';
-        if ($this->profile && $terms->credit_price>0) { try { $balance=(new \davvag_credit_points\CreditLedgerService())->summary($this->profile,$terms->program_code); } catch (\Throwable $error) { $walletError='The credit wallet is unavailable.'; } }
+        if ($this->profile && $terms->credit_price>0) { try { $balance=\DavvagCredits::Balance('lesson-market-place',$this->profile,$terms->program_code); } catch (\Throwable $error) { $walletError='The credit wallet is unavailable.'; } }
         $accessible=[];
         if ($this->profile) { require_once TENANT_RESOURCE_LOCATION . '/apps/lesson-manager/lib/LessonAccess.php'; $access=new \lesson_manager\LessonAccess(); foreach ($terms->lesson_ids as $id) { $lesson=$this->catalog->one('lesson_manager_lesson',$id); if ($lesson && $access->financiallyCovered($lesson,$this->profile)) $accessible[]=(int)$id; } }
         return ['id'=>(int)$package->id,'slug'=>$slug,'status'=>$package->status,'version_id'=>$versionId,'terms'=>$terms,'details'=>$details,'details_version_id'=>$detailsVersion,'attempt'=>$this->engine()->safeAttempt($attempt),'signed_in'=>$this->profile>0,'balance'=>$balance,'wallet_error'=>$walletError,'already_accessible'=>$accessible];
@@ -180,7 +180,7 @@ class MarketplaceApi
 
     public function postPublishPackage($req,$res) { return $this->call($req,$res,function($body) {
         $id=$this->id($body); $revision=$this->id($body,'revision'); $package=$this->manage($this->packageById($id)); $draft=json_decode($package->draft_json); $this->catalog->validateDraft($draft);
-        $programCode=''; if($draft->credit_price>0) { $ledger=new \davvag_credit_points\CreditLedgerService(); $configured=getenv('DAVVAG_LMP_CREDIT_PROGRAM'); $program=$configured?$ledger->program($configured):$ledger->program(); $programCode=$program->code; }
+        $programCode=''; if($draft->credit_price>0) { $configured=getenv('DAVVAG_LMP_CREDIT_PROGRAM'); $program=\DavvagCredits::Program('lesson-market-place',$configured?:'CREDIT'); $programCode=$program->code; }
         $package=$this->manage($this->packageById($id));
         if ((int)$package->draft_revision!==$revision || $package->status==='archived') throw new MarketplaceException('Draft changed or package is archived.');
         $draft=json_decode($package->draft_json); $this->catalog->deliverable($draft); $draft->program_code=$programCode; $draft->slug=$package->slug;

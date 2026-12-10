@@ -1,0 +1,109 @@
+{
+  "serviceOnly": true,
+  "transactional": true,
+  "fields": [
+    {
+      "fieldName": "entitlement_key",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 64,
+        "isPrimary": true
+      }
+    },
+    {
+      "fieldName": "asset_id",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 32
+      }
+    },
+    {
+      "fieldName": "license_code",
+      "dataType": "java.lang.String",
+      "annotations": {
+        "maxLen": 30
+      }
+    },
+    {
+      "fieldName": "created_at",
+      "dataType": "java.util.Date",
+      "annotations": {}
+    },
+    {
+      "fieldName": "buyer_profile_id",
+      "dataType": "int",
+      "annotations": {}
+    },
+    {
+      "fieldName": "seller_profile_id",
+      "dataType": "int",
+      "annotations": {}
+    },
+    {
+      "fieldName": "price_credits",
+      "dataType": "int",
+      "annotations": {}
+    },
+    {
+      "fieldName": "seller_credits",
+      "dataType": "int",
+      "annotations": {}
+    },
+    {
+      "fieldName": "commission_credits",
+      "dataType": "int",
+      "annotations": {}
+    },
+    {
+      "fieldName": "transaction_id",
+      "dataType": "int",
+      "annotations": {}
+    }
+  ],
+  "relations": [
+    {
+      "relationName": "asset_library_right_asset",
+      "relationType": "many-to-one",
+      "targetEntity": "asset_library_asset",
+      "joinColumns": [
+        {
+          "sourceColumn": "asset_id",
+          "targetColumn": "id"
+        }
+      ]
+    },
+    {
+      "relationName": "asset_library_buyer",
+      "relationType": "many-to-one",
+      "targetEntity": "profile",
+      "joinColumns": [
+        {
+          "sourceColumn": "buyer_profile_id",
+          "targetColumn": "id"
+        }
+      ]
+    },
+    {
+      "relationName": "asset_library_seller",
+      "relationType": "many-to-one",
+      "targetEntity": "profile",
+      "joinColumns": [
+        {
+          "sourceColumn": "seller_profile_id",
+          "targetColumn": "id"
+        }
+      ]
+    },
+    {
+      "relationName": "asset_library_charge",
+      "relationType": "many-to-one",
+      "targetEntity": "davvag_credit_transaction",
+      "joinColumns": [
+        {
+          "sourceColumn": "transaction_id",
+          "targetColumn": "id"
+        }
+      ]
+    }
+  ]
+}

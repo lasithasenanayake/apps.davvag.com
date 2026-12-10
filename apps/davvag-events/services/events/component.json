@@ -1,6 +1,6 @@
 {
   "name": "events",
-  "version": "1.10.6",
+  "version": "1.10.7",
   "resources": {
     "files": [
       {
@@ -135,5 +135,14 @@
       }
     }
   },
-  "transformers": {}
+  "transformers": {},
+  "dependency": {
+    "plugins": [
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/davvag-credits/davvag-credits.php"
+      }
+    ]
+  }
 }

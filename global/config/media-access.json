@@ -38,5 +38,9 @@
   "image_editor_font_license": {
     "file": "apps/image-editor/lib/ImageEditorMediaAccess.php",
     "class": "image_editor\\ImageEditorMediaAccess"
+  },
+  "asset_library_private": {
+    "file": "plugins/davvag-assets/davvag-assets.php",
+    "class": "DavvagAssetLibrary"
   }
 }

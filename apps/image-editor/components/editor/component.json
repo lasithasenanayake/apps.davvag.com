@@ -2,11 +2,17 @@
   "name": "editor",
   "description": "Layered thumbnail and poster editor",
   "author": "DAVVAG",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "resources": {
     "files": [
-      {"type": "mainScript", "location": "script.js"},
-      {"type": "mainView", "location": "partial.html"}
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      },
+      {
+        "type": "mainView",
+        "location": "partial.html"
+      }
     ]
   }
 }

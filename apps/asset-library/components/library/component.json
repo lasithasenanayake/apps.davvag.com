@@ -1,0 +1,18 @@
+{
+  "name": "library",
+  "description": "Asset Library library",
+  "author": "DAVVAG",
+  "version": "1.0.4",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      },
+      {
+        "type": "mainView",
+        "location": "partial.html"
+      }
+    ]
+  }
+}

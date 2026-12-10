@@ -68,7 +68,7 @@
   "description": {
     "title": "Credit Points",
     "author": "DAVVAG",
-    "version": "1.5",
+    "version": "1.7",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -162,8 +162,15 @@
     ],
     "workflows": [],
     "plugins": {
-        "local": ["profile"],
-        "global": ["auth","sossdata","notify","protected-media"]
+      "local": [
+        "profile"
+      ],
+      "global": [
+        "auth",
+        "sossdata",
+        "notify",
+        "protected-media"
+      ]
     },
     "php-extensions": [
       "mysqli",

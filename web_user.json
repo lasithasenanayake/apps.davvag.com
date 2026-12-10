@@ -47,6 +47,9 @@
     },
     "userapp": {
       "version": "latest"
+    },
+    "asset-library": {
+      "version": "latest"
     }
   },
   "webdock": {

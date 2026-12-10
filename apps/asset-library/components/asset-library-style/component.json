@@ -1,0 +1,20 @@
+{
+  "name": "asset-library-style",
+  "description": "Asset Library asset-library-style",
+  "author": "DAVVAG",
+  "version": "1.0.1",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ],
+    "css": [
+      {
+        "type": "css",
+        "location": "asset-library.css"
+      }
+    ]
+  }
+}

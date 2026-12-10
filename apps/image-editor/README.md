@@ -1,4 +1,4 @@
-﻿# DAVVAG Image Editor
+# DAVVAG Image Editor
 
 Version 0.2.0 starts Phase 2 while preserving the secure Phase 1 editor for
 thumbnails, posters, social graphics, and reusable tenant templates.
@@ -11,6 +11,15 @@ Version 0.2.2 adds a per-page Transparent background checkbox under Tools.
 The editor shows a checkerboard behind transparent areas. Transparency is retained
 in saved revisions, undo/redo, duplicated pages, and PNG/WebP exports. JPEG exports
 composite transparent areas onto white.
+
+## Asset Library integration (0.2.3)
+
+The Tools panel can import free or acquired images through Asset Library's reusable
+picker. SVG originals remain vectors in the library and become raster image layers
+in the editor. Export supports standalone SVG with embedded image resources and a
+Publish to library action for PNG, SVG, JPEG or WebP exports. The publishing popup
+collects title, description, category, tags, license and free/credit pricing.
+Custom fonts are retained by name in SVG; they are not embedded or outlined.
 
 ## Phase 2 slice: pages and versions
 

@@ -1,0 +1,14 @@
+{
+  "name": "asset-picker",
+  "description": "Asset Library asset-picker",
+  "author": "DAVVAG",
+  "version": "1.0.1",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  }
+}

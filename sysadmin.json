@@ -242,6 +242,9 @@
     },
     "davvag-notifcation": {
       "version": "latest"
+    },
+    "asset-library": {
+      "version": "latest"
     }
   },
   "webdock": {

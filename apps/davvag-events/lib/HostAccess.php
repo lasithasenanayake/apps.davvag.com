@@ -1,6 +1,8 @@
 <?php
 namespace davvag_events;
 
+require_once dirname(__DIR__,3).'/plugins/davvag-credits/davvag-credits.php';
+
 /** Policy is tenant-wide; assignments and zero-credit grants are bounded per profile. */
 final class HostAccess {
     const SCOPE='One-time unlock for this authenticated profile in this tenant, across its occasions.';
@@ -28,13 +30,8 @@ final class HostAccess {
     public static function tier($id) {return self::profile($id)['state']['tier']??'free';}
     public static function assertHost($id) {$p=self::policy();if(empty($p[self::tier($id).'Allowed']))Support::fail('HOST_TIER','Your host tier cannot create or publish new occasions. Existing records and commitments remain accessible.',403);}
     public static function key($profile,$feature) {return 'event-feature:'.hash('sha256',(defined('DATASTORE_DOMAIN')?DATASTORE_DOMAIN:'standalone').'|'.$profile.'|'.$feature);}
-    public static function ledger() {
-        $path=TENANT_RESOURCE_LOCATION.'/apps/davvag-credit-points/lib/CreditLedgerService.php';
-        if(!is_file($path))Support::fail('CREDITS_UNAVAILABLE','The credit wallet is unavailable. Retry later.',503);
-        require_once $path;return new \davvag_credit_points\CreditLedgerService();
-    }
     public static function spend($ledger,$profile,$feature,$includeReversed=false) {
-        return $ledger->database()->one("SELECT t.id FROM davvag_credit_transaction t JOIN davvag_credit_program p ON p.id=t.program_id WHERE p.code='CREDIT' AND t.idempotency_key=? AND t.actor_profile_id=? AND t.source_app='davvag-events' AND t.reference_type='occasion-feature' AND t.reference_id=? AND t.status='POSTED' AND t.transaction_type='SPEND'".($includeReversed?'':" AND NOT EXISTS (SELECT 1 FROM davvag_credit_transaction r WHERE r.original_transaction_id=t.id AND r.status='POSTED')").' LIMIT 1','sis',[self::key($profile,$feature),(int)$profile,$feature]);
+        return \DavvagCredits::FindSpend('davvag-events',$profile,$feature,'occasion-feature',$includeReversed,'CREDIT',$ledger);
     }
     public static function effective($profile,$feature,$record=null,$ledger=null) {
         if(!isset(self::registry()[$feature]))Support::fail('FEATURE','Unknown Events feature.');
@@ -44,7 +41,7 @@ final class HostAccess {
         if(!$f['enabled'])return $out+['message'=>'Disabled by the administrator; saved artifacts remain readable.'];
         if($f[$tier]==='included'){$out['allowed']=true;$out['state']='included';return $out;}
         if(isset($host['state']['zeroGrants'][$feature])){$out['allowed']=true;$out['state']='purchased';return $out;}
-        try{if(self::spend($ledger??self::ledger(),$profile,$feature)){$out['allowed']=true;$out['state']='purchased';return $out;}}
+        try{if(self::spend($ledger,$profile,$feature)){$out['allowed']=true;$out['state']='purchased';return $out;}}
         catch(\Throwable $err){$out['walletUnavailable']=true;}
         if($f[$tier]==='credits'&&$p['creditsEnabled'])$out['state']='credits';
         return $out;
@@ -55,10 +52,8 @@ final class HostAccess {
     public static function view($actor,$ledger=null) {
         $record=AdminSettings::record();$features=[];foreach(self::registry() as $id=>$label)$features[]=self::effective($actor['id'],$id,$record,$ledger);
         $wallet=['available'=>false,'balance'=>null];try{
-            $ledger=$ledger??self::ledger();
-            // Read through the existing ledger adapter without creating a user wallet on Session.
-            $row=$ledger->database()->one("SELECT w.available_balance,w.status FROM davvag_credit_wallet w JOIN davvag_credit_program p ON p.id=w.program_id WHERE p.code='CREDIT' AND p.status='ACTIVE' AND w.owner_profile_id=? AND w.wallet_type='USER_WALLET' LIMIT 1",'i',[(int)$actor['id']]);
-            $wallet=['available'=>!$row||$row->status==='ACTIVE','balance'=>$row?(int)$row->available_balance:0];
+            $balance=\DavvagCredits::Balance('davvag-events',$actor['id'],'CREDIT',$ledger);
+            $wallet=['available'=>$balance->status==='ACTIVE','balance'=>$balance->availableBalance];
         }catch(\Throwable $e){}
         $p=self::policy($record);$tier=self::tier($actor['id']);return ['tier'=>$tier,'canCreate'=>$p[$tier.'Allowed'],'features'=>$features,'wallet'=>$wallet,'scope'=>self::SCOPE];
     }
@@ -72,14 +67,13 @@ final class HostAccess {
             try{Store::saveConnection($host);}catch(Fault $e){if($e->reason!=='CONFLICT'||empty(self::profile($profile)['state']['zeroGrants'][$id]))throw $e;}
         }else{
             try{
-                $ledger=$ledger??self::ledger();
                 if(self::spend($ledger,$profile,$id,true)&&!self::spend($ledger,$profile,$id))Support::fail('FEATURE_REVERSED','This feature spend was reversed. Contact an administrator before purchasing again.',409);
                 // Context is stable across quotes and tabs. The ledger serializes and deduplicates this exact purchase.
-                $ledger->debit((int)$profile,$f['price'],['programCode'=>'CREDIT','sourceApp'=>'davvag-events','referenceType'=>'occasion-feature','referenceId'=>$id,'idempotencyKey'=>self::key($profile,$id),'description'=>'Unlock Events feature: '.self::registry()[$id],'actorProfileId'=>(int)$profile]);
+                \DavvagCredits::Spend('davvag-events',$profile,$f['price'],$id,['programCode'=>'CREDIT','referenceType'=>'occasion-feature','idempotencyKey'=>self::key($profile,$id),'description'=>'Unlock Events feature: '.self::registry()[$id],'actorProfileId'=>(int)$profile],null,$ledger);
                 if(!self::spend($ledger,$profile,$id))Support::fail('FEATURE_REVERSED','A posted, unreversed feature spend is required.',409);
             }catch(Fault $e){throw $e;}catch(\Throwable $e){
                 // Another tab or an interrupted response may already have completed the spend.
-                try{if($ledger&&self::spend($ledger,$profile,$id))return ['featureId'=>$id,'alreadyUnlocked'=>true];}catch(\Throwable $ignored){}
+                try{if(self::spend($ledger,$profile,$id))return ['featureId'=>$id,'alreadyUnlocked'=>true];}catch(\Throwable $ignored){}
                 if(stripos($e->getMessage(),'Insufficient')!==false)Support::fail('INSUFFICIENT_CREDITS','Your wallet needs more credits for this feature.',402);
                 Support::fail('CREDITS_UNAVAILABLE','Purchase could not be confirmed. Refresh access and retry; a completed spend is recovered automatically.',503);
             }

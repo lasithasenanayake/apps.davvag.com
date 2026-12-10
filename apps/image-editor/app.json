@@ -1,25 +1,56 @@
 {
   "components": {
-    "workspace": {"type": "component", "location": "components"},
-    "editor": {"type": "component", "location": "components"},
-    "template-gallery": {"type": "component", "location": "components"},
-    "template-manager": {"type": "component", "location": "components"},
-    "font-manager": {"type": "component", "location": "components"},
-    "editor-runtime": {"type": "service", "location": "components"},
-    "image-editor-style": {"type": "component", "location": "components"},
-    "api": {"type": "service", "location": "services"}
+    "workspace": {
+      "type": "component",
+      "location": "components"
+    },
+    "editor": {
+      "type": "component",
+      "location": "components"
+    },
+    "template-gallery": {
+      "type": "component",
+      "location": "components"
+    },
+    "template-manager": {
+      "type": "component",
+      "location": "components"
+    },
+    "font-manager": {
+      "type": "component",
+      "location": "components"
+    },
+    "editor-runtime": {
+      "type": "service",
+      "location": "components"
+    },
+    "image-editor-style": {
+      "type": "component",
+      "location": "components"
+    },
+    "api": {
+      "type": "service",
+      "location": "services"
+    }
   },
   "description": {
     "title": "Image Editor",
     "author": "DAVVAG",
-    "version": "0.2.2",
+    "version": "0.2.3",
     "icon": "appicon.svg"
   },
-  "tags": ["showindock","showincms"],
+  "tags": [
+    "showindock",
+    "showincms"
+  ],
   "configuration": {
     "webdock": {
       "startupComponent": "workspace",
-      "onLoad": ["image-editor-style", "editor-runtime", "api"],
+      "onLoad": [
+        "image-editor-style",
+        "editor-runtime",
+        "api"
+      ],
       "routes": {
         "partials": {
           "/": "workspace",
@@ -33,16 +64,34 @@
     },
     "dock": {
       "subapps": [
-        {"name": "My designs", "path": "#/app/image-editor"},
-        {"name": "Templates", "path": "#/app/image-editor/templates"},
-        {"name": "Fonts", "path": "#/app/image-editor/fonts"},
-        {"name": "Template administration", "path": "#/app/image-editor/admin/templates"},
-        {"name": "Font administration", "path": "#/app/image-editor/admin/fonts"}
+        {
+          "name": "My designs",
+          "path": "#/app/image-editor"
+        },
+        {
+          "name": "Templates",
+          "path": "#/app/image-editor/templates"
+        },
+        {
+          "name": "Fonts",
+          "path": "#/app/image-editor/fonts"
+        },
+        {
+          "name": "Template administration",
+          "path": "#/app/image-editor/admin/templates"
+        },
+        {
+          "name": "Font administration",
+          "path": "#/app/image-editor/admin/fonts"
+        }
       ]
     }
   },
   "dependencies": {
-    "apps": ["davvag-tools"],
+    "apps": [
+      "davvag-tools",
+      "asset-library"
+    ],
     "schemas": [
       "profile",
       "image_editor_project",
@@ -55,9 +104,18 @@
     ],
     "workflows": [],
     "plugins": {
-        "local": ["profile"],
-        "global": ["auth","phpcache","sossdata"]
+      "local": [
+        "profile"
+      ],
+      "global": [
+        "auth",
+        "phpcache",
+        "sossdata"
+      ]
     },
-    "php-extensions": ["fileinfo", "iconv"]
+    "php-extensions": [
+      "fileinfo",
+      "iconv"
+    ]
   }
 }
