@@ -1,14 +1,16 @@
 WEBDOCK.component().register(function (exports) {
     var api, runtime, routes, adapter, autosaveTimer, changeVersion = 0, saveQueued = false;
-    var data = { project: {}, revisionId: null, ready: false, dirty: false, saving: false, saveState: 'Loading', error: '', selection: null, fonts: [], assets: [], uploading: false, zoom: 1, background: '#ffffff', transparentBackground: false, pages: [], currentPage: 0, maxPages: 30, revisionOpen: false, revisionLoading: false, revisions: [], revisionLabel: '', restoringRevisionId: null, exportOpen: false, exporting: false, exportForm: { format: 'png', scale: 1, quality: 0.92 } };
+    var data = { propertiesOpen: false, svgOpen: false, svgConfigLoading: false, svgConfigured: false, svgMode: 'text', svgModes: { text: { configured: false }, image: { configured: false } }, svgConfigurationLoaded: false, svgVectorizing: false, svgResultMode: '', svgResultPrompt: '', svgPublishing: false, svgPublishNotice: '', svgReferenceRequired: false, svgModel: '', svgOutputLimit: 0, svgAdministrator: false, svgPrompt: '', svgWidth: '', svgHeight: '', svgReference: '', svgReferenceName: '', svgReferenceLoading: false, svgSource: '', svgPreview: '', svgError: '', svgGenerating: false, svgInserting: false, project: {}, revisionId: null, ready: false, dirty: false, saving: false, saveState: 'Loading', error: '', selection: null, fonts: [], assets: [], uploading: false, zoom: 1, background: '#ffffff', transparentBackground: false, pages: [], currentPage: 0, maxPages: 30, revisionOpen: false, revisionLoading: false, revisions: [], revisionLabel: '', restoringRevisionId: null, exportOpen: false, exporting: false, exportForm: { format: 'png', scale: 1, quality: 0.92 } };
 
     exports.vue = {
         data: data,
-        methods: { goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, importLibrary: importLibrary, publishLibrary: publishLibrary, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, toggleTransparentBackground: toggleTransparentBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
+        methods: { setSvgMode: setSvgMode, openSvg: openSvg, closeSvg: closeSvg, svgDialogKeydown: svgDialogKeydown, chooseSvgReference: chooseSvgReference, clearSvgReference: clearSvgReference, generateSvg: generateSvg, downloadSvg: downloadSvg, publishGeneratedSvg: publishGeneratedSvg, insertSvg: insertSvg, goBack: goBack, goFonts: goFonts, rename: rename, save: save, addText: addText, addShape: addShape, uploadImage: uploadImage, importLibrary: importLibrary, publishLibrary: publishLibrary, updateSelection: updateSelection, applyFont: applyFont, deleteSelected: deleteSelected, duplicateSelected: duplicateSelected, toggleLock: toggleLock, toggleHidden: toggleHidden, layer: function (d) { adapter.layer(d); }, align: function (a) { adapter.align(a); }, fitImage: function (mode) { adapter.fitSelectedImage(mode); }, flipImage: flipImage, undo: undo, redo: redo, changeBackground: changeBackground, toggleTransparentBackground: toggleTransparentBackground, switchPage: switchPage, addPage: addPage, deletePage: deletePage, movePage: movePage, openRevisionHistory: openRevisionHistory, saveNamedRevision: saveNamedRevision, restoreRevision: restoreRevision, applyZoom: applyZoom, changeZoom: changeZoom, actualSize: function () { data.zoom = 1; applyZoom(); }, fitZoom: fitZoom, openExport: function () { data.exportOpen = true; }, exportDesign: exportDesign, handleKeydown: handleKeydown },
         onReady: init
     };
 
     function init() {
+        ensureStyles();
+
         api = exports.getComponent('api'); runtime = exports.getComponent('editor-runtime'); routes = exports.getShellComponent('soss-routes');
         if (!runtime || typeof runtime.create !== 'function') runtime = window.DAVVAGImageEditorRuntime;
         if (!runtime || typeof runtime.create !== 'function') { data.error = 'The canvas runtime could not be initialized.'; data.saveState = 'Load failed'; return; }
@@ -21,9 +23,123 @@ WEBDOCK.component().register(function (exports) {
                 return loadDocumentFonts(payload.document).then(function () { return adapter.load(payload.document); });
             });
         }).then(function () {
-            data.ready = true; data.saveState = 'Saved'; bindUnload();
+            data.ready = true; data.saveState = 'Saved'; bindUnload(); sizeEditor();
             window.requestAnimationFrame(function () { window.requestAnimationFrame(function () { fitZoom(); if (adapter && adapter.refreshLayout) adapter.refreshLayout(); }); });
         }).catch(fail);
+    }
+    function ensureStyles() {
+        if (document.getElementById('image-editor-common-css')) return;
+        var link = document.createElement('link'); link.id = 'image-editor-common-css'; link.rel = 'stylesheet';
+        link.href = 'components/image-editor/image-editor-style/file/image-editor.css?v=0.4.3'; document.head.appendChild(link);
+    }
+    function sizeEditor() {
+        var canvas = document.getElementById('ie-design-canvas'), root = canvas && canvas.closest('.ie-editor');
+        if (!root) return;
+        function resize() {
+            if (!root.isConnected) { window.removeEventListener('resize', resize); if (observer) observer.disconnect(); return; }
+            root.style.setProperty('--ie-editor-height', Math.max(380, window.innerHeight - Math.max(0, root.getBoundingClientRect().top) - 12) + 'px');
+            if (adapter && adapter.refreshLayout) adapter.refreshLayout();
+        }
+        var observer = typeof ResizeObserver === 'function' ? new ResizeObserver(function () { resize(); }) : null;
+        if (observer) observer.observe(root.parentElement);
+        window.addEventListener('resize', resize); resize(); window.requestAnimationFrame(fitZoom);
+    }
+    function syncSvgMode() {
+        var mode = data.svgModes[data.svgMode] || {};
+        data.svgConfigured = !!mode.configured; data.svgReferenceRequired = data.svgMode === 'image'; data.svgVectorizing = !!mode.vectorizing; data.svgModel = mode.model || ''; data.svgOutputLimit = Number(mode.maxOutputTokens) || 0;
+    }
+    function setSvgMode(mode) {
+        if (data.svgGenerating || data.svgConfigLoading || ['text','image'].indexOf(mode) < 0) return;
+        data.svgMode = mode; data.svgError = ''; syncSvgMode();
+    }
+    function openSvg() {
+        data.svgOpen = true; data.svgError = ''; data.svgConfigLoading = true; data.svgConfigured = false;
+        request(api.services.SvgConfiguration()).then(function (response) {
+            var config = unwrap(response); data.svgAdministrator = !!config.administrator;
+            data.svgModes = config.modes || { text: { configured: !!config.configured && !config.referenceRequired, model: config.model || '' }, image: { configured: !!config.configured && !!config.referenceRequired, model: config.model || '', vectorizing: !!config.referenceRequired } };
+            if (!data.svgConfigurationLoaded) data.svgMode = config.defaultMode || (config.referenceRequired ? 'image' : 'text');
+            data.svgConfigurationLoaded = true; syncSvgMode();
+        }).catch(function (error) { data.svgError = error.message || 'Generator settings could not be loaded.'; }).finally(function () {
+            data.svgConfigLoading = false;
+            window.setTimeout(function () { var prompt = document.getElementById(data.svgMode === 'image' ? 'ie-svg-reference' : 'ie-svg-prompt'); if (prompt) prompt.focus(); }, 0);
+        });
+    }
+    function closeSvg() { data.svgOpen = false; window.setTimeout(function () { var tool = document.getElementById('ie-svg-tool'); if (tool) tool.focus(); }, 0); }
+    function svgDialogKeydown(event) {
+        if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeSvg(); return; }
+        if (event.key !== 'Tab') return;
+        var nodes = event.currentTarget.querySelectorAll('button:not([disabled]), textarea, input:not([disabled]), a[href]');
+        var first = nodes[0], last = nodes[nodes.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    function clearSvgReference() { data.svgReference = ''; data.svgReferenceName = ''; var input = document.getElementById('ie-svg-reference'); if (input) input.value = ''; }
+    function chooseSvgReference(event) {
+        var file = event.target.files && event.target.files[0]; if (!file) return;
+        data.svgError = '';
+        if (file.size > 5242880 || ['image/png','image/jpeg','image/webp'].indexOf(file.type) < 0) { data.svgError = 'Choose a PNG, JPEG or WebP image up to 5 MB.'; return; }
+        data.svgReferenceLoading = true;
+        var reader = new FileReader();
+        reader.onload = function () { data.svgReference = String(reader.result); data.svgReferenceName = file.name; data.svgReferenceLoading = false; };
+        reader.onerror = function () { data.svgError = 'The reference image could not be read.'; data.svgReferenceLoading = false; };
+        reader.readAsDataURL(file);
+    }
+    function generateSvg() {
+        if (data.svgPublishing || data.svgGenerating || data.svgReferenceLoading || data.svgConfigLoading || !data.svgConfigured || (data.svgMode === 'image' ? !data.svgReference : !data.svgPrompt.trim())) return;
+        data.svgGenerating = true; data.svgError = ''; var mode = data.svgMode; var brief = mode === 'image' && data.svgVectorizing ? '' : data.svgPrompt;
+        var payload = { projectId: data.project.id, mode: mode, prompt: data.svgPrompt, reference: mode === 'image' ? data.svgReference : '' };
+        if (data.svgWidth !== '') payload.outputWidth = data.svgWidth;
+        if (data.svgHeight !== '') payload.outputHeight = data.svgHeight;
+        request(api.services.GenerateSvg(payload)).then(function (response) {
+            var result = unwrap(response);
+            if (!result || !result.svg) throw new Error('The agent returned no SVG.');
+            if (data.svgPreview) URL.revokeObjectURL(data.svgPreview);
+            data.svgSource = result.svg; data.svgResultMode = mode; data.svgResultPrompt = brief; data.svgPublishNotice = ''; data.svgPreview = URL.createObjectURL(new Blob([result.svg], { type: 'image/svg+xml' }));
+        }).catch(function (error) { data.svgError = error.message || 'SVG generation failed. Please try again.'; }).finally(function () { data.svgGenerating = false; });
+    }
+    function downloadSvg() {
+        var url = URL.createObjectURL(new Blob([data.svgSource], { type: 'image/svg+xml' })), link = document.createElement('a');
+        link.href = url; link.download = 'generated-artwork.svg'; document.body.appendChild(link); link.click(); link.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 5000);
+    }
+    function publishGeneratedSvg() {
+        if (!data.svgSource || data.svgGenerating || data.svgPublishing) return;
+        data.svgPublishing = true; data.svgError = ''; data.svgPublishNotice = '';
+        var source = data.svgSource;
+        var title = Array.from(String(data.project.title || 'Generated artwork') + ' - SVG').slice(0, 160).join('');
+        var description = Array.from(data.svgResultPrompt || (data.svgResultMode === 'image' ? 'Vector artwork generated from a reference image.' : 'AI-generated vector artwork.')).slice(0, 3000).join('');
+        return new Promise(function (resolve, reject) {
+            exports.getAppComponent('asset-library', 'asset-picker', function (picker) {
+                if (!picker || picker.error || typeof picker.publish !== 'function') { reject(new Error(picker && picker.message || 'Asset Library is unavailable. Please try again.')); return; }
+                resolve(picker);
+            });
+        }).then(function (picker) {
+            var name = String(data.project.title || 'generated-artwork').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '') || 'generated-artwork';
+            var file = new File([source], name.slice(0, 120) + '.svg', { type: 'image/svg+xml' });
+            return picker.publish(file, { assetTitle: title, description: description }, function () {
+                data.svgPublishNotice = data.svgSource === source ? 'Published to Asset Library.' : 'The previous generated SVG was published to Asset Library.';
+            });
+        }).catch(function (error) {
+            data.svgError = error.message || 'The publishing form could not be opened. Your generated SVG is still available.';
+        }).finally(function () { data.svgPublishing = false; });
+    }
+    function insertSvg() {
+        if (!data.svgPreview || data.uploading || data.svgInserting) return;
+        data.svgInserting = true; data.svgError = '';
+        var image = new Image();
+        image.onload = function () {
+            var canvas = document.createElement('canvas'); canvas.width = image.naturalWidth; canvas.height = image.naturalHeight;
+            try {
+                canvas.getContext('2d').drawImage(image, 0, 0);
+                canvas.toBlob(function (blob) {
+                    data.svgInserting = false;
+                    if (!blob) { data.svgError = 'The SVG could not be rendered.'; return; }
+                    uploadImageFile(new File([blob], 'generated-artwork.png', { type: 'image/png' }), false, closeSvg);
+                }, 'image/png');
+            } catch (error) { data.svgInserting = false; data.svgError = 'The SVG could not be added: ' + error.message; }
+        };
+        image.onerror = function () { data.svgInserting = false; data.svgError = 'The SVG could not be rendered. You can download the original SVG.'; };
+        image.src = data.svgPreview;
     }
     function waitForCanvas(attempts) {
         return new Promise(function (resolve, reject) {
@@ -38,7 +154,22 @@ WEBDOCK.component().register(function (exports) {
         });
     }
     function unwrap(response) { return response && response.result !== undefined ? response.result : response; }
-    function request(call) { return new Promise(function (resolve, reject) { try { call.then(resolve, reject); if (typeof call.error === 'function') call.error(reject); } catch (error) { reject(error); } }); }
+    function request(call) {
+        return new Promise(function (resolve, reject) {
+            function failed(error) {
+                if (error instanceof Error) { reject(error); return; }
+                var detail = error && (error.responseJSON || error);
+                if (error && error.responseText && !error.responseJSON) { try { detail = JSON.parse(error.responseText); } catch (ignored) {} }
+                if (detail && detail.result !== undefined) detail = detail.result;
+                var message = typeof detail === 'string' ? detail : detail && (detail.message || detail.error);
+                reject(new Error(typeof message === 'string' && message ? message : 'The request could not be completed.'));
+            }
+            try {
+                call.then(function (response) { if (response && response.success === false) failed(response); else resolve(response); }, failed);
+                if (typeof call.error === 'function') call.error(failed);
+            } catch (error) { failed(error); }
+        });
+    }
     function projectId() { var match = String(window.location.hash).match(/[?&]id=(\d+)/); return match ? Number(match[1]) : 0; }
     function uuid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2); }
     function navigate(path) { if (routes && routes.appNavigate) routes.appNavigate(path); else window.location.hash = '#/app/image-editor/' + path.replace(/^\.\.\//, ''); }
@@ -148,13 +279,13 @@ WEBDOCK.component().register(function (exports) {
     function uploadImage(event, replace) {
         var file = event.target.files && event.target.files[0]; event.target.value = ''; uploadImageFile(file, replace);
     }
-    function uploadImageFile(file, replace) {
+    function uploadImageFile(file, replace, onAdded) {
         if (!file || data.uploading) return;
         data.uploading = true; data.error = ''; file.uploadName = uuid() + '.' + String(file.name.split('.').pop() || 'png').toLowerCase();
         exports.getAppComponent('davvag-tools', 'davvag-file-uploader', function (uploader) {
             uploader.initialize(); uploader.upload_uncompressed([file], 'image_editor_asset', null, function () {
                 var reference = 'components/dock/soss-uploader/service/get/image_editor_asset/' + file.uploadName;
-                request(api.services.RegisterAsset({ projectId: data.project.id, mediaReference: reference, originalName: file.name })).then(function (response) { var asset = unwrap(response).asset; return replace ? adapter.replaceSelectedImage(asset) : adapter.addImage(asset, {}); }).catch(fail).finally(function () { data.uploading = false; if (uploader.close) uploader.close(); });
+                request(api.services.RegisterAsset({ projectId: data.project.id, mediaReference: reference, originalName: file.name })).then(function (response) { var asset = unwrap(response).asset; return replace ? adapter.replaceSelectedImage(asset) : adapter.addImage(asset, {}); }).then(function () { if (onAdded) onAdded(); }).catch(function (error) { if (data.svgOpen) data.svgError = error.message || 'The image could not be added.'; fail(error); }).finally(function () { data.uploading = false; if (uploader.close) uploader.close(); });
             });
         });
     }
@@ -226,6 +357,8 @@ WEBDOCK.component().register(function (exports) {
         }).catch(function (error) { data.error = 'Export failed: ' + (error.message || 'required assets or fonts did not load.'); }).finally(function () { data.exporting = false; });
     }
     function handleKeydown(event) {
+        if (event.target.closest && event.target.closest('.ie-modal')) return;
+        if (event.key === 'Escape') { data.propertiesOpen = false; return; }
         var tag = event.target && event.target.tagName && event.target.tagName.toLowerCase(); if (tag === 'input' || tag === 'textarea' || tag === 'select' || event.target.isContentEditable) return;
         if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') { event.preventDefault(); save('manual'); }
         else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'd') { event.preventDefault(); duplicateSelected(); }

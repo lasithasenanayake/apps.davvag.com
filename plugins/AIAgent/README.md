@@ -107,3 +107,23 @@ php apps/ai-agent-creator/tests/run.php
 
 The plugin tests use temporary storage and mocked provider responses. They never
 send a request to an external model or modify the active tenant's saved agents.
+
+Image Editor can call `Interact` with `task: "svg-vectorization"` for an
+Unlimited-SVG model served by LM Studio. This mode requires exactly one image,
+uses image then ` SVG:` as its only provider message, and skips conversational
+context and skills. Sampling, output allowance and timeout are adjusted for that
+request without rewriting saved configuration. Ordinary runs retain their existing
+modalities, prompts and limits.
+
+`task: "svg-generation"` retains ordinary instruction prompts and model settings
+while allowing a 180-second request timeout for local SVG generation. Ordinary
+agent calls retain the 60-second timeout. Inline media URLs are preserved in full
+rather than passed through the 50 KB text helper. Their actual decoded bytes are
+counted toward the 10 MB attachment and 20 MB total limits, regardless of any
+caller-supplied size. Encoded references are bounded before decoding.
+
+Run results include normalized `finishReason`, original `providerFinishReason`, and
+`maxOutputTokens` from the actual provider payload. Gemini MAX_TOKENS maps to
+`length`, and Google thought parts are excluded from the final text reply.
+Credential masking preserves only allowlisted numeric token-limit fields (and
+null unknown limits); credentials and nonnumeric token values remain masked.

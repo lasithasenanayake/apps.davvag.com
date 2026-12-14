@@ -1,57 +1,61 @@
 {
-    "components": {
-        "creator-console": {
-            "type": "component",
-            "location": "components"
-        },
-        "creator-api": {
-            "type": "service",
-            "location": "services"
-        }
+  "components": {
+    "creator-console": {
+      "type": "component",
+      "location": "components"
     },
-    "description": {
-        "title": "AI Agent Creator",
-        "author": "Davvag",
-        "version": "0.5.3",
-        "icon": "ai-agent-creator-icon.png"
-    },
-    "tags": [
-        "showindock"
-    ],
-    "configuration": {
-        "webdock": {
-            "startupComponent": "creator-console",
-            "onLoad": [
-                "creator-api"
-            ],
-            "routes": {
-                "partials": {
-                    "/": "creator-console"
-                }
-            }
-        }
-    },
-    "dependencies": {
-        "apps": [
-
-            "davvag-tools"
-        ],
-        "schemas": [
-
-            "profile",
-            "users",
-            "usergroups",
-            "domain_permision",
-            "ai_agent_billing_usage",
-            "ai_agent_error_log"
-        ],
-        "workflows": [],
-        "plugins": {
-            "local": ["AIAgent"],
-            "global": ["auth","phpcache","sossdata"]
-        },
-        "php-extensions": [
-            "curl"
-        ]
+    "creator-api": {
+      "type": "service",
+      "location": "services"
     }
+  },
+  "description": {
+    "title": "AI Agent Creator",
+    "author": "Davvag",
+    "version": "0.5.4",
+    "icon": "ai-agent-creator-icon.png"
+  },
+  "tags": [
+    "showindock"
+  ],
+  "configuration": {
+    "webdock": {
+      "startupComponent": "creator-console",
+      "onLoad": [
+        "creator-api"
+      ],
+      "routes": {
+        "partials": {
+          "/": "creator-console"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "apps": [
+      "davvag-tools"
+    ],
+    "schemas": [
+      "profile",
+      "users",
+      "usergroups",
+      "domain_permision",
+      "ai_agent_billing_usage",
+      "ai_agent_error_log"
+    ],
+    "workflows": [],
+    "plugins": {
+      "local": [
+        "AIAgent"
+      ],
+      "global": [
+        "auth",
+        "phpcache",
+        "sossdata"
+      ]
+    },
+    "php-extensions": [
+      "curl"
+    ]
+  }
 }

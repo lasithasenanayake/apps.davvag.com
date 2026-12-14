@@ -61,12 +61,12 @@ test('DOM-mounted learning page renders loading and course options', async t => 
 test('DOM mount resumes the saved section and preserves material on Back/Next', async t => {
     const page = mount(t, {current_section:'reading:2',section_updated_at:'2026-11-16 10:00:00',completed_sections:['reading:1']}, '?course_id=4&subject_id=5');
     await settle();
-    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent, 'Second material');
+    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent.trim(), 'Second material');
     assert.match(page.w.document.querySelector('.lm-section-progress').textContent, /Section 2 of 4/);
     page.m.sectionBack(); await settle();
-    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent, 'First material');
+    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent.trim(), 'First material');
     page.m.sectionNext(); await settle();
-    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent, 'Second material');
+    assert.equal(page.w.document.querySelector('[data-lm-section-heading]').textContent.trim(), 'Second material');
     assert.equal(page.errors.length, 0, page.errors.map(e => e.message).join('\n'));
 });
 

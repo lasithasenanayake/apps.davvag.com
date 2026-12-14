@@ -1,0 +1,18 @@
+<!doctype html><meta charset="utf-8"><title>Agent token controls regression</title><link rel="stylesheet" href="../components/creator-console/creator-console.css"><div id="mount"></div><pre id="results">RUNNING</pre><script src="../../../lib/jquery.js"></script><script>window.WEBDOCK={component:()=>({register:factory=>window.factory=factory})};</script><script src="../components/creator-console/script.js"></script><script>
+(async()=>{
+const checks=[];function check(ok,m){if(!ok)throw Error(m);checks.push(m)}const tick=()=>new Promise(r=>setTimeout(r,30));
+try{
+ const providers=await(await fetch('../../../providers.json')).json();let captured;
+ const agent={agentCode:'image-gen',name:'SVG agent fixture',description:'SVG illustrations',capabilities:['svg'],skills:[],configuration:{provider:{type:'google',model:'gemini-3.5-flash-lite'},agent:{startupPrompt:''},parameters:{maxTokens:16384,temperature:0.7},modalities:{input:['text'],output:['text']},connection:{}}};
+ function raw(value){return{then(cb){cb({success:true,result:value});return this},error(){return this}}}
+ const api={services:{Providers:()=>raw(providers),ListAgents:()=>raw({success:true,agents:[agent]}),SaveAgent:body=>{captured=body;agent.configuration.parameters.maxTokens=Number(body.maxTokens);return raw({success:true,agent,agents:[agent]})}}};
+ const out={getComponent:()=>api,getAppComponent:(a,c,cb)=>cb({initialize(){}})};window.factory(out);document.getElementById('mount').innerHTML=await(await fetch('../components/creator-console/partial.html')).text();out.onReady($('#mount'));await tick();
+ $('[data-agent-item="image-gen"]').trigger('click');await tick();
+ check($('[data-max-tokens]').val()==='16384','Saved numeric token limit renders correctly');check($('[data-max-tokens]').attr('max')==='65536','Model output ceiling is visible and enforced');
+ $('[data-estimate-output]').val('50000000').trigger('input');check($('[data-max-tokens]').val()==='16384','Cost estimate never changes runtime token limit');
+ $('[data-save-agent]').trigger('click');await tick();check(String(captured.maxTokens)==='16384','Saving uses the runtime limit rather than hypothetical output');
+ $('[data-max-tokens]').val('8192');$('[data-save-agent]').trigger('click');await tick();check(String(captured.maxTokens)==='8192','Editing actual maximum applies to saved configuration');
+ check($('[data-estimate-output]').val()==='50000000','Cost calculator remains independent');
+ document.getElementById('results').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');document.querySelector('[data-max-tokens]').scrollIntoView({block:'center'});
+}catch(e){document.getElementById('results').textContent='FAIL '+e.stack}
+})();</script>

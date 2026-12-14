@@ -1,7 +1,14 @@
 WEBDOCK.component().register(function (exports) {
-    var api, router;
+    var api,
+        router,
+        loadVersion = 0,
+        subjectVersion = 0;
+    var reviewSnapshot = '',
+        attemptSnapshot = '';
     // Reactive state used by partial.html.
     var data = {
+        loading: true,
+        saving: false,
         courses: [],
         subjects: [],
         lessons: [],
@@ -21,6 +28,8 @@ WEBDOCK.component().register(function (exports) {
             date_to: '',
             search: ''
         },
+        reviewError: '',
+        attemptError: '',
         selected: null,
         selectedAttempt: null,
         reviewForm: { marks: 0, feedback: '', status: 'graded', approve: true },
@@ -35,11 +44,14 @@ WEBDOCK.component().register(function (exports) {
         methods: {
             go: go,
             load: load,
+            resetFilters: resetFilters,
             courseChanged: courseChanged,
             subjectChanged: subjectChanged,
             subjectsForCourse: subjectsForCourse,
             assignmentsForSubject: assignmentsForSubject,
             select: select,
+            cancelReview: cancelReview,
+            cancelAttemptReview: cancelAttemptReview,
             saveReview: saveReview,
             selectAttempt: selectAttempt,
             saveAttemptReview: saveAttemptReview,
@@ -52,17 +64,21 @@ WEBDOCK.component().register(function (exports) {
 
     // Connect framework services and load the initial page data.
     function init() {
+        ensureStyles();
         api = exports.getComponent('api');
         router = exports.getShellComponent('soss-routes');
-        api.services.Bootstrap({}).then(function (r) {
-            if (!r.success) return fail(msg(r, 'Teacher access is required.'));
-            var x = r.result || {};
-            data.courses = x.courses || [];
-            data.subjects = x.subjects || [];
-            data.assignments = x.assignments || [];
-            data.profiles = x.profiles || [];
-            load();
-        });
+        call('Bootstrap', {})
+            .then(function (x) {
+                data.courses = x.courses || [];
+                data.subjects = x.subjects || [];
+                data.assignments = x.assignments || [];
+                data.profiles = x.profiles || [];
+                load();
+            })
+            .catch(function (e) {
+                data.loading = false;
+                fail(e.message);
+            });
     }
 
     // Filter reviews by course, subject, and assignment.
@@ -83,6 +99,7 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function courseChanged() {
+        subjectVersion++;
         data.filters.subject_id = '';
         data.filters.lesson_id = '';
         data.filters.assignment_id = '';
@@ -91,35 +108,77 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function subjectChanged() {
+        var token = ++subjectVersion,
+            id = data.filters.subject_id;
         data.filters.lesson_id = '';
-        data.filters.assignment_id = '';
-        if (!data.filters.subject_id) {
-            data.lessons = [];
-            load();
-            return;
-        }
-        api.services.ListLessons({ subject_id: data.filters.subject_id }).then(function (r) {
-            data.lessons = r.result || [];
-            data.lessons.sort(function (a, b) {
-                return Number(a.lesson_order) - Number(b.lesson_order);
+        data.lessons = [];
+        if (Object.prototype.hasOwnProperty.call(data.filters, 'assignment_id'))
+            data.filters.assignment_id = '';
+        if (!id) return load();
+        return call('ListLessons', { subject_id: id })
+            .then(function (rows) {
+                if (token !== subjectVersion || String(id) !== String(data.filters.subject_id))
+                    return;
+                data.lessons = rows || [];
+                data.lessons.sort(function (a, b) {
+                    return Number(a.lesson_order) - Number(b.lesson_order);
+                });
+                return load();
+            })
+            .catch(function (e) {
+                fail(e.message);
             });
-            load();
-        });
     }
 
     function load() {
-        api.services.SubmissionsReport(clone(data.filters)).then(function (r) {
-            if (r.success) data.rows = r.result || [];
-            else fail(msg(r, 'Submissions could not be loaded.'));
+        if (
+            data.filters.date_from &&
+            data.filters.date_to &&
+            data.filters.date_from > data.filters.date_to
+        )
+            return fail('The end date must be on or after the start date.');
+        var token = ++loadVersion,
+            filters = clone(data.filters);
+        data.loading = true;
+        data.errors = [];
+        return Promise.all(
+            [
+                ['SubmissionsReport', 'rows'],
+                ['ListQuizAttempts', 'attempts']
+            ].map(function (entry) {
+                return call(entry[0], filters)
+                    .then(function (rows) {
+                        if (token !== loadVersion) return;
+                        data[entry[1]] = rows || [];
+                    })
+                    .catch(function (e) {
+                        if (token === loadVersion) fail(e.message);
+                    });
+            })
+        ).finally(function () {
+            if (token === loadVersion) data.loading = false;
         });
-        api.services.ListQuizAttempts(clone(data.filters)).then(function (r) {
-            if (r.success) data.attempts = r.result || [];
-            else fail(msg(r, 'Quiz attempts could not be loaded.'));
+    }
+    function resetFilters() {
+        Object.keys(data.filters).forEach(function (key) {
+            data.filters[key] = '';
         });
+        data.lessons = [];
+        subjectVersion++;
+        return load();
     }
 
     // Select and review assignment submissions.
     function select(x) {
+        if (
+            data.saving ||
+            (data.selected &&
+                JSON.stringify(data.reviewForm) !== reviewSnapshot &&
+                !confirm('Discard the unsaved review changes?'))
+        )
+            return;
+        data.errors = [];
+        data.reviewError = '';
         data.selected = x;
         data.reviewForm = {
             marks: x.marks || 0,
@@ -127,41 +186,111 @@ WEBDOCK.component().register(function (exports) {
             status: x.status === 'resubmission_requested' ? 'resubmission_requested' : 'graded',
             approve: true
         };
+        reviewSnapshot = JSON.stringify(data.reviewForm);
+        focusReview('lm-assignment-review');
+    }
+    function cancelReview() {
+        if (
+            data.saving ||
+            (JSON.stringify(data.reviewForm) !== reviewSnapshot &&
+                !confirm('Discard the unsaved review changes?'))
+        )
+            return;
+        data.selected = null;
+    }
+    function focusReview(id) {
+        setTimeout(function () {
+            var heading = document.getElementById(id);
+            if (heading) {
+                heading.focus({ preventScroll: true });
+                heading.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+            }
+        }, 0);
     }
 
     function saveReview() {
-        if (!data.selected) return;
-        var p = clone(data.reviewForm);
-        p.submission_id = data.selected.id;
-        api.services.ReviewSubmission(p).then(function (r) {
-            if (r.success) {
-                ok('Review saved and Course Manager gradebook updated.');
+        if (!data.selected || data.saving) return;
+        var maximum = data.selected.assignment ? Number(data.selected.assignment.max_mark) : 100;
+        if (
+            data.reviewForm.marks === '' ||
+            !isFinite(Number(data.reviewForm.marks)) ||
+            Number(data.reviewForm.marks) < 0 ||
+            Number(data.reviewForm.marks) > maximum
+        )
+            return reviewFail('Enter marks from 0 to ' + maximum + '.');
+        var payload = clone(data.reviewForm);
+        payload.submission_id = data.selected.id;
+        data.saving = true;
+        return call('ReviewSubmission', payload)
+            .then(function () {
+                ok('Review saved and the gradebook updated.');
                 data.selected = null;
-                load();
-            } else fail(msg(r, 'Review could not be saved.'));
-        });
+                return load();
+            })
+            .catch(function (e) {
+                reviewFail(e.message);
+            })
+            .finally(function () {
+                data.saving = false;
+            });
     }
 
     // Select and review quiz attempts.
     function selectAttempt(x) {
+        if (
+            data.saving ||
+            (data.selectedAttempt &&
+                JSON.stringify(data.attemptReview) !== attemptSnapshot &&
+                !confirm('Discard the unsaved quiz review changes?'))
+        )
+            return;
+        data.errors = [];
+        data.attemptError = '';
         data.selectedAttempt = x;
         data.attemptReview = { manual_marks: x.manual_marks || 0, feedback: x.feedback || '' };
+        attemptSnapshot = JSON.stringify(data.attemptReview);
+        focusReview('lm-quiz-review');
+    }
+    function cancelAttemptReview() {
+        if (
+            data.saving ||
+            (JSON.stringify(data.attemptReview) !== attemptSnapshot &&
+                !confirm('Discard the unsaved quiz review changes?'))
+        )
+            return;
+        data.selectedAttempt = null;
     }
 
     function saveAttemptReview() {
-        if (!data.selectedAttempt) return;
-        api.services
-            .ReviewQuizAttempt({
-                attempt_id: data.selectedAttempt.id,
-                manual_marks: data.attemptReview.manual_marks,
-                feedback: data.attemptReview.feedback
+        if (!data.selectedAttempt || data.saving) return;
+        var max = Number(
+            data.selectedAttempt.manual_max_marks == null
+                ? data.selectedAttempt.max_marks || 0
+                : data.selectedAttempt.manual_max_marks
+        );
+        if (
+            data.attemptReview.manual_marks === '' ||
+            !isFinite(Number(data.attemptReview.manual_marks)) ||
+            Number(data.attemptReview.manual_marks) < 0 ||
+            Number(data.attemptReview.manual_marks) > max
+        )
+            return attemptFail('Enter manual marks from 0 to ' + max + '.');
+        data.saving = true;
+        return call('ReviewQuizAttempt', {
+            attempt_id: data.selectedAttempt.id,
+            manual_marks: data.attemptReview.manual_marks,
+            feedback: data.attemptReview.feedback
+        })
+            .then(function () {
+                ok('Quiz review saved and learner progress updated.');
+                data.selectedAttempt = null;
+                return load();
             })
-            .then(function (r) {
-                if (r.success) {
-                    ok('Quiz attempt reviewed and progress updated.');
-                    data.selectedAttempt = null;
-                    load();
-                } else fail(msg(r, 'Quiz review could not be saved.'));
+            .catch(function (e) {
+                attemptFail(e.message);
+            })
+            .finally(function () {
+                data.saving = false;
             });
     }
 
@@ -179,7 +308,7 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function go(p) {
-        if (router && router.appNavigate) router.appNavigate('/' + p);
+        if (router && router.appNavigate) router.appNavigate('../' + p);
         else location.hash = '#/app/lesson-manager/' + p;
     }
 
@@ -191,6 +320,14 @@ WEBDOCK.component().register(function (exports) {
         return r.result && r.result.message ? r.result.message : d;
     }
 
+    function reviewFail(text) {
+        data.reviewError = text;
+        data.info = [];
+    }
+    function attemptFail(text) {
+        data.attemptError = text;
+        data.info = [];
+    }
     function fail(x) {
         data.errors = [x];
         data.info = [];
@@ -199,5 +336,41 @@ WEBDOCK.component().register(function (exports) {
     function ok(x) {
         data.info = [x];
         data.errors = [];
+    }
+    function request(task) {
+        return new Promise(function (resolve, reject) {
+            task.then(resolve, reject);
+            if (typeof task.error === 'function') task.error(reject);
+            else if (typeof task.catch === 'function') task.catch(reject);
+        });
+    }
+    function call(name, payload) {
+        return Promise.resolve()
+            .then(function () {
+                return request(api.services[name](payload));
+            })
+            .then(function (response) {
+                if (!response || !response.success)
+                    throw new Error(
+                        (response &&
+                            (response.message ||
+                                (typeof response.result === 'string'
+                                    ? response.result
+                                    : response.result && response.result.message))) ||
+                            'The request could not be completed. Please try again.'
+                    );
+                return response.result;
+            });
+    }
+    function ensureStyles() {
+        ['lesson-manager.css', 'lesson-ui.css'].forEach(function (name) {
+            var id = 'lesson-manager-' + name.replace('.css', '');
+            if (document.getElementById(id)) return;
+            var link = document.createElement('link');
+            link.id = id;
+            link.rel = 'stylesheet';
+            link.href = 'components/lesson-manager/lesson-style/file/' + name + '?v=2.10.0';
+            document.head.appendChild(link);
+        });
     }
 });

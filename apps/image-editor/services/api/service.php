@@ -11,6 +11,8 @@ require_once dirname(__DIR__, 2) . "/lib/ImageEditorDocument.php";
 require_once dirname(__DIR__, 2) . "/lib/FontInspector.php";
 require_once dirname(__DIR__, 2) . "/lib/ImageEditorMediaAccess.php";
 
+require_once dirname(__DIR__, 2) . "/lib/ImageEditorSvg.php";
+
 class ApiService
 {
     private $projectNs = "image_editor_project";
@@ -26,6 +28,169 @@ class ApiService
         $profileId = $this->requireProfile($res); if (!$profileId) return null;
         $this->ensureBuiltInFonts();
         return array("authenticated" => true, "profileId" => $profileId, "administrator" => $this->isAdmin(), "templatePublisher" => $this->isAdmin(), "limits" => array("maxSide" => 8192, "maxPages" => ImageEditorDocument::MAX_PAGES, "maxElements" => ImageEditorDocument::MAX_ELEMENTS, "maxTotalElements" => ImageEditorDocument::MAX_TOTAL_ELEMENTS, "maxAssetBytes" => 15728640, "maxFontBytes" => 10485760));
+    }
+
+    public function getSvgConfiguration($req, $res)
+    {
+        if (!$this->requireProfile($res)) return null;
+        try {
+            $agents = $this->svgAgents(); $settings = $this->svgSettings($agents); $modes = array();
+            foreach (array("text", "image") as $mode) {
+                $agent = $this->mappedSvgAgent($settings[$mode . "AgentCode"], $agents);
+                $modes[$mode] = array("configured" => $agent !== null, "model" => $agent ? $agent["model"] : "", "name" => $agent ? $agent["name"] : "", "vectorizing" => $agent ? $agent["referenceRequired"] : false, "maxOutputTokens" => $agent ? ($mode === "image" && $agent["referenceRequired"] ? min(30000, max(12288, $agent["maxOutputTokens"])) : $agent["maxOutputTokens"]) : 0);
+            }
+            $default = $modes[$settings["defaultMode"]];
+            return array("modes" => $modes, "defaultMode" => $settings["defaultMode"], "administrator" => $this->isAdmin(), "configured" => $default["configured"], "model" => $default["model"], "referenceRequired" => $settings["defaultMode"] === "image");
+        } catch (\Throwable $e) { return $this->fail($res, $e->getMessage()); }
+    }
+
+    public function getSvgSettings($req, $res)
+    {
+        if (!$this->requireAdmin($res)) return null;
+        try { $agents = $this->svgAgents(); return array("settings" => $this->svgSettings($agents), "agents" => $agents); }
+        catch (\Throwable $e) { return $this->fail($res, $e->getMessage()); }
+    }
+
+    public function postSaveSvgSettings($req, $res)
+    {
+        if (!$this->requireAdmin($res)) return null;
+        $body = $this->body($req);
+        try {
+            $agents = $this->svgAgents();
+            if (isset($body->agentCode) && !isset($body->textAgentCode) && !isset($body->imageAgentCode)) {
+                $settings = $this->normalizeSvgSettings(array("agentCode" => $body->agentCode), $agents);
+            } else {
+                $current = $this->svgSettings($agents);
+                $settings = $this->normalizeSvgSettings(array("version" => 2, "textAgentCode" => $this->value($body, "textAgentCode", $current["textAgentCode"]), "imageAgentCode" => $this->value($body, "imageAgentCode", $current["imageAgentCode"]), "defaultMode" => $this->value($body, "defaultMode", $current["defaultMode"])), $agents);
+            }
+            foreach (array("text", "image") as $mode) {
+                $code = $settings[$mode . "AgentCode"]; if ($code === "") continue;
+                $agent = $this->mappedSvgAgent($code, $agents);
+                if (!$agent) return $this->fail($res, "Select an available saved agent for " . $mode . " to SVG.");
+                if ($mode === "text" && $agent["referenceRequired"]) return $this->fail($res, "Unlimited-SVG needs an image. Choose a text-capable agent for text to SVG.");
+                if ($mode === "image" && !$agent["imageInput"]) return $this->fail($res, "The image to SVG agent must support image input. Enable it in AI Agent Creator or select Unlimited-SVG.");
+            }
+            if ($settings[$settings["defaultMode"] . "AgentCode"] === "" && ($settings["textAgentCode"] !== "" || $settings["imageAgentCode"] !== "")) $settings["defaultMode"] = $settings["textAgentCode"] !== "" ? "text" : "image";
+            $path = $this->svgSettingsPath(); $dir = dirname($path);
+            if (!is_dir($dir) && !mkdir($dir, 0770, true)) throw new \RuntimeException("The settings directory could not be created.");
+            $temp = tempnam($dir, "svg-");
+            if (!$temp) throw new \RuntimeException("Settings could not be saved.");
+            try {
+                if (file_put_contents($temp, json_encode($settings, JSON_PRETTY_PRINT), LOCK_EX) === false || !rename($temp, $path)) throw new \RuntimeException("Settings could not be saved.");
+            } finally { if (is_file($temp)) unlink($temp); }
+            return array("settings" => $settings);
+        } catch (\Throwable $e) { return $this->fail($res, $e->getMessage()); }
+    }
+
+    public function postGenerateSvg($req, $res)
+    {
+        $profileId = $this->requireProfile($res); if (!$profileId) return null;
+        $body = $this->body($req);
+        $project = $this->ownedProject($this->id($body, "projectId"), $profileId, $res);
+        if (!$project) return null;
+        if ($project->status !== "active") return $this->fail($res, "Only active designs can generate artwork.");
+        $prompt = trim(strval($this->value($body, "prompt", "")));
+        if (strlen($prompt) > 6000) return $this->fail($res, "Enter a prompt up to 6000 characters.");
+        try {
+            $agents = $this->svgAgents(); $settings = $this->svgSettings($agents);
+            $reference = $this->value($body, "reference", "");
+            $mode = $this->enum($this->value($body, "mode", $reference !== "" && $settings["imageAgentCode"] !== "" ? "image" : $settings["defaultMode"]), array("text", "image"), "SVG mode");
+            $code = $settings[$mode . "AgentCode"];
+            if ($code === "") return $this->fail($res, "An administrator must map the " . $mode . " to SVG agent in Image Editor Settings first.");
+            $mapped = $this->mappedSvgAgent($code, $agents);
+            if (!$mapped) return $this->fail($res, "The mapped " . $mode . " to SVG agent is unavailable. Select another agent in Settings.");
+            $vectorizing = $mode === "image" && $mapped["referenceRequired"];
+            if ($mode === "image" && $reference === "") return $this->fail($res, "Choose a reference image for image to SVG.");
+            if ($mode === "text" && $prompt === "") return $this->fail($res, "Enter a prompt for text to SVG.");
+            if ($mode === "text" && $mapped["referenceRequired"]) return $this->fail($res, "The text to SVG mapping uses an image-only model. Choose a text-capable agent in Settings.");
+            if ($mode === "image" && !$mapped["imageInput"]) return $this->fail($res, "The image to SVG agent does not have image input enabled.");
+            $referenceInfo = $mode === "image" ? ImageEditorSvg::reference($reference) : null;
+            $outputWidth = $this->value($body, "outputWidth", ""); $outputHeight = $this->value($body, "outputHeight", "");
+            $explicitSize = $outputWidth !== "" || $outputHeight !== "";
+            if ($explicitSize && ($outputWidth === "" || $outputHeight === "")) return $this->fail($res, "Specify both image width and height, or leave both blank for automatic sizing.");
+            $outputSize = $explicitSize ? ImageEditorSvg::dimensions($outputWidth, $outputHeight) : ($referenceInfo ? array("width" => $referenceInfo["width"], "height" => $referenceInfo["height"]) : null);
+            $sizeInstruction = $outputSize ? "Output image size: " . $outputSize["width"] . " x " . $outputSize["height"] . " pixels. Use this size for the SVG width and height. " : "";
+            $message = "Create a complete self-contained static SVG illustration. Return ONLY SVG markup, no commentary. Use xmlns=\"http://www.w3.org/2000/svg\" and a viewBox. " . $sizeInstruction . "Use vector shapes, paths, inline presentation attributes, gradients and text. No scripts, animation, filters, style elements, external resources, images or foreignObject. Render only the requested artwork or supplied reference, not an invented dashboard, editor UI, webpage or presentation. Do not add captions, watermarks, decoration, background panels or a transparency checkerboard unless explicitly requested. Transparent background means leaving areas unpainted. Keep the SVG concise, preferably under 80 elements, omit comments and close the entire SVG document within the response. " . ($mode === "image" ? "Redraw the supplied reference image as vector artwork. Additional instructions: " : "Brief: ") . $prompt;
+            $content = array(array("type" => "text", "text" => $message));
+            if ($referenceInfo) $content[] = $referenceInfo;
+            if ($vectorizing) $message = "Convert the reference image to SVG. " . $sizeInstruction;
+            $context = array("projectId" => intval($project->id), "purpose" => "svg-generation", "mode" => $mode);
+            if ($outputSize) $context["imageSize"] = $outputSize;
+            $run = \AIAgent::Interact($code, $message, array(
+                "appCode" => "image-editor", "appName" => "Image Editor", "task" => $vectorizing ? "svg-vectorization" : "svg-generation",
+                "profile" => array("profileId" => $profileId),
+                "conversationKey" => "svg-" . intval($project->id) . "-" . $this->uuid(),
+                "content" => $content,
+                "context" => $context
+            ));
+            if (empty($run->success)) return $this->fail($res, isset($run->message) ? $run->message : "SVG generation failed. Check the mapped agent.");
+            $reply = isset($run->response) ? $run->response : (isset($run->reply) ? $run->reply : "");
+            $finish = isset($run->finishReason) ? $run->finishReason : (isset($run->raw->candidates[0]->finishReason) ? $run->raw->candidates[0]->finishReason : (isset($run->raw->choices[0]->finish_reason) ? $run->raw->choices[0]->finish_reason : ""));
+            if (in_array(strtoupper($finish), array("LENGTH", "MAX_TOKENS", "FINISH_REASON_MAX_TOKENS", "MAX_OUTPUT_TOKENS"), true)) {
+                $limit = isset($run->maxOutputTokens) ? intval($run->maxOutputTokens) : $mapped["maxOutputTokens"];
+                return $this->fail($res, "The model reached its saved output token limit" . ($limit > 0 ? " of " . number_format($limit) . " tokens" : "") . " before completing the SVG. Increase Maximum generated tokens in AI Agent Creator and Save Agent. Cost-calculator output tokens do not change generation limits.");
+            }
+            return array("svg" => ImageEditorSvg::normalize($reply, $outputSize), "mode" => $mode, "model" => $mapped["model"]);
+        } catch (\Throwable $e) { return $this->fail($res, $e->getMessage()); }
+    }
+
+    private function loadSvgAgentRuntime()
+    {
+        if (!class_exists("\\AIAgent")) {
+            if (!defined("PLUGIN_PATH_LOCAL") || !is_file(PLUGIN_PATH_LOCAL . "/AIAgent/AIAgent.php")) throw new \RuntimeException("The AIAgent plugin is unavailable.");
+            require_once PLUGIN_PATH_LOCAL . "/AIAgent/AIAgent.php";
+        }
+    }
+
+    private function mappedSvgAgent($code, $agents = null)
+    {
+        if ($code === "") return null;
+        foreach ($agents === null ? $this->svgAgents() : $agents as $agent) if ($agent["agentCode"] === $code) return $agent;
+        return null;
+    }
+
+    private function svgAgents()
+    {
+        $this->loadSvgAgentRuntime(); $catalog = \AIAgent::ListAgents();
+        if (empty($catalog->success)) throw new \RuntimeException("Saved agents could not be loaded.");
+        $out = array();
+        foreach ($catalog->agents as $entry) {
+            $agent = (array)$entry; $config = isset($agent["configuration"]) ? (array)$agent["configuration"] : array();
+            $provider = isset($config["provider"]) ? (array)$config["provider"] : array();
+            $modalities = isset($config["modalities"]) ? (array)$config["modalities"] : array();
+            $vectorizing = !empty($provider["model"]) && preg_match('/unlimited[-_ ]svg/i', $provider["model"]) === 1;
+            $out[] = array("agentCode" => $agent["agentCode"], "name" => $agent["name"], "model" => isset($provider["model"]) ? $provider["model"] : "", "maxOutputTokens" => isset($config["parameters"]["maxTokens"]) ? max(1, intval($config["parameters"]["maxTokens"])) : 2048, "referenceRequired" => $vectorizing, "imageInput" => $vectorizing || in_array("image", isset($modalities["input"]) ? $modalities["input"] : array(), true));
+        }
+        return $out;
+    }
+
+    private function svgSettingsPath()
+    {
+        if (!defined("TENANT_RESOURCE_LOCATION")) throw new \RuntimeException("The tenant settings location is unavailable.");
+        return rtrim(TENANT_RESOURCE_LOCATION, "/\\") . "/data/image-editor/settings.json";
+    }
+
+    private function normalizeSvgSettings($value, $agents)
+    {
+        if (!is_array($value)) throw new \RuntimeException("SVG settings could not be read. Save the mappings again.");
+        if (isset($value["agentCode"]) && !isset($value["textAgentCode"]) && !isset($value["imageAgentCode"])) {
+            if (!is_string($value["agentCode"])) throw new \InvalidArgumentException("Select a valid saved agent.");
+            $code = trim($value["agentCode"]); $agent = $this->mappedSvgAgent($code, $agents);
+            $value = array("textAgentCode" => $agent && $agent["referenceRequired"] ? "" : $code, "imageAgentCode" => $agent && $agent["imageInput"] ? $code : "", "defaultMode" => $agent && $agent["referenceRequired"] ? "image" : "text");
+        }
+        $out = array("version" => 2, "textAgentCode" => "", "imageAgentCode" => "", "defaultMode" => "text");
+        foreach (array("textAgentCode", "imageAgentCode") as $key) {
+            if (isset($value[$key]) && !is_string($value[$key])) throw new \InvalidArgumentException("Select a valid saved agent for " . $key . ".");
+            $out[$key] = isset($value[$key]) ? trim($value[$key]) : "";
+        }
+        $out["defaultMode"] = $this->enum(isset($value["defaultMode"]) ? $value["defaultMode"] : "text", array("text", "image"), "default SVG mode");
+        return $out;
+    }
+
+    private function svgSettings($agents = null)
+    {
+        $path = $this->svgSettingsPath(); $value = is_file($path) ? json_decode(file_get_contents($path), true) : array();
+        return $this->normalizeSvgSettings($value, $agents === null ? $this->svgAgents() : $agents);
     }
 
     public function getPresets($req, $res)

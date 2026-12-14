@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SVG settings test</title><link rel="stylesheet" href="../components/image-editor-style/image-editor.css"><div id="mount"></div><pre id="results">RUNNING</pre><script src="../../dock/shell/soss-routes-vue/vue.min.js"></script><script>window.WEBDOCK={component:function(){return{register:function(factory){window.factory=factory;}}}};</script><script src="../components/settings/script.js"></script><script>
+(async function(){
+const checks=[];function check(ok,m){if(!ok)throw Error(m);checks.push(m)}const tick=()=>new Promise(r=>setTimeout(r,30));let settings={textAgentCode:'svg-text',imageAgentCode:'svg-image',defaultMode:'image'},fail=false;
+try{
+ function raw(result,failed){return{then:function(cb){if(!failed)cb(result);return this;},error:function(cb){if(failed)cb({responseJSON:{message:result}});return this;}};}
+ const agents=[{agentCode:'svg-text',name:'Text agent',model:'Fixture text model',imageInput:false,referenceRequired:false},{agentCode:'svg-image',name:'Image agent',model:'unlimited-svg',imageInput:true,referenceRequired:true}];
+ const api={services:{SvgSettings:()=>raw({settings,agents}),SaveSvgSettings:b=>{if(fail)return raw('Fixture save failed',true);settings={...b};return raw({settings});}}};
+ const out={getComponent:()=>api};window.factory(out);document.getElementById('mount').innerHTML=await(await fetch('../components/settings/partial.html')).text();out.vue.el='#mount';const vm=new Vue(out.vue);out.vue.onReady();await tick();
+ check(vm.loaded&&!vm.loading&&vm.textAgentCode==='svg-text'&&vm.imageAgentCode==='svg-image','Both saved mappings load');
+ check(document.querySelectorAll('select').length===3,'Separate agent selectors and default mode render');check(vm.textAgents.length===1&&vm.imageAgents.length===1,'Each mode lists compatible agents');
+ fail=true;vm.textAgentCode='';vm.save();await tick();check(vm.error.includes('Fixture save failed')&&vm.textAgentCode===''&&vm.imageAgentCode==='svg-image','Failed save retains both choices');
+ fail=false;vm.save();await tick();check(vm.saved&&settings.textAgentCode===''&&settings.imageAgentCode==='svg-image','One mode can be disabled independently');vm.load();await tick();check(vm.textAgentCode===''&&vm.imageAgentCode==='svg-image','Mappings survive reload');
+ vm.textAgentCode='missing';await vm.$nextTick();check(vm.invalidTextAgent,'Missing text agent is identified');
+ vm.textAgentCode='svg-text';vm.defaultMode='text';vm.save();await tick();check(settings.defaultMode==='text'&&vm.saved,'Default mode persists with both mappings');
+ document.getElementById('results').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
+}catch(e){document.getElementById('results').textContent='FAIL '+e.stack}
+})();</script>

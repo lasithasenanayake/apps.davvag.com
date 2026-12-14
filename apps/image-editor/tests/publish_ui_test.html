@@ -1,0 +1,29 @@
+﻿<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Generated SVG publisher integration</title><link rel="stylesheet" href="../components/image-editor-style/image-editor.css"><link rel="stylesheet" href="../../asset-library/components/asset-library-style/asset-library.css"><div id="mount"></div><pre id="results">RUNNING</pre><script src="../../dock/shell/soss-routes-vue/vue.min.js"></script><script>window.WEBDOCK={component:()=>({register:factory=>window.lastFactory=factory})};</script><script src="../components/editor/script.js"></script><script>window.editorFactory=window.lastFactory;</script><script src="../../asset-library/components/library-runtime/script.js"></script><script src="../../asset-library/components/asset-picker/script.js"></script><script>
+(async()=>{
+ const checks=[];function check(ok,message){if(!ok)throw Error(message);checks.push(message)}const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const nativeFetch=window.fetch.bind(window);let writes=0;
+ window.fetch=(url,options)=>{
+  const path=String(url);
+  if(path.includes('components/asset-library/library/file/partial.html'))return nativeFetch('../../asset-library/components/library/partial.html');
+  if(path.includes('components/asset-library/api/service/Bootstrap'))return Promise.resolve(new Response(JSON.stringify({success:true,result:{actor:{id:7,admin:false},csrf:'fixture',categories:['Icons'],wallet:null,commissionBps:0,limits:{maxBytes:20971520}}}),{headers:{'Content-Type':'application/json'}}));
+  if(path.includes('components/asset-library/api/')){writes++;return Promise.reject(Error('No real library calls allowed in this fixture'));}
+  return nativeFetch(url,options);
+ };
+ try{
+  const picker={getAppComponent:(a,c,cb)=>cb({})};window.lastFactory(picker);
+  const out={getAppComponent:(a,c,cb)=>cb(picker)};window.editorFactory(out);
+  document.getElementById('mount').innerHTML=await(await nativeFetch('../components/editor/partial.html')).text();out.vue.el='#mount';const vm=new Vue(out.vue);
+  vm.project={id:12,title:'Generated circle'};vm.svgOpen=true;vm.svgSource='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#0f766e"/></svg>';vm.svgPreview=URL.createObjectURL(new Blob([vm.svgSource],{type:'image/svg+xml'}));vm.svgResultMode='text';vm.svgResultPrompt='A simple green circle';await vm.$nextTick();
+  const button=Array.from(document.querySelectorAll('.ie-svg-card button')).find(b=>b.textContent==='Publish to Asset Library');button.focus();
+  const active=await vm.publishGeneratedSvg();
+  for(let i=0;i<120&&!document.querySelector('.al-upload img');i++)await wait(20);await wait(100);
+  const form=document.querySelector('.al-upload');check(!!form,'Existing Asset Library publishing form opens above generator');
+  check(form.querySelector('input[maxlength="160"]').value==='Generated circle - SVG','Suggested title reaches actual publishing form');check(form.querySelector('textarea').value==='A simple green circle','Generation brief reaches actual publishing form');
+  check(!!form.querySelector('select')&&!form.querySelector('input[type=checkbox]').checked,'License and rights remain user choices');
+  const preview=form.querySelector('img');check(preview&&preview.complete&&preview.naturalWidth>0,'Library prepares preview from original generated SVG');
+  check(!vm.svgPublishNotice&&writes===0,'Opening form does not publish or claim success');
+  active.close();await vm.$nextTick();check(!document.querySelector('.al-picker-backdrop')&&vm.svgOpen&&!!vm.svgSource,'Closing publisher returns to generated SVG');check(document.activeElement===button,'Focus returns to the publish action');
+  if(location.search.includes('preview')){await vm.publishGeneratedSvg();await wait(200);}
+  document.getElementById('results').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
+ }catch(error){document.getElementById('results').textContent='FAIL '+error.stack;}
+})();</script>

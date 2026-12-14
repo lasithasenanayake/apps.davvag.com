@@ -4,6 +4,7 @@
     <input class="ie-title-input" v-model.trim="project.title" maxlength="255" v-on:change="rename" aria-label="Design title">
     <span class="ie-save-state" :class="'is-'+saveState.toLowerCase().replace(' ','-')" aria-live="polite">{{saveState}}</span>
     <div class="ie-topbar-spacer"></div>
+    <button class="ie-btn ie-btn-secondary ie-properties-toggle" type="button" v-on:click="propertiesOpen=!propertiesOpen" :aria-expanded="propertiesOpen?'true':'false'" aria-controls="ie-properties">Properties</button>
     <button class="ie-btn ie-btn-secondary" type="button" v-on:click="undo" :disabled="!ready">Undo</button>
     <button class="ie-btn ie-btn-secondary" type="button" v-on:click="redo" :disabled="!ready">Redo</button>
     <button class="ie-btn ie-btn-secondary" type="button" v-on:click="openRevisionHistory" :disabled="!ready">Versions</button>
@@ -13,7 +14,8 @@
 
   <div class="ie-alert ie-alert-error" v-if="error" role="alert">{{error}}</div>
   <div class="ie-editor-layout" v-if="project.id">
-    <aside class="ie-tool-panel" aria-label="Add content">
+    <aside class="ie-tool-panel" aria-label="Add content" tabindex="0">
+      <div class="ie-tool-grid">
       <h2>Tools</h2>
       <button type="button" class="ie-tool-btn" v-on:click="addText" :disabled="!ready"><span>T</span>Text</button>
       <button type="button" class="ie-tool-btn" v-on:click="addShape('rect')" :disabled="!ready"><span>▭</span>Rectangle</button>
@@ -23,9 +25,12 @@
       <label class="ie-tool-btn ie-upload-label"><span>＋</span>Upload image<input type="file" accept="image/png,image/jpeg,image/webp" v-on:change="uploadImage" :disabled="uploading"></label>
       <button type="button" class="ie-tool-btn" v-on:click="importLibrary" :disabled="!ready||uploading"><span>▧</span>Asset Library</button>
       <button type="button" class="ie-tool-btn" v-on:click="goFonts"><span>Aa</span>Fonts</button>
-      <hr>
+      <button id="ie-svg-tool" type="button" class="ie-tool-btn ie-ai-tool" v-on:click="openSvg" :disabled="!ready"><span aria-hidden="true">✦</span>AI SVG generator</button>
+      </div><div class="ie-canvas-settings">
+      <h2>Canvas</h2>
       <label class="ie-field">Background<input type="color" v-model="background" v-on:input="changeBackground" :disabled="!ready||transparentBackground"></label>
       <label class="ie-field ie-background-toggle"><input type="checkbox" v-model="transparentBackground" v-on:change="toggleTransparentBackground" :disabled="!ready">Transparent background</label>
+      </div>
     </aside>
 
     <main class="ie-stage-wrap">
@@ -45,7 +50,8 @@
       <div class="ie-zoom-bar"><button type="button" v-on:click="changeZoom(-0.1)" :disabled="!ready">−</button><input type="range" min="0.1" max="2" step="0.05" v-model.number="zoom" v-on:input="applyZoom" aria-label="Canvas zoom" :disabled="!ready"><button type="button" v-on:click="changeZoom(0.1)" :disabled="!ready">+</button><button type="button" v-on:click="fitZoom" :disabled="!ready">Fit</button><button type="button" v-on:click="actualSize" :disabled="!ready">100%</button><span>{{Math.round(zoom*100)}}%</span></div>
     </main>
 
-    <aside class="ie-properties-panel" aria-label="Properties">
+    <aside id="ie-properties" class="ie-properties-panel" :class="{'is-open':propertiesOpen}" aria-label="Properties">
+      <button type="button" class="ie-btn ie-btn-secondary ie-properties-close" v-on:click="propertiesOpen=false">Close properties</button>
       <template v-if="selection">
       <template v-if="selection.type!=='multi'">
         <div class="ie-section-heading"><div><h2>{{selection.name}}</h2><p>{{selection.type}}</p></div><button type="button" class="ie-icon-btn ie-danger" v-on:click="deleteSelected" aria-label="Delete selected element">×</button></div>
@@ -86,4 +92,36 @@
   <div class="ie-modal" v-if="exportOpen" role="dialog" aria-modal="true" aria-labelledby="ie-export-title">
     <div class="ie-modal-card"><h2 id="ie-export-title">Export design</h2><label class="ie-field">Format<select v-model="exportForm.format"><option value="png">PNG</option><option value="svg">SVG</option><option value="jpeg">JPEG</option><option value="webp">WebP</option></select></label><label class="ie-field" v-if="exportForm.format!=='svg'">Scale<select v-model.number="exportForm.scale"><option :value="1">1×</option><option :value="2">2×</option></select></label><label class="ie-field" v-if="exportForm.format==='jpeg'||exportForm.format==='webp'">Quality<input type="range" min="0.5" max="1" step="0.05" v-model.number="exportForm.quality"></label><p class="ie-modal-copy" v-if="transparentBackground">{{exportForm.format==='jpeg'?'JPEG uses a white background. Choose PNG or WebP to keep transparency.':'The background will remain transparent.'}}</p><div class="ie-modal-actions"><button class="ie-btn ie-btn-secondary" type="button" v-on:click="exportOpen=false">Cancel</button><button class="ie-btn ie-btn-secondary" type="button" v-on:click="publishLibrary" :disabled="exporting">Publish to library</button><button class="ie-btn ie-btn-primary" type="button" v-on:click="exportDesign" :disabled="exporting">{{exporting?'Exporting…':'Download'}}</button></div></div>
   </div>
+  <div class="ie-modal" v-if="svgOpen" role="dialog" aria-modal="true" aria-labelledby="ie-svg-title" v-on:keydown="svgDialogKeydown">
+    <div class="ie-modal-card ie-svg-card">
+      <div class="ie-section-heading"><div><p class="ie-kicker">Create with AI</p><h2 id="ie-svg-title">AI SVG generator</h2></div><button type="button" class="ie-btn ie-btn-secondary" v-on:click="closeSvg">Close</button></div>
+      <div class="ie-svg-mode-switch" role="group" aria-label="SVG generation mode">
+        <button class="ie-btn ie-btn-secondary" type="button" :class="{'is-active':svgMode==='text'}" :aria-pressed="svgMode==='text'?'true':'false'" v-on:click="setSvgMode('text')" :disabled="svgGenerating||svgConfigLoading">Text to SVG</button>
+        <button class="ie-btn ie-btn-secondary" type="button" :class="{'is-active':svgMode==='image'}" :aria-pressed="svgMode==='image'?'true':'false'" v-on:click="setSvgMode('image')" :disabled="svgGenerating||svgConfigLoading">Image to SVG</button>
+      </div>
+      <p class="ie-modal-copy" v-if="svgMode==='text'">Describe the artwork to create. Download the vector SVG or add it to this page as an image layer.</p>
+      <p class="ie-modal-copy" v-if="svgMode==='image'&amp;&amp;svgVectorizing">{{svgModel}} traces the reference image as SVG. Text to SVG uses the separate text agent configured in Settings.</p>
+      <p class="ie-modal-copy" v-if="svgMode==='image'&amp;&amp;!svgVectorizing">Upload an image to redraw as SVG. You can add instructions for the image agent.</p>
+      <p class="ie-loading" v-if="svgConfigLoading">Checking generator settings…</p>
+      <div class="ie-alert ie-alert-error" v-if="!svgConfigLoading&amp;&amp;!svgConfigured">{{svgMode==='text'?'Text to SVG':'Image to SVG'}} is not configured. Ask an administrator to choose its agent. <a href="#/app/image-editor/settings" v-if="svgAdministrator">Open settings</a></div>
+      <p class="ie-modal-copy" v-if="svgConfigured">Model: {{svgModel}}<span v-if="svgOutputLimit"> · Output limit: {{svgOutputLimit.toLocaleString()}} tokens</span></p>
+      <label class="ie-field" v-if="svgMode==='text'||!svgVectorizing">{{svgMode==='text'?'Prompt':'Additional instructions (optional)'}}<textarea id="ie-svg-prompt" v-model="svgPrompt" maxlength="6000" placeholder="Describe your SVG artwork"></textarea></label>
+      <label class="ie-field" v-if="svgMode==='image'">Reference image (required)<input id="ie-svg-reference" type="file" accept="image/png,image/jpeg,image/webp" v-on:change="chooseSvgReference" :disabled="svgGenerating||svgReferenceLoading||svgConfigLoading"></label>
+      <p class="ie-modal-copy" v-if="svgMode==='image'">PNG, JPEG or WebP · up to 5 MB. {{svgVectorizing?'The image is traced as supplied.':'The image agent receives your reference and any additional instructions.'}}</p>
+      <div class="ie-reference" v-if="svgMode==='image'&amp;&amp;svgReference"><img :src="svgReference" alt="Selected reference"><span>{{svgReferenceName}}</span><button class="ie-btn ie-btn-secondary" type="button" v-on:click="clearSvgReference" :disabled="svgGenerating">Remove</button></div>
+      <div class="ie-two-cols"><label class="ie-field">Image width (px, optional)<input type="number" min="1" max="8192" step="1" v-model.number="svgWidth" placeholder="Auto" :disabled="svgGenerating"></label><label class="ie-field">Image height (px, optional)<input type="number" min="1" max="8192" step="1" v-model.number="svgHeight" placeholder="Auto" :disabled="svgGenerating"></label></div>
+      <p class="ie-modal-copy">{{svgMode==='image'?'Leave both blank to use the reference image size.':'Leave both blank to let the model choose the image size.'}}</p>
+      <div class="ie-alert ie-alert-error" v-if="svgError" role="alert">{{svgError}}</div>
+      <p role="status" aria-live="polite" v-if="svgGenerating">Generating artwork… You can close this window and keep editing.</p>
+      <div class="ie-svg-preview" v-if="svgPreview"><img :src="svgPreview" alt="Generated SVG preview"><span>{{svgResultMode==='image'?'Image to SVG':'Text to SVG'}} · vector SVG ready to download</span></div>
+      <p class="ie-modal-copy" role="status" aria-live="polite" v-if="svgPublishNotice">{{svgPublishNotice}}</p>
+      <div class="ie-modal-actions">
+        <button class="ie-btn ie-btn-secondary" type="button" v-if="svgSource" v-on:click="publishGeneratedSvg" :disabled="svgGenerating||svgPublishing">{{svgPublishing?'Opening library…':'Publish to Asset Library'}}</button>
+        <button class="ie-btn ie-btn-secondary" type="button" v-if="svgSource" v-on:click="downloadSvg">Download SVG</button>
+        <button class="ie-btn ie-btn-secondary" type="button" v-if="svgSource" v-on:click="insertSvg" :disabled="uploading||svgGenerating||svgInserting">{{uploading||svgInserting?'Adding…':'Add to page'}}</button>
+        <button class="ie-btn ie-btn-primary" type="button" v-on:click="generateSvg" :disabled="svgPublishing||svgGenerating||svgReferenceLoading||svgConfigLoading||!svgConfigured||(svgReferenceRequired?!svgReference:!svgPrompt.trim())">{{svgGenerating?'Generating…':(svgMode==='image'?'Convert image to SVG':'Generate SVG')}}</button>
+      </div>
+    </div>
+  </div>
+
 </section>

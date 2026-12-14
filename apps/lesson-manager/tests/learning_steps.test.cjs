@@ -63,7 +63,7 @@ function harness(db, width = 1280, student = 7, hash = '#/app/lesson-manager/lea
         window: {matchMedia: () => ({matches: width <= 1000}), history: {replaceState(a,b,hash) {location.hash = hash;}}, localStorage: {
             getItem: key => db.cache.get(key) || null, setItem: (key,value) => db.cache.set(key,value), removeItem: key => db.cache.delete(key)
         }},
-        document: {querySelector: () => host}, setInterval: () => 1,
+        document: {querySelector: () => host, getElementById: () => ({})}, setInterval: () => 1,
         setTimeout(cb) {timers.set(++timerId, cb); return timerId;}, clearTimeout(id) {timers.delete(id);}
     });
     exported.getComponent = () => ({services});

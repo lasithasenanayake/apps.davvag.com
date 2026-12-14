@@ -101,6 +101,7 @@ WEBDOCK.component().register(function (exports) {
 
     // Connect framework services and load the initial page data.
     function init(scope, context) {
+            ensureStyles();
         var request = ++learningRevision;
         courseRevision++;
         data.circleLearning = /^#\/app\/learners-circle(?:\/|\?|$)/.test(location.hash);
@@ -852,7 +853,7 @@ WEBDOCK.component().register(function (exports) {
 
     function go(p) {
         if (learningRoute.indexOf('learners-circle') !== -1) { location.hash = '#/app/learners-circle/' + p; return; }
-        if (router && router.appNavigate) router.appNavigate('/' + p);
+        if (router && router.appNavigate) router.appNavigate('../' + p);
         else location.hash = '#/app/lesson-manager/' + p;
     }
 
@@ -872,5 +873,13 @@ WEBDOCK.component().register(function (exports) {
     function ok(x) {
         data.info = [x];
         data.errors = [];
+    }
+    function ensureStyles() {
+        ['lesson-manager.css','lesson-ui.css'].forEach(function (name) {
+            var id = 'lesson-manager-' + name.replace('.css','');
+            if (document.getElementById(id)) return;
+            var link = document.createElement('link'); link.id = id; link.rel = 'stylesheet';
+            link.href = 'components/lesson-manager/lesson-style/file/' + name + '?v=2.10.0'; document.head.appendChild(link);
+        });
     }
 });

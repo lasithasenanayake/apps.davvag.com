@@ -1,0 +1,16 @@
+{
+  "name": "settings",
+  "version": "0.3.1",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      },
+      {
+        "type": "mainView",
+        "location": "partial.html"
+      }
+    ]
+  }
+}

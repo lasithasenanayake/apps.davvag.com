@@ -1,0 +1,108 @@
+.lm-page.lm-question-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 13000;
+    min-height: 0;
+    padding: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(12, 20, 28, 0.64);
+    overscroll-behavior: contain;
+}
+.lm-question-overlay .lm-question-dialog {
+    display: flex;
+    flex-direction: column;
+    width: min(780px, 100%);
+    max-height: calc(100dvh - 48px);
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    box-shadow: var(--cms-shadow, 0 24px 70px rgba(0, 0, 0, 0.25));
+}
+.lm-question-overlay .lm-modal-head,
+.lm-question-overlay .lm-modal-foot {
+    flex-shrink: 0;
+    background: var(--paper);
+    padding: 18px 22px;
+    gap: 12px;
+}
+.lm-question-overlay .lm-modal-head {
+    align-items: flex-start;
+}
+.lm-question-overlay .lm-modal-head h2 {
+    font-size: 22px;
+    margin: 4px 0;
+}
+.lm-question-overlay .lm-modal-head p {
+    margin: 5px 0 0;
+    font-size: 13px;
+}
+.lm-question-overlay .lm-modal-close {
+    width: 42px;
+    min-width: 42px;
+    height: 42px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    font-size: 24px;
+    background: var(--wash);
+    color: var(--ink);
+    border: 1px solid var(--line);
+}
+.lm-question-overlay .lm-modal-body {
+    overflow-y: auto;
+    padding: 22px;
+    min-height: 0;
+    overscroll-behavior: contain;
+}
+.lm-question-overlay .lm-modal-foot > span {
+    margin-right: auto;
+    font-size: 12px;
+}
+.lm-question-overlay .lm-form label {
+    font-size: 13px;
+}
+.lm-question-overlay .lm-form textarea {
+    min-height: 70px;
+}
+.lm-question-overlay .lm-form textarea[rows="3"] {
+    min-height: 95px;
+}
+@media (max-width: 600px) {
+    .lm-page.lm-question-overlay {
+        padding: 10px;
+    }
+    .lm-question-overlay .lm-question-dialog {
+        max-height: calc(100dvh - 20px);
+    }
+    .lm-question-overlay .lm-modal-head,
+    .lm-question-overlay .lm-modal-body,
+    .lm-question-overlay .lm-modal-foot {
+        padding: 16px;
+    }
+    .lm-question-overlay .lm-form-row,
+    .lm-question-overlay .lm-form-row.three {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .lm-question-overlay .lm-modal-foot .lm-btn {
+        flex: 1;
+    }
+    .lm-question-overlay .lm-modal-foot > span:empty {
+        display: none;
+    }
+}
+
+.lm-question-overlay .lm-modal-head > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.lm-question-overlay .lm-modal-body > .lm-alert.error {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}

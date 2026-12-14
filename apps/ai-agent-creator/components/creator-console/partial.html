@@ -158,8 +158,9 @@
                         </label>
 
                         <label class="agent-creator__field">
-                            <span>Max tokens</span>
+                            <span>Maximum generated tokens</span>
                             <input type="number" data-max-tokens min="1" max="200000" step="1" value="2048" />
+                            <small>Actual response limit. Click Save Agent to apply changes.</small>
                         </label>
 
                         <label class="agent-creator__toggle">
@@ -170,12 +171,13 @@
                 </div>
 
                 <div class="agent-creator__section">
-                    <div class="agent-creator__section-head"><h2>Estimated request cost</h2><span>Estimate only</span></div>
+                    <div class="agent-creator__section-head"><h2>Cost calculator</h2><span>Does not change generation limits</span></div>
                     <div class="agent-creator__cost-grid">
                         <label class="agent-creator__field"><span>Input tokens</span><input type="number" min="0" step="1" value="1000" data-estimate-input /></label>
                         <label class="agent-creator__field"><span>Cached input tokens</span><input type="number" min="0" step="1" value="0" data-estimate-cached /></label>
-                        <label class="agent-creator__field"><span>Output tokens</span><input type="number" min="0" step="1" value="500" data-estimate-output /></label>
+                        <label class="agent-creator__field"><span>Hypothetical output tokens</span><input type="number" min="0" step="1" value="500" data-estimate-output /></label>
                     </div>
+                    <p>The values above are only for estimating cost. Set Maximum generated tokens under Runtime controls to change actual responses, then Save Agent.</p>
                     <div class="agent-creator__cost" data-cost-estimate>Pricing unavailable.</div>
                 </div>
 

@@ -31,12 +31,16 @@
     "api": {
       "type": "service",
       "location": "services"
+    },
+    "settings": {
+      "type": "component",
+      "location": "components"
     }
   },
   "description": {
     "title": "Image Editor",
     "author": "DAVVAG",
-    "version": "0.2.3",
+    "version": "0.4.3",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -58,7 +62,8 @@
           "/templates": "template-gallery",
           "/fonts": "font-manager",
           "/admin/templates": "template-manager",
-          "/admin/fonts": "font-manager"
+          "/admin/fonts": "font-manager",
+          "/settings": "settings"
         }
       }
     },
@@ -83,6 +88,10 @@
         {
           "name": "Font administration",
           "path": "#/app/image-editor/admin/fonts"
+        },
+        {
+          "name": "Settings",
+          "path": "#/app/image-editor/settings"
         }
       ]
     }
@@ -100,12 +109,15 @@
       "image_editor_element",
       "image_editor_asset",
       "image_editor_font",
-      "image_editor_template"
+      "image_editor_template",
+      "ai_agent_billing_usage",
+      "ai_agent_error_log"
     ],
     "workflows": [],
     "plugins": {
       "local": [
-        "profile"
+        "profile",
+        "AIAgent"
       ],
       "global": [
         "auth",
@@ -115,7 +127,9 @@
     },
     "php-extensions": [
       "fileinfo",
-      "iconv"
+      "iconv",
+      "curl",
+      "dom"
     ]
   }
 }

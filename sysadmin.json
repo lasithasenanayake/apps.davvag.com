@@ -245,6 +245,9 @@
     },
     "asset-library": {
       "version": "latest"
+    },
+    "image-editor-settings": {
+      "version": "latest"
     }
   },
   "webdock": {

@@ -1,42 +1,141 @@
-<section class="lm-page">
+<section class="lm-page lm-settings">
     <div class="lm-shell">
         <header class="lm-topbar">
             <div class="lm-brand">
-                <div class="lm-brand-mark">L</div>
+                <div class="lm-brand-mark" aria-hidden="true">L</div>
                 <div>
-                    <h2>Lesson Manager settings</h2>
-                    <p>Secure video-provider connections</p>
+                    <h1>Lesson Manager settings</h1>
+                    <p>AI quiz generation and video-provider connections</p>
                 </div>
             </div>
-            <nav class="lm-nav">
-                <button v-on:click="go('dashboard')">Overview</button
-                ><button v-on:click="go('studio')">Lesson studio</button
-                ><button class="active">Settings</button>
+            <nav class="lm-nav" aria-label="Lesson Manager">
+                <button type="button" v-on:click="go('dashboard')">Overview</button
+                ><button type="button" v-on:click="go('studio')">Lesson studio</button
+                ><button type="button" v-on:click="go('quiz-studio')">Quiz studio</button
+                ><button type="button" v-on:click="go('learn')">My learning</button
+                ><button type="button" v-on:click="go('submissions')">Reviews</button
+                ><button type="button" v-on:click="go('reports')">Reports</button
+                ><button type="button" class="active" aria-current="page">Settings</button>
             </nav>
         </header>
-        <div class="lm-alert error" v-for="e in errors">{{e}}</div>
-        <div class="lm-alert info" v-for="m in info">{{m}}</div>
-        <div class="lm-alert error" v-if="!encryptionReady">
+        <div class="lm-alert error" role="alert" v-for="e in errors">{{ e }}</div>
+        <div class="lm-alert info" role="status" v-for="m in info">{{ m }}</div>
+        <section class="lm-card" aria-labelledby="lm-quiz-agent-heading">
+            <div class="lm-card-head">
+                <div>
+                    <h2 id="lm-quiz-agent-heading">AI quiz generation</h2>
+                    <p class="lm-muted">
+                        Map the saved agent used for AI drafts in Quiz Studio and Lesson Studio.
+                    </p>
+                </div>
+                <span class="lm-badge" v-if="quizLoaded">{{
+                    quizConfigured ? 'Mapped' : 'Not configured'
+                }}</span>
+            </div>
+            <div class="lm-card-body">
+                <p role="status" v-if="quizLoading">Loading quiz agent settings…</p>
+                <div class="lm-alert error" role="alert" v-if="quizError">{{ quizError }}</div>
+                <div class="lm-alert info" role="status" v-if="quizNotice">
+                    {{ quizNotice }}
+                </div>
+                <fieldset
+                    class="lm-form"
+                    :disabled="quizLoading || quizSaving"
+                    v-if="quizLoaded"
+                >
+                    <label
+                        >Quiz-generation agent<select v-model="quizAgentCode">
+                            <option value="">AI generation disabled</option>
+                            <option
+                                v-if="savedQuizAgentCode && !savedQuizAgentAvailable()"
+                                :value="savedQuizAgentCode"
+                                disabled
+                            >
+                                Unavailable agent: {{ savedQuizAgentCode }}
+                            </option>
+                            <option
+                                v-for="agent in quizAgents"
+                                :key="agent.agentCode"
+                                :value="agent.agentCode"
+                            >
+                                {{ agent.name }} · {{ agent.agentCode }}
+                            </option>
+                        </select></label
+                    >
+                    <p class="lm-muted">
+                        This mapping applies to all AI quiz drafts in this Lesson Manager. Save
+                        changes to use the selected agent.
+                    </p>
+                    <p class="lm-note" v-if="!quizAgents.length">
+                        No saved AI agents are available. Create an agent in AI Agent Creator,
+                        then reload these settings.
+                    </p>
+                    <div class="lm-actions">
+                        <button
+                            type="button"
+                            class="lm-btn lm-btn-primary"
+                            v-on:click="saveQuizSettings"
+                            :disabled="quizLoading || quizSaving || !quizLoaded"
+                        >
+                            {{ quizSaving ? 'Saving…' : 'Save quiz agent' }}</button
+                        ><span class="lm-badge" v-if="isQuizDirty()">Unsaved changes</span>
+                    </div>
+                </fieldset>
+                <button
+                    class="lm-btn lm-btn-ghost"
+                    type="button"
+                    v-if="!quizLoaded && !quizLoading"
+                    v-on:click="loadQuizSettings"
+                >
+                    Retry quiz settings
+                </button>
+            </div>
+        </section>
+
+        <div class="lm-alert error" role="alert" v-if="loaded && !encryptionReady">
             <strong>Server configuration required.</strong> Set
-            <code>{{requiredEnvironmentVariable}}</code> to a long random secret before credentials
-            can be saved.
+            <code>{{ requiredEnvironmentVariable }}</code> to a long random secret before
+            credentials can be saved.
         </div>
-        <div class="lm-empty lm-card" v-if="loading">Loading provider settings…</div>
-        <div class="lm-grid lm-grid-2" v-if="!loading">
-            <section class="lm-card" v-for="provider in ['youtube','facebook']">
+        <div class="lm-empty lm-card" role="status" v-if="loading">
+            Loading provider settings…
+        </div>
+        <div class="lm-card lm-provider-summary">
+            <div class="lm-card-body">
+                <h2>Connect your teaching channels</h2>
+                <p class="lm-provider-help">
+                    Save your configuration, connect the provider account, then test access.
+                    Tests use saved credentials; blank secret fields keep the existing value.
+                </p>
+                <button
+                    type="button"
+                    class="lm-btn lm-btn-ghost"
+                    v-on:click="reloadAll"
+                    :disabled="busy('youtube') || busy('facebook') || quizLoading || quizSaving"
+                >
+                    Reload settings
+                </button>
+            </div>
+        </div>
+        <div class="lm-grid lm-grid-2" v-if="loaded && !loading">
+            <section class="lm-card" v-for="provider in ['youtube', 'facebook']">
                 <div class="lm-card-head">
                     <div>
-                        <h3>{{provider==='youtube'?'YouTube / Google':'Facebook / Meta'}}</h3>
-                        <span v-bind:class="statusClass(providers[provider].status)"
-                            >{{providers[provider].status}}</span
-                        >
+                        <h3>
+                            {{
+                                provider === 'youtube' ? 'YouTube / Google' : 'Facebook / Meta'
+                            }}
+                        </h3>
+                        <span v-bind:class="statusClass(providers[provider].status)">{{
+                            String(providers[provider].status || '').replace(/_/g, ' ')
+                        }}</span>
                     </div>
-                    <span class="lm-muted" v-if="providers[provider].account_name"
-                        >{{providers[provider].account_name}}</span
-                    >
+                    <span class="lm-muted" v-if="providers[provider].account_name">{{
+                        providers[provider].account_name
+                    }}</span>
                 </div>
                 <div class="lm-card-body">
-                    <div class="lm-form">
+                    <fieldset class="lm-form" :disabled="busy(provider)">
                         <div class="lm-note">
                             Credentials are encrypted on the server. Existing secrets are never
                             returned to this page.
@@ -54,14 +153,22 @@
                                 type="password"
                                 v-model="providers[provider].client_secret"
                                 autocomplete="new-password"
-                                v-bind:placeholder="providers[provider].has_client_secret?'Stored — leave blank to keep':'Required for OAuth'" /></label
-                        ><label v-if="provider==='youtube'"
+                                v-bind:placeholder="
+                                    providers[provider].has_client_secret
+                                        ? 'Stored — leave blank to keep'
+                                        : 'Required for OAuth'
+                                " /></label
+                        ><label v-if="provider === 'youtube'"
                             >YouTube API key<input
                                 type="password"
                                 v-model="providers[provider].api_key"
                                 autocomplete="new-password"
-                                v-bind:placeholder="providers[provider].has_api_key?'Stored — leave blank to keep':'Optional public-data API key'" /></label
-                        ><label v-if="provider==='facebook'"
+                                v-bind:placeholder="
+                                    providers[provider].has_api_key
+                                        ? 'Stored — leave blank to keep'
+                                        : 'Optional public-data API key'
+                                " /></label
+                        ><label v-if="provider === 'facebook'"
                             >Preferred Facebook Page ID<input
                                 v-model="providers[provider].page_id"
                                 placeholder="Optional"
@@ -74,50 +181,84 @@
                                         type="password"
                                         v-model="providers[provider].access_token"
                                         autocomplete="new-password"
-                                        v-bind:placeholder="providers[provider].has_access_token?'Stored — leave blank to keep':'Optional'" /></label
-                                ><label v-if="provider==='youtube'"
+                                        v-bind:placeholder="
+                                            providers[provider].has_access_token
+                                                ? 'Stored — leave blank to keep'
+                                                : 'Optional'
+                                        " /></label
+                                ><label v-if="provider === 'youtube'"
                                     >Refresh token<input
                                         type="password"
                                         v-model="providers[provider].refresh_token"
                                         autocomplete="new-password"
-                                        v-bind:placeholder="providers[provider].has_refresh_token?'Stored — leave blank to keep':'Optional'"
+                                        v-bind:placeholder="
+                                            providers[provider].has_refresh_token
+                                                ? 'Stored — leave blank to keep'
+                                                : 'Optional'
+                                        "
                                 /></label>
                             </div>
                         </details>
-                        <div class="lm-alert error" v-if="providers[provider].last_error">
-                            {{providers[provider].last_error}}
+                        <div
+                            class="lm-alert error"
+                            role="alert"
+                            v-if="providers[provider].last_error"
+                        >
+                            {{ providers[provider].last_error }}
                         </div>
                         <small class="lm-muted" v-if="providers[provider].last_tested_at"
-                            >Last tested {{providers[provider].last_tested_at}}</small
+                            >Last tested {{ providers[provider].last_tested_at }}</small
                         >
-                        <div class="lm-actions">
+                        <div
+                            class="lm-alert error"
+                            role="alert"
+                            v-if="providerErrors[provider]"
+                        >
+                            {{ providerErrors[provider] }}
+                        </div>
+                        <div class="lm-alert info" role="status" v-if="providerInfo[provider]">
+                            {{ providerInfo[provider] }}
+                        </div>
+                        <span class="lm-badge" v-if="isDirty(provider)">Unsaved changes</span>
+                        <div class="lm-actions lm-provider-actions">
                             <button
+                                type="button"
                                 class="lm-btn lm-btn-primary"
                                 v-on:click="save(provider)"
-                                v-bind:disabled="saving[provider]||!encryptionReady"
+                                v-bind:disabled="busy(provider) || !encryptionReady"
                             >
-                                {{saving[provider]?'Saving…':'Save configuration'}}</button
+                                {{
+                                    saving[provider] ? 'Saving…' : 'Save configuration'
+                                }}</button
                             ><button
+                                type="button"
                                 class="lm-btn lm-btn-ghost"
                                 v-on:click="connect(provider)"
-                                v-bind:disabled="connecting[provider]||saving[provider]||!encryptionReady"
+                                v-bind:disabled="busy(provider) || !encryptionReady"
                             >
-                                {{connecting[provider]?'Connecting…':'Connect account'}}</button
+                                {{
+                                    connecting[provider] ? 'Connecting…' : 'Connect account'
+                                }}</button
                             ><button
+                                type="button"
                                 class="lm-btn lm-btn-ghost"
                                 v-on:click="test(provider)"
-                                v-bind:disabled="testing[provider]"
+                                v-bind:disabled="busy(provider)"
                             >
-                                {{testing[provider]?'Testing…':'Test connection'}}</button
+                                {{ testing[provider] ? 'Testing…' : 'Test connection' }}</button
                             ><button
+                                type="button"
                                 class="lm-btn lm-btn-danger"
                                 v-on:click="disconnect(provider)"
-                                v-bind:disabled="providers[provider].status==='disconnected'"
+                                v-bind:disabled="
+                                    busy(provider) ||
+                                    providers[provider].status === 'disconnected'
+                                "
                             >
-                                Disconnect
+                                {{ disconnecting[provider] ? 'Disconnecting…' : 'Disconnect' }}
                             </button>
                         </div>
-                    </div>
+                    </fieldset>
                 </div>
             </section>
         </div>

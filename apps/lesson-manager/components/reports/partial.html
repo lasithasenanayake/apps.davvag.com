@@ -1,31 +1,42 @@
-<section class="lm-page">
+<section class="lm-page lm-reports">
     <div class="lm-shell">
         <header class="lm-topbar">
             <div class="lm-brand">
-                <div class="lm-brand-mark">P</div>
+                <div class="lm-brand-mark" aria-hidden="true">P</div>
                 <div>
-                    <h2>Learning reports</h2>
+                    <h1>Learning reports</h1>
                     <p>Progress, outcomes, and intervention</p>
                 </div>
             </div>
-            <nav class="lm-nav">
-                <button v-on:click="go('dashboard')">Overview</button
-                ><button v-on:click="go('studio')">Lesson studio</button
-                ><button v-on:click="go('submissions')">Reviews</button
-                ><button class="active">Reports</button>
+            <nav class="lm-nav" aria-label="Lesson Manager">
+                <button type="button" v-on:click="go('dashboard')">Overview</button
+                ><button type="button" v-on:click="go('studio')">Lesson studio</button
+                ><button type="button" v-on:click="go('quiz-studio')">Quiz studio</button
+                ><button type="button" v-on:click="go('learn')">My learning</button
+                ><button type="button" v-on:click="go('submissions')">Reviews</button
+                ><button type="button" class="active" aria-current="page">Reports</button
+                ><button type="button" v-on:click="go('settings')">Settings</button>
             </nav>
         </header>
-        <div class="lm-alert error" v-for="e in errors">{{e}}</div>
-        <div class="lm-alert info" v-for="m in info">{{m}}</div>
-        <div class="lm-grid lm-grid-4">
-            <div class="lm-stat"><span>Tracked lessons</span><strong>{{rows.length}}</strong></div>
-            <div class="lm-stat"><span>Completed</span><strong>{{stat('completed')}}</strong></div>
+        <div class="lm-alert error" role="alert" v-for="e in errors">{{ e }}</div>
+        <div class="lm-alert info" role="status" v-for="m in info">{{ m }}</div>
+        <div class="lm-busy" role="status" v-if="loading">Loading learning reports…</div>
+        <div class="lm-grid lm-grid-4" :aria-busy="String(loading)">
             <div class="lm-stat">
-                <span>Quiz pass rate</span><strong>{{quizRate()}}%</strong
-                ><small>{{attempts.length}} attempts</small>
+                <span>Tracked lessons</span><strong>{{ rows.length }}</strong>
             </div>
             <div class="lm-stat">
-                <span>Inactive records</span><strong><i>{{stat('inactive')}}</i></strong>
+                <span>Completed</span><strong>{{ stat('completed') }}</strong>
+            </div>
+            <div class="lm-stat">
+                <span>Quiz pass rate</span><strong>{{ quizRate() }}%</strong
+                ><small>{{ attempts.length }} attempts</small>
+            </div>
+            <div class="lm-stat">
+                <span>Inactive records</span
+                ><strong
+                    ><i>{{ stat('inactive') }}</i></strong
+                >
             </div>
         </div>
         <div class="lm-card" style="margin-top: 18px">
@@ -34,32 +45,32 @@
                     >Course<select v-model="filters.course_id" v-on:change="courseChanged">
                         <option value="">All courses</option>
                         <option v-for="c in courses" v-bind:value="c.id">
-                            {{c.code}} · {{c.title}}
+                            {{ c.code }} · {{ c.title }}
                         </option>
                     </select></label
                 ><label
                     >Subject<select v-model="filters.subject_id" v-on:change="subjectChanged">
                         <option value="">All subjects</option>
                         <option v-for="s in subjectsForCourse()" v-bind:value="s.id">
-                            {{s.code}} - {{s.title}}
+                            {{ s.code }} - {{ s.title }}
                         </option>
                     </select></label
                 ><label
                     >Lesson<select v-model="filters.lesson_id">
                         <option value="">All lessons</option>
                         <option v-for="l in lessons" v-bind:value="l.id">
-                            {{l.lesson_order}}. {{l.title}}
+                            {{ l.lesson_order }}. {{ l.title }}
                         </option>
                     </select></label
                 ><label
                     >Student<select v-model="filters.student_id">
                         <option value="">All students</option>
-                        <option v-for="p in profiles" v-bind:value="p.id">{{p.name}}</option>
+                        <option v-for="p in profiles" v-bind:value="p.id">{{ p.name }}</option>
                     </select></label
                 ><label
                     >Teacher<select v-model="filters.teacher_id">
                         <option value="">All teachers</option>
-                        <option v-for="p in profiles" v-bind:value="p.id">{{p.name}}</option>
+                        <option v-for="p in profiles" v-bind:value="p.id">{{ p.name }}</option>
                     </select></label
                 ><label
                     >Course status<select v-model="filters.completion_status">
@@ -70,11 +81,29 @@
                     </select></label
                 ><label>From<input type="date" v-model="filters.date_from" /></label
                 ><label>To<input type="date" v-model="filters.date_to" /></label
-                ><label>Search<input v-model="filters.search" placeholder="Student name" /></label
-                ><button class="lm-btn lm-btn-primary" v-on:click="load">Run report</button>
+                ><label
+                    >Search<input v-model="filters.search" placeholder="Student name" /></label
+                ><button
+                    type="button"
+                    class="lm-btn lm-btn-primary"
+                    v-on:click="load"
+                    :disabled="loading || saving"
+                >
+                    {{ loading ? 'Loading…' : 'Run report' }}
+                </button>
+            </div>
+            <div class="lm-filter-actions">
+                <button
+                    type="button"
+                    class="lm-btn lm-btn-ghost"
+                    v-on:click="resetFilters"
+                    :disabled="loading || saving"
+                >
+                    Clear filters</button
+                ><span class="lm-muted">Choose filters, then run the report.</span>
             </div>
             <div class="lm-table-wrap">
-                <table class="lm-table">
+                <table class="lm-table lm-responsive-table">
                     <thead>
                         <tr>
                             <th>Student</th>
@@ -88,50 +117,92 @@
                     </thead>
                     <tbody>
                         <tr v-for="x in rows">
-                            <td><strong>{{x.student_name}}</strong></td>
-                            <td>
-                                <span class="lm-badge">{{courseTitle(x.course_id)}}</span
-                                ><span class="lm-badge" v-if="x.lesson&&x.lesson.subject_id"
-                                    >{{subjectTitle(x.lesson.subject_id)}}</span
-                                >
-                                <div>{{x.lesson?x.lesson.title:'Lesson #'+x.lesson_id}}</div>
-                            </td>
-                            <td>
-                                <div class="lm-progress" style="width: 110px">
-                                    <span v-bind:style="{width:x.completion_percentage+'%'}"></span>
-                                </div>
-                                <small>{{x.completion_percentage}}%</small>
-                            </td>
-                            <td>
-                                <span
-                                    v-bind:class="statusClass(x.quiz_passed?'passed':'in_progress')"
-                                    >{{x.quiz_passed?'Passed':'Pending'}}</span
-                                >
-                                <div class="lm-muted">
-                                    {{x.quiz_mark||0}} · {{x.quiz_attempts||0}} attempts
+                            <td data-label="Student">
+                                <div class="lm-cell-value">
+                                    <strong>{{ x.student_name }}</strong>
                                 </div>
                             </td>
-                            <td>
-                                <span
-                                    v-bind:class="statusClass(x.assignment_passed?'passed':'in_progress')"
-                                    >{{x.assignment_passed?'Passed':'Pending'}}</span
-                                >
-                                <div class="lm-muted">{{x.assignment_mark||0}}</div>
+                            <td data-label="Course / lesson">
+                                <div class="lm-cell-value">
+                                    <span class="lm-badge">{{ courseTitle(x.course_id) }}</span
+                                    ><span
+                                        class="lm-badge"
+                                        v-if="x.lesson && x.lesson.subject_id"
+                                        >{{ subjectTitle(x.lesson.subject_id) }}</span
+                                    >
+                                    <div>
+                                        {{
+                                            x.lesson ? x.lesson.title : 'Lesson #' + x.lesson_id
+                                        }}
+                                    </div>
+                                </div>
                             </td>
-                            <td>{{x.last_viewed_at||'Not viewed'}}</td>
-                            <td>
-                                <button
-                                    class="lm-btn lm-btn-small lm-btn-ghost"
-                                    v-if="!x.lesson_completed"
-                                    v-on:click="override(x)"
-                                >
-                                    <span class="glyphicon glyphicon-lock"></span> Override</button
-                                ><span class="lm-badge completed" v-if="x.lesson_completed"
-                                    >Complete</span
-                                >
+                            <td data-label="Completion">
+                                <div class="lm-cell-value">
+                                    <div class="lm-progress" style="width: 110px">
+                                        <span
+                                            v-bind:style="{
+                                                width: x.completion_percentage + '%'
+                                            }"
+                                        ></span>
+                                    </div>
+                                    <small>{{ x.completion_percentage }}%</small>
+                                </div>
+                            </td>
+                            <td data-label="Quiz">
+                                <div class="lm-cell-value">
+                                    <span
+                                        v-bind:class="
+                                            statusClass(
+                                                x.quiz_passed ? 'passed' : 'in_progress'
+                                            )
+                                        "
+                                        >{{ x.quiz_passed ? 'Passed' : 'Pending' }}</span
+                                    >
+                                    <div class="lm-muted">
+                                        {{ x.quiz_mark || 0 }} ·
+                                        {{ x.quiz_attempts || 0 }} attempts
+                                    </div>
+                                </div>
+                            </td>
+                            <td data-label="Assignment">
+                                <div class="lm-cell-value">
+                                    <span
+                                        v-bind:class="
+                                            statusClass(
+                                                x.assignment_passed ? 'passed' : 'in_progress'
+                                            )
+                                        "
+                                        >{{ x.assignment_passed ? 'Passed' : 'Pending' }}</span
+                                    >
+                                    <div class="lm-muted">{{ x.assignment_mark || 0 }}</div>
+                                </div>
+                            </td>
+                            <td data-label="Last active">
+                                <div class="lm-cell-value">
+                                    {{ x.last_viewed_at || 'Not viewed' }}
+                                </div>
+                            </td>
+                            <td data-label="Access">
+                                <div class="lm-cell-value">
+                                    <button
+                                        type="button"
+                                        class="lm-btn lm-btn-small lm-btn-ghost"
+                                        v-if="!x.lesson_completed"
+                                        v-on:click="override(x)"
+                                        :disabled="saving"
+                                        :aria-label="
+                                            'Mark lesson complete for ' + x.student_name
+                                        "
+                                    >
+                                        Mark complete</button
+                                    ><span class="lm-badge completed" v-if="x.lesson_completed"
+                                        >Complete</span
+                                    >
+                                </div>
                             </td>
                         </tr>
-                        <tr v-if="!rows.length">
+                        <tr v-if="!rows.length && !loading">
                             <td colspan="7" class="lm-empty">
                                 No progress records match these filters.
                             </td>
@@ -143,10 +214,10 @@
         <div class="lm-card" style="margin-top: 18px">
             <div class="lm-card-head">
                 <h3>Course results</h3>
-                <span class="lm-badge">{{results.length}} enrollments</span>
+                <span class="lm-badge">{{ results.length }} enrollments</span>
             </div>
             <div class="lm-table-wrap">
-                <table class="lm-table">
+                <table class="lm-table lm-responsive-table">
                     <thead>
                         <tr>
                             <th>Student</th>
@@ -161,28 +232,54 @@
                     </thead>
                     <tbody>
                         <tr v-for="x in results">
-                            <td><strong>{{x.student_name}}</strong></td>
-                            <td>{{x.code}} · {{x.title}}</td>
-                            <td>{{(x.teacher_names||[]).join(', ')||'—'}}</td>
-                            <td>
-                                {{x.completed_lessons}} / {{x.total_lessons}}
-                                ({{x.completion_percentage}}%)
+                            <td data-label="Student">
+                                <div class="lm-cell-value">
+                                    <strong>{{ x.student_name }}</strong>
+                                </div>
                             </td>
-                            <td>
-                                {{x.pending_quizzes}} quizzes · {{x.pending_assignments}}
-                                assignments
+                            <td data-label="Course">
+                                <div class="lm-cell-value">{{ x.code }} · {{ x.title }}</div>
                             </td>
-                            <td>
-                                {{x.total_marks||0}} / {{x.maximum_marks||0}} ({{x.percentage||0}}%)
+                            <td data-label="Teachers">
+                                <div class="lm-cell-value">
+                                    {{ (x.teacher_names || []).join(', ') || '—' }}
+                                </div>
                             </td>
-                            <td><strong>{{x.grade}}</strong></td>
-                            <td>
-                                <span v-bind:class="statusClass(x.course_status)"
-                                    >{{x.course_status}}</span
-                                >
+                            <td data-label="Lessons">
+                                <div class="lm-cell-value">
+                                    {{ x.completed_lessons }} / {{ x.total_lessons }} ({{
+                                        x.completion_percentage
+                                    }}%)
+                                </div>
+                            </td>
+                            <td data-label="Outstanding">
+                                <div class="lm-cell-value">
+                                    {{ x.pending_quizzes }} quizzes ·
+                                    {{ x.pending_assignments }}
+                                    assignments
+                                </div>
+                            </td>
+                            <td data-label="Marks">
+                                <div class="lm-cell-value">
+                                    {{ x.total_marks || 0 }} / {{ x.maximum_marks || 0 }} ({{
+                                        x.percentage || 0
+                                    }}%)
+                                </div>
+                            </td>
+                            <td data-label="Grade">
+                                <div class="lm-cell-value">
+                                    <strong>{{ x.grade }}</strong>
+                                </div>
+                            </td>
+                            <td data-label="Status">
+                                <div class="lm-cell-value">
+                                    <span v-bind:class="statusClass(x.course_status)">{{
+                                        String(x.course_status || '').replace(/_/g, ' ')
+                                    }}</span>
+                                </div>
                             </td>
                         </tr>
-                        <tr v-if="!results.length">
+                        <tr v-if="!results.length && !loading">
                             <td colspan="8" class="lm-empty">
                                 No course results match these filters.
                             </td>

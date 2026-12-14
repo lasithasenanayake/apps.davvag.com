@@ -1,0 +1,57 @@
+{
+  "name": "api",
+  "description": "Administrator-only SVG agent mapping",
+  "author": "DAVVAG",
+  "version": "0.3.0",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  },
+  "dependency": {
+    "plugins": [
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/sossdata/SOSSData.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/phpcache/cache.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/auth/auth.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/profile/profile.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/AIAgent/AIAgent.php"
+      }
+    ]
+  },
+  "serviceHandler": {
+    "file": "service.php",
+    "class": "image_editor\\ApiService",
+    "methods": {
+      "SvgSettings": {
+        "method": "GET"
+      },
+      "SaveSvgSettings": {
+        "method": "POST"
+      }
+    },
+    "serviceNamespaces": []
+  },
+  "transformers": {}
+}

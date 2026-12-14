@@ -1,0 +1,55 @@
+{
+  "components": {
+    "settings": {
+      "type": "component",
+      "location": "components"
+    },
+    "api": {
+      "type": "service",
+      "location": "services"
+    }
+  },
+  "description": {
+    "title": "Image Editor Settings",
+    "author": "DAVVAG",
+    "version": "0.3.1",
+    "icon": "appicon.svg"
+  },
+  "tags": [],
+  "configuration": {
+    "webdock": {
+      "startupComponent": "settings",
+      "onLoad": [],
+      "routes": {
+        "partials": {
+          "/": "settings"
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "apps": [
+      "image-editor",
+      "ai-agent-creator"
+    ],
+    "schemas": [
+      "profile"
+    ],
+    "workflows": [],
+    "plugins": {
+      "local": [
+        "profile",
+        "AIAgent"
+      ],
+      "global": [
+        "auth",
+        "phpcache",
+        "sossdata"
+      ]
+    },
+    "php-extensions": [
+      "curl",
+      "dom"
+    ]
+  }
+}

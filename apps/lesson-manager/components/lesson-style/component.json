@@ -1,10 +1,24 @@
 {
-    "name": "lesson-style",
-    "description": "Lesson Manager styles",
-    "author": "DAVVAG",
-    "version": "1.6",
-    "resources": {
-        "files": [{ "type": "mainScript", "location": "script.js" }],
-        "css": [{ "type": "css", "location": "lesson-manager.css" }]
-    }
+  "name": "lesson-style",
+  "description": "Lesson Manager styles",
+  "author": "DAVVAG",
+  "version": "2.10.0",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ],
+    "css": [
+      {
+        "type": "css",
+        "location": "lesson-manager.css"
+      },
+      {
+        "type": "css",
+        "location": "lesson-ui.css"
+      }
+    ]
+  }
 }

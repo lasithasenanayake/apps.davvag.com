@@ -233,6 +233,7 @@ class Runtime {
             "agentCode" => $agentCode,
             "message" => $message,
             "content" => isset($body["content"]) ? $body["content"] : array(),
+            "task" => $this->arrayString($body, "task", ""),
             "profile" => $profile,
             "sessionId" => $sessionId,
             "flow" => isset($body["flow"]) ? $this->objectToArray($body["flow"]) : array(
@@ -309,6 +310,20 @@ class Runtime {
 
         $agent = $agents[$agentCode];
         $config = $this->normalizeSavedConfig(isset($agent["configuration"]) ? $agent["configuration"] : array());
+        $vectorizing = $this->arrayString($body, "task", "") === "svg-vectorization";
+        if ($vectorizing) {
+            if ($config["provider"]["type"] !== "lmstudio" || !preg_match('/unlimited[-_ ]svg/i', $config["provider"]["model"])) return $this->fail("SVG vectorization mode requires an Unlimited-SVG agent on LM Studio.");
+            $images = array_values(array_filter($content, function ($item) { return $item["type"] === "image"; }));
+            if (count($images) !== 1) return $this->fail("Unlimited-SVG requires one reference image. Use a text-capable SVG agent for prompt-only artwork.");
+            // This specialized vision model is not an instruction/chat model. Keep
+            // customer/session context out of its trained image + SVG: input.
+            $config["parameters"]["svgVectorization"] = true;
+            $config["parameters"]["temperature"] = 0;
+            $config["parameters"]["maxTokens"] = min(30000, max(12288, (int)$config["parameters"]["maxTokens"]));
+            $config["modalities"]["input"] = array("text", "image");
+            $content = array($images[0], array("type" => "text", "text" => " SVG:"));
+        }
+        if ($this->arrayString($body, "task", "") === "svg-generation") $config["parameters"]["svgGeneration"] = true;
         $identityStatus = $this->validateSavedAgentIdentity($config);
         if (!$identityStatus->success) {
             $this->recordAgentError($requestId, $agentCode, $config, "", "", $appContext, "identity", $identityStatus->message, $startedAt, array());
@@ -344,7 +359,7 @@ class Runtime {
             ? $sessions[$sessionKey]
             : $this->defaultSession($agentCode, $profileId, $sessionId);
 
-        $skillResults = $this->executeSkills($agent, $message, $profile, $session, $body);
+        $skillResults = $vectorizing ? array() : $this->executeSkills($agent, $message, $profile, $session, $body);
         $runtimeContext = array(
             "profile" => $profile,
             "session" => $this->sessionForPrompt($session),
@@ -391,6 +406,9 @@ class Runtime {
         $out = $this->ok();
         $out->agentCode = $agentCode;
         $out->reply = $result->reply;
+        $out->finishReason = isset($result->finishReason) ? $result->finishReason : "";
+        $out->providerFinishReason = isset($result->providerFinishReason) ? $result->providerFinishReason : "";
+        $out->maxOutputTokens = isset($result->maxOutputTokens) ? $result->maxOutputTokens : 0;
         $out->outputs = isset($result->outputs) && is_array($result->outputs) ? $result->outputs : array();
         $out->provider = $config["provider"]["type"];
         $out->model = $config["provider"]["model"];
@@ -720,6 +738,7 @@ class Runtime {
                 "pricingSourceUrl" => $googlePricing, "pricingLastVerified" => $verified,
                 "notes" => "Standard paid API token pricing is shown; free-tier availability and long-context tiers can differ.",
                 "fallbackModels" => array(
+                    $this->catalogModel("gemini-3.5-flash-lite", "Gemini 3.5 Flash-Lite", "Fast multimodal instruction model.", "Fast", "stable", array("text", "image", "audio", "video", "document"), array("text"), 1048576, 65536, array("temperature", "maxTokens"), "generateContent", null, null, null, "https://docs.cloud.google.com/gemini/platform/models/guides/gemini-3-5-flash-lite", "2026-12-11"),
                     $this->catalogModel("gemini-2.5-flash-lite", "Gemini 2.5 Flash-Lite", "Fast, budget-friendly multimodal model.", "Fast", "stable", array("text", "image", "audio", "video", "document"), array("text"), 1000000, 65536, array("temperature", "maxTokens"), "generateContent", "0.10", "0.01", "0.40", $googlePricing, $verified, array("audioInputPerMillionTokens" => "0.30")),
                     $this->catalogModel("gemini-2.5-flash", "Gemini 2.5 Flash", "Price-performance model for multimodal reasoning.", "Balanced", "stable", array("text", "image", "audio", "video", "document"), array("text"), 1000000, 65536, array("temperature", "maxTokens"), "generateContent", "0.30", "0.03", "2.50", $googlePricing, $verified, array("audioInputPerMillionTokens" => "1.00")),
                     $this->catalogModel("gemini-2.5-pro", "Gemini 2.5 Pro", "Advanced multimodal model for complex reasoning and coding.", "Best quality", "stable", array("text", "image", "audio", "video", "document"), array("text"), 1048576, 65536, array("temperature", "maxTokens"), "generateContent", "1.25", "0.125", "10.00", $googlePricing, $verified, array("priceTierNote" => "Rates shown apply to prompts up to 200k tokens."))
@@ -1388,7 +1407,7 @@ class Runtime {
             }
         }
 
-        return $this->sendJsonRequest($url, $config["connection"]["httpMethod"], $headers, $payload, $provider);
+        return $this->sendJsonRequest($url, $config["connection"]["httpMethod"], $headers, $payload, $provider, (!empty($config["parameters"]["svgVectorization"]) || !empty($config["parameters"]["svgGeneration"])) ? 180 : 60);
     }
 
     private function providerUrl($config) {
@@ -1401,6 +1420,9 @@ class Runtime {
     private function providerPayload($config, $message, $runtimeContext, $history, $content = array()) {
         $provider = $config["provider"]["type"];
         $model = $config["provider"]["model"];
+        if (!empty($config["parameters"]["svgVectorization"])) {
+            return array("model" => $model, "messages" => array(array("role" => "user", "content" => $this->openAiChatContent($content))), "temperature" => 0, "max_tokens" => $config["parameters"]["maxTokens"], "stream" => false);
+        }
         $messages = $this->conversationMessages($config, $message, $runtimeContext, $history);
         $systemPrompt = $messages[0]["content"];
         $temperature = $config["parameters"]["temperature"];
@@ -1600,7 +1622,7 @@ class Runtime {
         return $json;
     }
 
-    private function sendJsonRequest($url, $method, $headers, $payload, $provider) {
+    private function sendJsonRequest($url, $method, $headers, $payload, $provider, $timeout = 60) {
         $ch = curl_init($url);
         $payloadJson = json_encode($payload);
         if (!is_string($payloadJson)) {
@@ -1611,7 +1633,7 @@ class Runtime {
         curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $payloadJson);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 60);
+        curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
@@ -1653,6 +1675,10 @@ class Runtime {
         $out->requestChars = strlen((string)$payloadJson);
         $out->responseChars = strlen((string)$reply);
         $out->httpCode = $httpCode;
+        $providerFinish = isset($response->choices[0]->finish_reason) ? $response->choices[0]->finish_reason : (isset($response->candidates[0]->finishReason) ? $response->candidates[0]->finishReason : (isset($response->done_reason) ? $response->done_reason : (isset($response->incomplete_details->reason) ? $response->incomplete_details->reason : "")));
+        $out->providerFinishReason = strval($providerFinish);
+        $out->finishReason = in_array(strtoupper($out->providerFinishReason), array("LENGTH", "MAX_TOKENS", "FINISH_REASON_MAX_TOKENS", "MAX_OUTPUT_TOKENS"), true) ? "length" : strtolower($out->providerFinishReason);
+        $out->maxOutputTokens = isset($payload["generationConfig"]["maxOutputTokens"]) ? intval($payload["generationConfig"]["maxOutputTokens"]) : (isset($payload["max_output_tokens"]) ? intval($payload["max_output_tokens"]) : (isset($payload["max_tokens"]) ? intval($payload["max_tokens"]) : (isset($payload["options"]["num_predict"]) ? intval($payload["options"]["num_predict"]) : 0)));
         $out->raw = $response;
         return $out;
     }
@@ -1691,7 +1717,7 @@ class Runtime {
         if ($provider === "google" && isset($response->candidates[0]->content->parts) && is_array($response->candidates[0]->content->parts)) {
             $parts = array();
             foreach ($response->candidates[0]->content->parts as $part) {
-                if (isset($part->text)) {
+                if (isset($part->text) && empty($part->thought)) {
                     $parts[] = $part->text;
                 }
             }
@@ -1905,9 +1931,14 @@ class Runtime {
             if (!isset($allowedMimes[$type])) return $this->fail("Content item " . ($index + 1) . " has an unsupported type.");
             $mime = strtolower($this->arrayString($item, "mimeType", ""));
             if (!in_array($mime, $allowedMimes[$type], true)) return $this->fail("Content item " . ($index + 1) . " has an unsupported MIME type.");
-            $url = trim($this->arrayString($item, "url", ""));
+            // Inline media is binary data encoded as text, not a prompt string.
+            // arrayString's 50 KB text cap silently corrupts larger image data URLs.
+            if (!isset($item["url"]) || !is_string($item["url"])) return $this->fail("Content item " . ($index + 1) . " needs a string reference.");
+            $url = trim($item["url"]);
+            if (strlen($url) > 14 * 1024 * 1024) return $this->fail("Each attachment must be 10 MB or smaller.");
+            if (strpos($url, "data:") !== 0 && strlen($url) > 50000) return $this->fail("Content reference URL is too long.");
             if (!$this->isSafeContentReference($url, $mime)) return $this->fail("Content item " . ($index + 1) . " has an unsafe or unsupported reference.");
-            $bytes = isset($item["size"]) && is_numeric($item["size"]) ? (int)$item["size"] : $this->dataUrlBytes($url);
+            $bytes = strpos($url, "data:") === 0 ? $this->dataUrlBytes($url) : (isset($item["size"]) && is_numeric($item["size"]) ? (int)$item["size"] : 0);
             if ($bytes < 0 || $bytes > 10485760) return $this->fail("Each attachment must be 10 MB or smaller.");
             $totalBytes += $bytes; $attachments++;
             if ($attachments > 8 || $totalBytes > 20971520) return $this->fail("Use at most 8 attachments and 20 MB total.");
@@ -2548,6 +2579,11 @@ class Runtime {
             $out = array();
             foreach ($value as $key => $item) {
                 $keyName = strtolower((string)$key);
+                // Generation limits are public numeric configuration, not credentials.
+                if (in_array($keyName, array("maxtokens", "maxoutputtokens", "maxinputtokens", "maxcompletiontokens", "inputtokenlimit", "outputtokenlimit"), true) && ($item === null || is_numeric($item))) {
+                    $out[$key] = $item;
+                    continue;
+                }
                 if (in_array($keyName, array("apikey", "api_key", "key", "token", "secret", "password", "authorization", "authheader", "header", "clientsecret", "accesstoken"))
                     || strpos($keyName, "token") !== false
                     || strpos($keyName, "secret") !== false

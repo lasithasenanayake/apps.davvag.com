@@ -1,0 +1,30 @@
+<section class="ie-app ie-settings">
+  <header class="ie-page-header"><div><p class="ie-kicker">Image Editor Settings</p><h1>AI SVG generator</h1><p>Configure text and image generation independently.</p></div><a class="ie-btn ie-btn-secondary" href="#/app/image-editor">My designs</a></header>
+  <div class="ie-panel">
+    <div class="ie-loading" v-if="loading" role="status">Loading settings…</div>
+    <template v-else>
+      <div class="ie-alert ie-alert-error" v-if="error" role="alert">{{error}}</div>
+      <template v-if="loaded">
+        <div class="ie-settings-mappings">
+          <section class="ie-mapping-card"><h2>Text to SVG</h2>
+            <label class="ie-field">Text generation agent<select v-model="textAgentCode" :disabled="saving" v-on:change="saved=false"><option value="">Disabled — choose an agent</option><option v-for="agent in textAgents" :value="agent.agentCode">{{agent.name}} · {{agent.model||agent.agentCode}}</option><option v-if="invalidTextAgent" :value="textAgentCode">Unavailable or incompatible: {{textAgentCode}}</option></select></label>
+            <p class="ie-modal-copy">Creates SVG artwork from a written prompt. Choose a saved instruction model that can write SVG markup.</p>
+            <p class="ie-alert ie-alert-error" v-if="invalidTextAgent">Select an available text-capable agent. Unlimited-SVG belongs in image mode.</p>
+          </section>
+          <section class="ie-mapping-card"><h2>Image to SVG</h2>
+            <label class="ie-field">Image conversion agent<select v-model="imageAgentCode" :disabled="saving" v-on:change="saved=false"><option value="">Disabled — choose an agent</option><option v-for="agent in imageAgents" :value="agent.agentCode">{{agent.name}} · {{agent.model||agent.agentCode}}</option><option v-if="invalidImageAgent" :value="imageAgentCode">Unavailable or incompatible: {{imageAgentCode}}</option></select></label>
+            <p class="ie-modal-copy">Converts a reference image into SVG. Choose Unlimited-SVG or an instruction model with image input enabled.</p>
+            <p class="ie-modal-copy" v-if="imageVectorizing">Unlimited-SVG traces the image using its dedicated input format. To follow extra written instructions, choose a vision-capable instruction agent instead.</p>
+            <p class="ie-alert ie-alert-error" v-if="invalidImageAgent">Select an available image-capable agent or enable its image input in AI Agent Creator.</p>
+          </section>
+        </div>
+        <label class="ie-field ie-default-mode">Default generator mode<select v-model="defaultMode" :disabled="saving" v-on:change="saved=false"><option value="text">Text to SVG</option><option value="image">Image to SVG</option></select></label>
+        <p class="ie-modal-copy">The model, provider and credentials stay in the saved agent. Leave either mapping disabled to turn off that mode. Both modes remain available in the editor without changing these settings each time.</p>
+        <p v-if="!agents.length" class="ie-empty ie-compact">No saved agents yet. Create the agents before choosing the mappings.</p>
+        <div class="ie-header-actions"><button class="ie-btn ie-btn-primary" type="button" v-on:click="save" :disabled="saving||invalidTextAgent||invalidImageAgent">{{saving?'Saving…':'Save mappings'}}</button><button class="ie-btn ie-btn-secondary" type="button" v-on:click="load" :disabled="saving">Refresh</button><a class="ie-link-btn" href="#/app/ai-agent-creator">Manage saved agents</a></div>
+        <p role="status" aria-live="polite" v-if="saved">Mappings saved. Open a design and choose Text to SVG or Image to SVG in the generator.</p>
+      </template>
+      <button class="ie-btn ie-btn-secondary" type="button" v-if="!loaded" v-on:click="load">Retry</button>
+    </template>
+  </div>
+</section>

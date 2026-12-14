@@ -1,0 +1,139 @@
+<section class="lm-page lm-question-overlay" v-on:keydown="questionDialogKeydown">
+    <form
+        class="lm-question-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="lm-question-title"
+        tabindex="-1"
+        v-on:submit.prevent="saveQuestion"
+    >
+        <header class="lm-modal-head">
+            <div>
+                <span class="lm-eyebrow">{{ selectedQuiz ? selectedQuiz.title : 'Quiz' }}</span>
+                <h2 id="lm-question-title">
+                    {{ questionForm.id ? 'Edit question' : 'Add question' }}
+                </h2>
+                <p class="lm-muted">
+                    Write the question, set its answer, and choose how it is marked.
+                </p>
+            </div>
+            <button
+                type="button"
+                class="lm-modal-close"
+                aria-label="Close question editor"
+                v-on:click="closeQuestion"
+                :disabled="saving"
+            >
+                ×
+            </button>
+        </header>
+        <div class="lm-modal-body">
+            <div class="lm-alert error" role="alert" v-if="questionError">
+                {{ questionError }}
+            </div>
+            <fieldset class="lm-form" :disabled="saving">
+                <div class="lm-form-row">
+                    <label
+                        >Question type<select v-model="questionForm.question_type">
+                            <option value="multiple_choice">Multiple choice</option>
+                            <option value="true_false">True or false</option>
+                            <option value="multiple_answer">Multiple answers</option>
+                            <option value="fill_blank">Fill in the blank</option>
+                            <option value="short_answer">Written answer</option>
+                        </select></label
+                    >
+                    <label
+                        >Difficulty<select v-model="questionForm.difficulty">
+                            <option value="easy">Easy</option>
+                            <option value="medium">Medium</option>
+                            <option value="hard">Hard</option>
+                        </select></label
+                    >
+                </div>
+                <label
+                    >Question<textarea
+                        v-model="questionForm.question_text"
+                        required
+                        rows="3"
+                        placeholder="What would you like to ask?"
+                    ></textarea>
+                </label>
+                <label
+                    >Answer options — one per line<textarea
+                        v-model="questionForm.options_text"
+                        rows="3"
+                        placeholder="For multiple choice, multiple answers, or true / false"
+                    ></textarea>
+                </label>
+                <label
+                    >{{
+                        questionForm.question_type === 'multiple_answer'
+                            ? 'Correct answers — one per line'
+                            : 'Correct answer'
+                    }}<textarea
+                        v-model="questionForm.correct_text"
+                        :required="
+                            questionForm.question_type !== 'short_answer' &&
+                            !questionForm.requires_manual_marking
+                        "
+                        rows="2"
+                        placeholder="Use the same answer text as the options"
+                    ></textarea>
+                </label>
+                <label
+                    >Explanation<textarea
+                        v-model="questionForm.explanation"
+                        rows="2"
+                        placeholder="Help the learner understand the answer"
+                    ></textarea>
+                </label>
+                <div class="lm-form-row three">
+                    <label
+                        >Marks<input
+                            type="number"
+                            min="0.5"
+                            step="any"
+                            required
+                            v-model.number="questionForm.marks"
+                    /></label>
+                    <label
+                        >Negative marks<input
+                            type="number"
+                            min="0"
+                            step="any"
+                            required
+                            v-model.number="questionForm.negative_marks"
+                    /></label>
+                    <label
+                        >Order<input
+                            type="number"
+                            min="1"
+                            step="1"
+                            required
+                            v-model.number="questionForm.sort_order"
+                    /></label>
+                </div>
+                <label class="lm-check"
+                    ><input type="checkbox" v-model="questionForm.requires_manual_marking" />
+                    Mark this question manually</label
+                >
+                <p class="lm-muted" v-if="questionForm.question_type === 'short_answer'">
+                    Written answers are marked manually.
+                </p>
+            </fieldset>
+        </div>
+        <footer class="lm-modal-foot">
+            <span class="lm-muted" role="status">{{ saving ? 'Saving question…' : '' }}</span
+            ><button
+                type="button"
+                class="lm-btn lm-btn-ghost"
+                v-on:click="closeQuestion"
+                :disabled="saving"
+            >
+                Cancel</button
+            ><button type="submit" class="lm-btn lm-btn-primary" :disabled="saving">
+                {{ saving ? 'Saving…' : 'Save question' }}
+            </button>
+        </footer>
+    </form>
+</section>

@@ -1,61 +1,61 @@
 {
-    "dependency": {
-        "plugins": [
-            {
-                "type": "php",
-                "plugin_location": "local",
-                "location": "/AIAgent/AIAgent.php"
-            }
-        ]
-    },
-    "name": "AI Agent Creator API",
-    "description": "Validates AI provider settings and generates structured agent configuration objects.",
-    "author": "Davvag",
-    "version": "0.5.3",
-    "gitUrl": "",
-    "resources": {
-        "files": [
-            {
-                "type": "mainScript",
-                "location": "script.js"
-            }
-        ]
-    },
-    "serviceHandler": {
-        "file": "service.php",
-        "class": "ai_agent_creator\\CreatorService",
-        "methods": {
-            "GenerateConfig": {
-                "method": "POST"
-            },
-            "SaveAgent": {
-                "method": "POST"
-            },
-            "ListAgents": {
-                "method": "GET"
-            },
-            "DeleteAgent": {
-                "method": "POST"
-            },
-            "TestAgent": {
-                "method": "POST"
-            },
-            "RunAgent": {
-                "method": "POST"
-            },
-            "InteractWithAgent": {
-                "method": "POST"
-            },
-            "ClearSession": {
-                "method": "POST"
-            },
-            "Providers": {
-                "method": "GET"
-            },
-            "DiscoverModels": {
-                "method": "POST"
-            }
-        }
-    },
-    "transformers": {}
+  "dependency": {
+    "plugins": [
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/AIAgent/AIAgent.php"
+      }
+    ]
+  },
+  "name": "AI Agent Creator API",
+  "description": "Validates AI provider settings and generates structured agent configuration objects.",
+  "author": "Davvag",
+  "version": "0.5.4",
+  "gitUrl": "",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  },
+  "serviceHandler": {
+    "file": "service.php",
+    "class": "ai_agent_creator\\CreatorService",
+    "methods": {
+      "GenerateConfig": {
+        "method": "POST"
+      },
+      "SaveAgent": {
+        "method": "POST"
+      },
+      "ListAgents": {
+        "method": "GET"
+      },
+      "DeleteAgent": {
+        "method": "POST"
+      },
+      "TestAgent": {
+        "method": "POST"
+      },
+      "RunAgent": {
+        "method": "POST"
+      },
+      "InteractWithAgent": {
+        "method": "POST"
+      },
+      "ClearSession": {
+        "method": "POST"
+      },
+      "Providers": {
+        "method": "GET"
+      },
+      "DiscoverModels": {
+        "method": "POST"
+      }
+    }
+  },
+  "transformers": {}
 }

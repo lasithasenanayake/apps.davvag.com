@@ -1,7 +1,12 @@
 WEBDOCK.component().register(function (exports) {
-    var api, router;
+    var api,
+        router,
+        loadVersion = 0,
+        subjectVersion = 0;
     // Reactive state used by partial.html.
     var data = {
+        loading: true,
+        saving: false,
         courses: [],
         subjects: [],
         lessons: [],
@@ -33,6 +38,7 @@ WEBDOCK.component().register(function (exports) {
             subjectChanged: subjectChanged,
             subjectsForCourse: subjectsForCourse,
             load: load,
+            resetFilters: resetFilters,
             override: override,
             courseTitle: courseTitle,
             subjectTitle: subjectTitle,
@@ -46,15 +52,20 @@ WEBDOCK.component().register(function (exports) {
 
     // Connect framework services and load the initial page data.
     function init() {
+        ensureStyles();
         api = exports.getComponent('api');
         router = exports.getShellComponent('soss-routes');
-        api.services.Bootstrap({}).then(function (r) {
-            var x = r.result || {};
-            data.courses = x.courses || [];
-            data.subjects = x.subjects || [];
-            data.profiles = x.profiles || [];
-            load();
-        });
+        call('Bootstrap', {})
+            .then(function (x) {
+                data.courses = x.courses || [];
+                data.subjects = x.subjects || [];
+                data.profiles = x.profiles || [];
+                load();
+            })
+            .catch(function (e) {
+                data.loading = false;
+                fail(e.message);
+            });
     }
 
     // Course and subject filters for progress reports.
@@ -67,6 +78,7 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function courseChanged() {
+        subjectVersion++;
         data.filters.subject_id = '';
         data.filters.lesson_id = '';
         data.lessons = [];
@@ -74,51 +86,92 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function subjectChanged() {
+        var token = ++subjectVersion,
+            id = data.filters.subject_id;
         data.filters.lesson_id = '';
-        if (!data.filters.subject_id) {
-            data.lessons = [];
-            load();
-            return;
-        }
-        api.services.ListLessons({ subject_id: data.filters.subject_id }).then(function (r) {
-            data.lessons = r.result || [];
-            data.lessons.sort(function (a, b) {
-                return Number(a.lesson_order) - Number(b.lesson_order);
+        data.lessons = [];
+        if (Object.prototype.hasOwnProperty.call(data.filters, 'assignment_id'))
+            data.filters.assignment_id = '';
+        if (!id) return load();
+        return call('ListLessons', { subject_id: id })
+            .then(function (rows) {
+                if (token !== subjectVersion || String(id) !== String(data.filters.subject_id))
+                    return;
+                data.lessons = rows || [];
+                data.lessons.sort(function (a, b) {
+                    return Number(a.lesson_order) - Number(b.lesson_order);
+                });
+                return load();
+            })
+            .catch(function (e) {
+                fail(e.message);
             });
-            load();
-        });
     }
 
     function load() {
-        api.services.ProgressReport(clone(data.filters)).then(function (r) {
-            if (r.success) {
-                data.rows = r.result || [];
-                data.rows.forEach(function (x) {
-                    x.quiz_passed = truthy(x.quiz_passed);
-                    x.assignment_passed = truthy(x.assignment_passed);
-                    x.lesson_completed = truthy(x.lesson_completed);
-                });
-            } else fail('Progress report could not be loaded.');
+        if (
+            data.filters.date_from &&
+            data.filters.date_to &&
+            data.filters.date_from > data.filters.date_to
+        )
+            return fail('The end date must be on or after the start date.');
+        var token = ++loadVersion,
+            filters = clone(data.filters);
+        data.loading = true;
+        data.errors = [];
+        return Promise.all(
+            [
+                ['ProgressReport', 'rows'],
+                ['ResultsReport', 'results'],
+                ['ListQuizAttempts', 'attempts']
+            ].map(function (entry) {
+                return call(entry[0], filters)
+                    .then(function (rows) {
+                        if (token !== loadVersion) return;
+                        data[entry[1]] = rows || [];
+                        data.rows.forEach(function (x) {
+                            ['quiz_passed', 'assignment_passed', 'lesson_completed'].forEach(
+                                function (key) {
+                                    x[key] = truthy(x[key]);
+                                }
+                            );
+                        });
+                    })
+                    .catch(function (e) {
+                        if (token === loadVersion) fail(e.message);
+                    });
+            })
+        ).finally(function () {
+            if (token === loadVersion) data.loading = false;
         });
-        api.services.ResultsReport(clone(data.filters)).then(function (r) {
-            if (r.success) data.results = r.result || [];
-            else fail('Course results could not be loaded.');
+    }
+    function resetFilters() {
+        Object.keys(data.filters).forEach(function (key) {
+            data.filters[key] = '';
         });
-        api.services.ListQuizAttempts(clone(data.filters)).then(function (r) {
-            if (r.success) data.attempts = r.result || [];
-            else fail('Quiz attempt metrics could not be loaded.');
-        });
+        data.lessons = [];
+        subjectVersion++;
+        return load();
     }
 
     // Save manual progress overrides.
     function override(x) {
-        api.services
-            .OverrideLesson({ lesson_id: x.lesson_id, student_id: x.student_id })
-            .then(function (r) {
-                if (r.success) {
-                    ok('Lesson lock overridden for ' + x.student_name + '.');
-                    load();
-                } else fail('Override could not be saved.');
+        if (
+            data.saving ||
+            !confirm('Mark this lesson complete and unlock progress for ' + x.student_name + '?')
+        )
+            return;
+        data.saving = true;
+        return call('OverrideLesson', { lesson_id: x.lesson_id, student_id: x.student_id })
+            .then(function () {
+                ok('Progress updated for ' + x.student_name + '.');
+                return load();
+            })
+            .catch(function (e) {
+                fail(e.message);
+            })
+            .finally(function () {
+                data.saving = false;
             });
     }
 
@@ -168,7 +221,7 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function go(p) {
-        if (router && router.appNavigate) router.appNavigate('/' + p);
+        if (router && router.appNavigate) router.appNavigate('../' + p);
         else location.hash = '#/app/lesson-manager/' + p;
     }
 
@@ -184,5 +237,41 @@ WEBDOCK.component().register(function (exports) {
     function ok(x) {
         data.info = [x];
         data.errors = [];
+    }
+    function request(task) {
+        return new Promise(function (resolve, reject) {
+            task.then(resolve, reject);
+            if (typeof task.error === 'function') task.error(reject);
+            else if (typeof task.catch === 'function') task.catch(reject);
+        });
+    }
+    function call(name, payload) {
+        return Promise.resolve()
+            .then(function () {
+                return request(api.services[name](payload));
+            })
+            .then(function (response) {
+                if (!response || !response.success)
+                    throw new Error(
+                        (response &&
+                            (response.message ||
+                                (typeof response.result === 'string'
+                                    ? response.result
+                                    : response.result && response.result.message))) ||
+                            'The request could not be completed. Please try again.'
+                    );
+                return response.result;
+            });
+    }
+    function ensureStyles() {
+        ['lesson-manager.css', 'lesson-ui.css'].forEach(function (name) {
+            var id = 'lesson-manager-' + name.replace('.css', '');
+            if (document.getElementById(id)) return;
+            var link = document.createElement('link');
+            link.id = id;
+            link.rel = 'stylesheet';
+            link.href = 'components/lesson-manager/lesson-style/file/' + name + '?v=2.10.0';
+            document.head.appendChild(link);
+        });
     }
 });

@@ -1,26 +1,26 @@
 {
-    "name": "creator-console",
-    "description": "AI agent configuration builder interface",
-    "author": "Davvag",
-    "version": "0.5.0",
-    "gitUrl": "",
-    "resources": {
-        "files": [
-            {
-                "type": "mainScript",
-                "location": "script.js"
-            },
-            {
-                "type": "mainView",
-                "location": "partial.html"
-            }
-        ],
-        "css": [
-            {
-                "type": "css",
-                "location": "creator-console.css"
-            }
-        ]
-    },
-    "transformers": {}
+  "name": "creator-console",
+  "description": "AI agent configuration builder interface",
+  "author": "Davvag",
+  "version": "0.5.4",
+  "gitUrl": "",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      },
+      {
+        "type": "mainView",
+        "location": "partial.html"
+      }
+    ],
+    "css": [
+      {
+        "type": "css",
+        "location": "creator-console.css"
+      }
+    ]
+  },
+  "transformers": {}
 }

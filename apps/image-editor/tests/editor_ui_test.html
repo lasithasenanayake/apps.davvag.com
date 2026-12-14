@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Editor layout test</title><style>body{margin:0} .shell-header{height:126px;background:#eee;padding:16px;box-sizing:border-box;font:16px Arial} #results{position:fixed;bottom:0;left:0;font:12px monospace;background:#fff;z-index:99999;max-width:90%;max-height:100px;overflow:auto}</style><link rel="stylesheet" href="../components/image-editor-style/image-editor.css"><div class="shell-header">DAVVAG shell fixture · <span id="theme"></span></div><div id="mount"></div><pre id="results">RUNNING</pre><script src="../../dock/shell/soss-routes-vue/vue.min.js"></script><script src="../components/editor-runtime/vendor/fabric-7.4.0.min.js"></script><script>window.WEBDOCK={component:function(){return{register:function(factory){window.factory=factory;}}}};</script><script src="../components/editor-runtime/script.js"></script><script>window.runtime=window.DAVVAGImageEditorRuntime;</script><script src="../components/editor/script.js"></script><script>
+(async function(){
+ location.hash="/app/image-editor/editor?id=12"; const checks=[];function check(ok,message){if(!ok)throw Error(message);checks.push(message)}
+ const wait=ms=>new Promise(r=>setTimeout(r,ms));
+ const vector=location.search.includes('vector'); const dark=location.search.includes('dark');if(dark){const v={'bg':'#111827','surface':'#1f2937','text':'#f3f4f6','muted':'#b8c3d4','primary':'#5eead4','border':'#475569','on-primary':'#111827'};Object.keys(v).forEach(k=>document.documentElement.style.setProperty('--cms-'+k,v[k]));}
+ document.getElementById('theme').textContent=dark?'Dark theme':'Light theme';
+ try{
+ let uploaded, captured, failGenerate=false, publishCall, publishCalls=0, publisherUnavailable=false;
+ const api={services:{GetProject:()=>Promise.resolve({project:{id:12,title:'Test design',width_px:1280,height_px:720},revisionId:1,document:{documentVersion:1,pages:[{pageUuid:'p1',width:1280,height:720,background:{type:'solid',color:'#ffffff'},elements:[]}]}}),ListFonts:()=>Promise.resolve({items:[]}),Capabilities:()=>Promise.resolve({limits:{maxPages:30}}),SaveRevision:()=>Promise.resolve({revisionId:2}),RenameProject:()=>Promise.resolve({}),SvgConfiguration:()=>Promise.resolve({administrator:true,defaultMode:vector?'image':'text',modes:{text:{configured:true,model:'fixture-text',vectorizing:false,maxOutputTokens:16384},image:{configured:true,model:'unlimited-svg',vectorizing:true,maxOutputTokens:12288}}}),GenerateSvg:b=>{captured=b;return failGenerate?Promise.resolve({success:false,result:'Fixture provider failed'}):Promise.resolve({svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128"><circle cx="64" cy="64" r="50" fill="#0f766e"/></svg>'})},RegisterAsset:()=>Promise.resolve({asset:{id:8,media_reference:uploaded}})}};
+ const out={getComponent:n=>n==='api'?api:runtime,getShellComponent:()=>null,getAppComponent:(a,c,cb)=>{if(a==='asset-library'){if(publisherUnavailable){cb({error:true});return;}cb({publish:(file,options,onPublished)=>{publishCalls++;publishCall={file,options,onPublished};return Promise.resolve({close(){}});}});return;}cb({initialize:()=>{},close:()=>{},upload_uncompressed:(files,store,id,done)=>{let reader=new FileReader();reader.onload=()=>{uploaded=reader.result;done()};reader.readAsDataURL(files[0])}});}};
+ window.factory(out);const template=await(await fetch('../components/editor/partial.html')).text();document.getElementById('mount').innerHTML=template;out.vue.el='#mount';const vm=new Vue(out.vue);out.vue.onReady();
+ for(let i=0;i<70&&!vm.ready;i++)await wait(30);
+ check(vm.ready,'Canvas initialized');await wait(180);
+ const root=document.querySelector('.ie-editor'),stage=document.querySelector('.ie-stage-scroll'),tools=document.querySelector('.ie-tool-panel');
+ check(root.getBoundingClientRect().bottom<=innerHeight+2,'Editor fits below shell header');
+ check(stage.clientHeight>140,'Canvas retains usable space');
+ check(document.documentElement.scrollWidth<=innerWidth+1,'No page-wide horizontal overflow');
+ check(getComputedStyle(tools).overflowX==='auto'||getComputedStyle(tools).overflowY==='auto','Tools have independent scrolling');
+ check(getComputedStyle(Array.from(document.querySelectorAll('.ie-editor-topbar button')).find(b=>b.textContent==='Undo')).display!=='none','Topbar actions stay available');
+ if(innerWidth<700){check(getComputedStyle(document.querySelector('.ie-properties-panel')).display==='none','Properties start collapsed');vm.propertiesOpen=true;await vm.$nextTick();check(getComputedStyle(document.querySelector('.ie-properties-panel')).display==='block','Properties can open');vm.propertiesOpen=false;}
+ vm.addText();vm.addShape('rect');vm.addShape('ellipse');vm.addShape('triangle');vm.addShape('line');await wait(50);
+ check(document.querySelector('.canvas-container'),'Fabric canvas rendered');
+ vm.openSvg();await wait(100);check(document.querySelectorAll('.ie-svg-mode-switch button').length===2,'Both generation modes are available');check(vm.svgOutputLimit===(vector?12288:16384)&&document.querySelector('.ie-svg-card').textContent.includes('Output limit'),'Actual mode output limit is visible');
+ if(vector){
+  check(vm.svgReferenceRequired&&!document.getElementById('ie-svg-prompt'),'Vectorizer requires image instead of a text prompt');
+  const previous=captured;vm.generateSvg();await wait(30);check(captured===previous,'Missing reference prevents inference');
+  vm.svgReference='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9V8AAAAASUVORK5CYII=';
+ }else {vm.svgPrompt='Mountain';vm.svgReference='retained-reference-that-must-not-be-transmitted';}
+ await vm.generateSvg();await wait(100);
+ check(vm.svgSource.includes('<svg')&&!!vm.svgPreview,'Generated SVG preview ready');
+ check(!Object.prototype.hasOwnProperty.call(captured,'outputWidth')&&!Object.prototype.hasOwnProperty.call(captured,'outputHeight')&&vm.svgWidth===''&&vm.svgHeight==='','Default request omits all image and canvas dimensions');
+ vm.svgWidth=96;vm.svgHeight=64;vm.generateSvg();await wait(80);check(captured.outputWidth===96&&captured.outputHeight===64,'Optional image dimensions are sent explicitly');vm.svgWidth='';vm.svgHeight='';
+
+ check(captured.mode===(vector?'image':'text')&&captured.prompt===(vector?'':'Mountain')&&captured.projectId===12&&(vector?!!captured.reference:captured.reference===''),'Generator sends prompt and project');
+ const generatedSource=vm.svgSource;check(!!Array.from(document.querySelectorAll('.ie-svg-card button')).find(b=>b.textContent==='Publish to Asset Library'),'Generated preview offers direct publication');
+ const publishing=vm.publishGeneratedSvg();vm.publishGeneratedSvg();await publishing;
+ check(publishCalls===1&&publishCall.file.type==='image/svg+xml'&&publishCall.file.name.endsWith('.svg')&&await publishCall.file.text()===generatedSource,'Publisher receives original vector SVG exactly once');
+ check(publishCall.options.assetTitle.includes('Test design')&&!!publishCall.options.description,'Publishing metadata is prefilled');
+ check(!vm.svgPublishing&&!vm.svgPublishNotice&&vm.svgOpen&&vm.svgSource===generatedSource,'Opening or cancelling publisher preserves generated result without claiming success');
+ publishCall.onPublished({id:99});await vm.$nextTick();check(vm.svgPublishNotice==='Published to Asset Library.','Publication success is announced after save callback');
+ publisherUnavailable=true;await vm.publishGeneratedSvg();check(!vm.svgPublishing&&vm.svgError.includes('Asset Library')&&vm.svgSource===generatedSource,'Unavailable publisher shows inline error and preserves SVG');publisherUnavailable=false;
+ let preview=document.querySelector('.ie-svg-preview img');check(preview.complete&&preview.naturalWidth===128,'SVG rendered as an image');
+ const originalMode=vm.svgMode;vm.setSvgMode(vector?'text':'image');await vm.$nextTick();
+ check(vm.svgMode!==(originalMode)&&vm.svgConfigured,'Switching modes uses the second mapping without reopening Settings');
+ vm.svgPrompt='Mountain';vm.svgReference='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9V8AAAAASUVORK5CYII=';
+ vm.generateSvg();const busyMode=vm.svgMode;vm.setSvgMode(originalMode);check(vm.svgMode===busyMode,'Mode cannot change while generating');await wait(80);
+ check(captured.mode===busyMode&&(busyMode==='text'?captured.reference==='':!!captured.reference),'Second mode sends its own input contract');
+ vm.svgModes.text.configured=false;vm.setSvgMode('text');await vm.$nextTick();check(!vm.svgConfigured,'Unconfigured mode is identified independently');vm.svgModes.text.configured=true;vm.setSvgMode(originalMode);await vm.$nextTick();
+ failGenerate=true;vm.generateSvg();await wait(80);check(vm.svgError.includes('Fixture provider failed')&&vm.svgSource.includes('<svg'),'Provider failure retains result and prompt');
+ vm.insertSvg();for(let i=0;i<100&&!uploaded;i++)await wait(20);check(!!uploaded,'Generated artwork inserted through standard uploader');
+ vm.svgOpen=true;await vm.$nextTick();vm.svgDialogKeydown({key:'Escape',preventDefault:()=>{},stopPropagation:()=>{}});await vm.$nextTick();check(!vm.svgOpen,'Escape closes generator');
+ if(vector){vm.svgError='';vm.svgOpen=true;await vm.$nextTick();} clearTimeout(window.autosaveTimer); document.getElementById('results').textContent='PASS '+checks.length+' checks\n'+checks.join('\n');
+ }catch(e){document.getElementById('results').textContent='FAIL '+e.stack;}
+parent.postMessage(document.getElementById('results').textContent,'*');})();</script>

@@ -1,0 +1,6 @@
+{
+    "version": 2,
+    "textAgentCode": "image-gen",
+    "imageAgentCode": "",
+    "defaultMode": "text"
+}

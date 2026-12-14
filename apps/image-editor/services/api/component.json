@@ -2,50 +2,150 @@
   "name": "api",
   "description": "Validated Image Editor application services",
   "author": "DAVVAG",
-  "version": "0.2.0",
-  "resources": {"files": [{"type": "mainScript", "location": "script.js"}]},
+  "version": "0.4.2",
+  "resources": {
+    "files": [
+      {
+        "type": "mainScript",
+        "location": "script.js"
+      }
+    ]
+  },
   "dependency": {
     "plugins": [
-      {"type": "php", "plugin_location": "global", "location": "/sossdata/SOSSData.php"},
-      {"type": "php", "plugin_location": "global", "location": "/phpcache/cache.php"},
-      {"type": "php", "plugin_location": "global", "location": "/auth/auth.php"},
-      {"type": "php", "plugin_location": "local", "location": "/profile/profile.php"}
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/sossdata/SOSSData.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/phpcache/cache.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "global",
+        "location": "/auth/auth.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/profile/profile.php"
+      },
+      {
+        "type": "php",
+        "plugin_location": "local",
+        "location": "/AIAgent/AIAgent.php"
+      }
     ]
   },
   "serviceHandler": {
     "file": "service.php",
     "class": "image_editor\\ApiService",
     "methods": {
-      "Capabilities": {"method": "GET"},
-      "Presets": {"method": "GET"},
-      "ListProjects": {"method": "POST"},
-      "CreateProject": {"method": "POST"},
-      "GetProject": {"method": "POST"},
-      "RenameProject": {"method": "POST"},
-      "DuplicateProject": {"method": "POST"},
-      "ChangeProjectStatus": {"method": "POST"},
-      "SaveRevision": {"method": "POST"},
-      "ListProjectRevisions": {"method": "POST"},
-      "RestoreRevision": {"method": "POST"},
-      "RegisterAsset": {"method": "POST"},
-      "ListAssets": {"method": "POST"},
-      "ChangeAssetStatus": {"method": "POST"},
-      "RegisterFont": {"method": "POST"},
-      "ListFonts": {"method": "POST"},
-      "GetFont": {"method": "POST"},
-      "UpdateFontMetadata": {"method": "POST"},
-      "RequestTenantFontApproval": {"method": "POST"},
-      "ApproveFont": {"method": "POST"},
-      "RejectFont": {"method": "POST"},
-      "ArchiveFont": {"method": "POST"},
-      "ListTemplates": {"method": "POST"},
-      "GetTemplate": {"method": "POST"},
-      "CreateProjectFromTemplate": {"method": "POST"},
-      "CreateTemplateDraft": {"method": "POST"},
-      "UpdateTemplateMetadata": {"method": "POST"},
-      "PublishTemplate": {"method": "POST"},
-      "UnpublishTemplate": {"method": "POST"},
-      "ArchiveTemplate": {"method": "POST"}
+      "Capabilities": {
+        "method": "GET"
+      },
+      "Presets": {
+        "method": "GET"
+      },
+      "ListProjects": {
+        "method": "POST"
+      },
+      "CreateProject": {
+        "method": "POST"
+      },
+      "GetProject": {
+        "method": "POST"
+      },
+      "RenameProject": {
+        "method": "POST"
+      },
+      "DuplicateProject": {
+        "method": "POST"
+      },
+      "ChangeProjectStatus": {
+        "method": "POST"
+      },
+      "SaveRevision": {
+        "method": "POST"
+      },
+      "ListProjectRevisions": {
+        "method": "POST"
+      },
+      "RestoreRevision": {
+        "method": "POST"
+      },
+      "RegisterAsset": {
+        "method": "POST"
+      },
+      "ListAssets": {
+        "method": "POST"
+      },
+      "ChangeAssetStatus": {
+        "method": "POST"
+      },
+      "RegisterFont": {
+        "method": "POST"
+      },
+      "ListFonts": {
+        "method": "POST"
+      },
+      "GetFont": {
+        "method": "POST"
+      },
+      "UpdateFontMetadata": {
+        "method": "POST"
+      },
+      "RequestTenantFontApproval": {
+        "method": "POST"
+      },
+      "ApproveFont": {
+        "method": "POST"
+      },
+      "RejectFont": {
+        "method": "POST"
+      },
+      "ArchiveFont": {
+        "method": "POST"
+      },
+      "ListTemplates": {
+        "method": "POST"
+      },
+      "GetTemplate": {
+        "method": "POST"
+      },
+      "CreateProjectFromTemplate": {
+        "method": "POST"
+      },
+      "CreateTemplateDraft": {
+        "method": "POST"
+      },
+      "UpdateTemplateMetadata": {
+        "method": "POST"
+      },
+      "PublishTemplate": {
+        "method": "POST"
+      },
+      "UnpublishTemplate": {
+        "method": "POST"
+      },
+      "ArchiveTemplate": {
+        "method": "POST"
+      },
+      "SvgConfiguration": {
+        "method": "GET"
+      },
+      "GenerateSvg": {
+        "method": "POST"
+      },
+      "SvgSettings": {
+        "method": "GET"
+      },
+      "SaveSvgSettings": {
+        "method": "POST"
+      }
     },
     "serviceNamespaces": [
       "image_editor_project",

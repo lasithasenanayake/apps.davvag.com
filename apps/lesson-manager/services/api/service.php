@@ -63,6 +63,7 @@ class LessonRules {
 }
 
 require_once dirname(__DIR__,2) . '/lib/LessonAccess.php';
+require_once dirname(__DIR__,2) . '/lib/QuizAgentSettings.php';
 
 class ApiService {
     private $accessResolver;
@@ -369,12 +370,52 @@ class ApiService {
         catch(\Exception $e){return $this->error($res,"AI agents could not be loaded: ".$e->getMessage());}
     }
 
+    public function postGetQuizSettings($req, $res) {
+        if (!$this->requireTeacher($res)) return null;
+        try {
+            $agents = $this->quizAgentCatalog();
+            $settings = $this->quizAgentSettings()->load($agents);
+            $settings["agents"] = $agents;
+            return $settings;
+        } catch (\Exception $e) { return $this->error($res, $e->getMessage()); }
+    }
+    public function postSaveQuizSettings($req, $res) {
+        if (!$this->requireTeacher($res)) return null;
+        $body = $this->body($req);
+        if (!isset($body->agentCode) || !is_string($body->agentCode)) return $this->error($res, "Choose a saved quiz agent.");
+        try { return $this->quizAgentSettings()->save($body->agentCode, $this->quizAgentCatalog()); }
+        catch (\Exception $e) { return $this->error($res, $e->getMessage()); }
+    }
+    public function postQuizConfiguration($req, $res) {
+        if (!$this->requireTeacher($res)) return null;
+        try {
+            $settings = $this->quizAgentSettings()->load($this->quizAgentCatalog());
+            return array("configured" => $settings["configured"]);
+        } catch (\Exception $e) { return $this->error($res, $e->getMessage()); }
+    }
+    private function quizAgentSettings() {
+        if (!defined("TENANT_RESOURCE_LOCATION")) throw new \RuntimeException("The tenant settings location is unavailable.");
+        return new QuizAgentSettings(TENANT_RESOURCE_LOCATION);
+    }
+    private function quizAgentCatalog() {
+        $catalog = \AIAgent::ListAgents();
+        if (empty($catalog->success)) throw new \RuntimeException("Saved quiz agents could not be loaded.");
+        $agents = array();
+        foreach ($catalog->agents as $entry) {
+            $entry = (array)$entry;
+            if (!empty($entry["agentCode"])) $agents[] = array("agentCode" => strval($entry["agentCode"]), "name" => isset($entry["name"]) ? strval($entry["name"]) : strval($entry["agentCode"]));
+        }
+        return $agents;
+    }
+
     public function postGenerateQuiz($req, $res) {
         if (!$this->requireTeacher($res)) return null; $body = $this->body($req);
         if (empty($body->lesson_id)) return $this->error($res, "Select a lesson first.");
         $lesson = $this->byId($this->lessonNs, $body->lesson_id); if (!$lesson || $this->isDeleted($lesson)) return $this->error($res, "An active lesson is required.");
         if(!$this->canManageLesson($lesson))return $this->error($res,"You are not authorized to generate a quiz for this lesson.");
-        $agentCode=trim(isset($body->agent_code)?strval($body->agent_code):"");if($agentCode==="")return $this->error($res,"Select a saved AI quiz agent.");
+        try { $quizSettings = $this->quizAgentSettings()->load($this->quizAgentCatalog()); } catch (\Exception $e) { return $this->error($res, $e->getMessage()); }
+        if (!$quizSettings["configured"]) return $this->error($res, "Map an available AI quiz agent in Lesson Manager Settings before generating a quiz.");
+        $agentCode = $quizSettings["agentCode"];
         $source = isset($lesson->description) ? strval($lesson->description) : "";
         foreach ($this->withoutDeleted($this->rows($this->contentNs, "lesson_id:" . intval($lesson->id), "asc")) as $row){$source.="\nCONTENT ".(isset($row->title)?$row->title:"").": ".(isset($row->body)?$this->plainText($row->body):"");if(isset($row->url)&&$row->url){$source.="\nRESOURCE: ".$row->url;$resourceText=$this->uploadedResourceText($row->url);if($resourceText!=="")$source.="\nEXTRACTED RESOURCE TEXT: ".$resourceText;}}
         foreach ($this->withoutDeleted($this->rows($this->videoNs, "lesson_id:" . intval($lesson->id), "asc")) as $row) $source .= " " . (isset($row->transcript) ? $this->plainText($row->transcript) : "");
@@ -524,10 +565,49 @@ class ApiService {
 
     public function postListAssignmentRules($req, $res) { if(!$this->requireTeacher($res))return null;$body=$this->body($req);return $this->filterManagedChildren($this->visibleRows($this->listObject($body,$this->ruleNs,array("id","lesson_id","assignment_id","status"),array("allowed_formats"),"desc"),$body),"lesson_id"); }
     public function postSaveAssignmentRule($req, $res) {
-        if (!$this->requireTeacher($res)) return null; $body = $this->body($req); if (empty($body->lesson_id)) return $this->error($res, "Lesson is required.");
-        $lesson = $this->byId($this->lessonNs, $body->lesson_id); if (!$lesson||$this->isDeleted($lesson)||!$this->canManageLesson($lesson)) return $this->error($res, "An active manageable lesson is required.");$existing=!empty($body->id)?$this->byId($this->ruleNs,$body->id):null;if(($existing&&$this->isDeleted($existing))||(isset($body->status)&&strtolower($body->status)==="deleted"))return $this->error($res,"Restore a deleted assignment link before editing it.");
-        if (empty($body->assignment_id) && isset($body->assignment)) { $assignment = $body->assignment; $assignment->subject_id = $lesson->subject_id; if (empty($assignment->class_grade_id)) $assignment->class_grade_id = 0; if (empty($assignment->status)) $assignment->status = "published"; $assignment->created_by = $this->currentProfile()->id; $assignment->created_at = date("Y-m-d H:i:s"); $assignment = $this->persist($this->assignmentNs, $assignment, $res); if ($assignment) $body->assignment_id = $assignment->id; unset($body->assignment); }
-        if (empty($body->assignment_id)) return $this->error($res, "Assignment is required.");$assignment=$this->byId($this->assignmentNs,$body->assignment_id);if(!$assignment||strval($assignment->subject_id)!==strval($lesson->subject_id))return $this->error($res,"The assignment must belong to the lesson subject.");if(!isset($body->max_submissions)||intval($body->max_submissions)<1)$body->max_submissions=1;if(!isset($body->max_file_size_mb)||intval($body->max_file_size_mb)<1)$body->max_file_size_mb=10;if(empty($body->allowed_formats))$body->allowed_formats="pdf,doc,docx,jpg,jpeg,png,mp4,mp3,zip";if(empty($body->status))$body->status="active";$body->supporting_files=$this->validatedSupportingFiles(isset($body->supporting_files)?$body->supporting_files:array(),$res);if($body->supporting_files===null)return null;$saved=$this->persist($this->ruleNs,$body,$res);if($saved)$this->notifyCourse($lesson->course_id,"assignment-requested","Assignment available: ".$assignment->title,"assignment",$assignment->id);return $saved;
+        if (!$this->requireTeacher($res)) return null;
+        $body = $this->body($req);
+        $lesson = $this->byId($this->lessonNs, isset($body->lesson_id) ? $body->lesson_id : 0);
+        if (!$lesson || $this->isDeleted($lesson) || !$this->canManageLesson($lesson)) return $this->error($res, "An active manageable lesson is required.");
+        $existing = !empty($body->id) ? $this->byId($this->ruleNs, $body->id) : null;
+        if (!empty($body->id) && (!$existing || strval($existing->lesson_id) !== strval($lesson->id))) return $this->error($res, "The assignment link must belong to this lesson.");
+        if (($existing && $this->isDeleted($existing)) || (isset($body->status) && strtolower($body->status) === "deleted")) return $this->error($res, "Restore a deleted assignment link before editing it.");
+        $assignment = !empty($body->assignment_id) ? $this->byId($this->assignmentNs, $body->assignment_id) : null;
+        if (!empty($body->assignment_id) && (!$assignment || $this->isDeleted($assignment) || strval($assignment->subject_id) !== strval($lesson->subject_id))) return $this->error($res, "The assignment must belong to the lesson subject.");
+        $body->supporting_files = $this->validatedSupportingFiles(isset($body->supporting_files) ? $body->supporting_files : array(), $res);
+        if ($body->supporting_files === null) return null;
+        if (isset($body->assignment)) {
+            if (!is_object($body->assignment)) return $this->error($res, "Assignment details are required.");
+            $draft = $body->assignment;
+            // Preserve identity, subject, creator, and audit fields on shared assignments.
+            $assignment = $assignment ? clone $assignment : new \stdClass();
+            foreach (array("title", "description", "due_at", "max_mark", "late_penalty_per_day") as $field) {
+                if (isset($draft->{$field}) && is_scalar($draft->{$field})) $assignment->{$field} = $draft->{$field};
+            }
+            if (empty($assignment->title) || trim(strval($assignment->title)) === "") return $this->error($res, "Assignment title is required.");
+            if (!isset($assignment->max_mark)) $assignment->max_mark = 100;
+            if (!is_numeric($assignment->max_mark) || floatval($assignment->max_mark) <= 0) return $this->error($res, "Maximum marks must be greater than zero.");
+            if (!empty($assignment->due_at) && strtotime($assignment->due_at) === false) return $this->error($res, "Enter a valid assignment due date.");
+            if (empty($assignment->id)) {
+                $assignment->subject_id = $lesson->subject_id;
+                $assignment->class_grade_id = 0;
+                $assignment->status = "published";
+                $assignment->created_by = $this->currentProfile()->id;
+                $assignment->created_at = date("Y-m-d H:i:s");
+            }
+            $assignment = $this->persist($this->assignmentNs, $assignment, $res);
+            if (!$assignment) return null;
+            $body->assignment_id = $assignment->id;
+            unset($body->assignment);
+        }
+        if (!$assignment) return $this->error($res, "Assignment is required.");
+        if (!isset($body->max_submissions) || intval($body->max_submissions) < 1) $body->max_submissions = 1;
+        if (!isset($body->max_file_size_mb) || intval($body->max_file_size_mb) < 1) $body->max_file_size_mb = 10;
+        if (empty($body->allowed_formats)) $body->allowed_formats = "pdf,doc,docx,jpg,jpeg,png,mp4,mp3,zip";
+        if (empty($body->status)) $body->status = "active";
+        $saved = $this->persist($this->ruleNs, $body, $res);
+        if ($saved) $this->notifyCourse($lesson->course_id, "assignment-requested", "Assignment available: " . $assignment->title, "assignment", $assignment->id);
+        return $saved;
     }
     public function postDeleteAssignmentRule($req,$res){return $this->softDeleteManagedChild($this->ruleNs,$this->body($req),$res,"lesson_id");}
     public function postRestoreAssignmentRule($req,$res){return $this->restoreManagedChild($this->ruleNs,$this->body($req),$res,"lesson_id","active");}

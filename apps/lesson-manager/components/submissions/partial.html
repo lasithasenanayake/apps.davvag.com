@@ -1,66 +1,71 @@
-<section class="lm-page">
+<section class="lm-page lm-submissions">
     <div class="lm-shell">
         <header class="lm-topbar">
             <div class="lm-brand">
-                <div class="lm-brand-mark">R</div>
+                <div class="lm-brand-mark" aria-hidden="true">R</div>
                 <div>
-                    <h2>Submission review</h2>
+                    <h1>Submission review</h1>
                     <p>Feedback, marks, approval, and resubmission</p>
                 </div>
             </div>
-            <nav class="lm-nav">
-                <button v-on:click="go('dashboard')">Overview</button
-                ><button v-on:click="go('studio')">Lesson studio</button
-                ><button v-on:click="go('quiz-studio')">Quiz studio</button
-                ><button class="active">Reviews</button
-                ><button v-on:click="go('reports')">Reports</button>
+            <nav class="lm-nav" aria-label="Lesson Manager">
+                <button type="button" v-on:click="go('dashboard')">Overview</button
+                ><button type="button" v-on:click="go('studio')">Lesson studio</button
+                ><button type="button" v-on:click="go('quiz-studio')">Quiz studio</button
+                ><button type="button" v-on:click="go('learn')">My learning</button
+                ><button type="button" class="active" aria-current="page">Reviews</button
+                ><button type="button" v-on:click="go('reports')">Reports</button
+                ><button type="button" v-on:click="go('settings')">Settings</button>
             </nav>
         </header>
-        <div class="lm-alert error" v-for="e in errors">{{e}}</div>
-        <div class="lm-alert info" v-for="m in info">{{m}}</div>
+        <div class="lm-alert error" role="alert" v-for="e in errors">{{ e }}</div>
+        <div class="lm-alert info" role="status" v-for="m in info">{{ m }}</div>
+        <div class="lm-busy" role="status" v-if="loading">Loading student work…</div>
         <div class="lm-card">
             <div class="lm-filter">
                 <label
                     >Course<select v-model="filters.course_id" v-on:change="courseChanged">
                         <option value="">All courses</option>
                         <option v-for="c in courses" v-bind:value="c.id">
-                            {{c.code}} · {{c.title}}
+                            {{ c.code }} · {{ c.title }}
                         </option>
                     </select></label
                 ><label
                     >Subject<select v-model="filters.subject_id" v-on:change="subjectChanged">
                         <option value="">All subjects</option>
                         <option v-for="s in subjectsForCourse()" v-bind:value="s.id">
-                            {{s.code}} - {{s.title}}
+                            {{ s.code }} - {{ s.title }}
                         </option>
                     </select></label
                 ><label
                     >Lesson<select v-model="filters.lesson_id">
                         <option value="">All lessons</option>
                         <option v-for="l in lessons" v-bind:value="l.id">
-                            {{l.lesson_order}}. {{l.title}}
+                            {{ l.lesson_order }}. {{ l.title }}
                         </option>
                     </select></label
                 ><label
                     >Assignment<select v-model="filters.assignment_id">
                         <option value="">All assignments</option>
                         <option v-for="a in assignmentsForSubject()" v-bind:value="a.id">
-                            {{a.title}}
+                            {{ a.title }}
                         </option>
                     </select></label
                 ><label
                     >Student<select v-model="filters.student_id">
                         <option value="">All students</option>
-                        <option v-for="p in profiles" v-bind:value="p.id">{{p.name}}</option>
+                        <option v-for="p in profiles" v-bind:value="p.id">{{ p.name }}</option>
                     </select></label
                 ><label
                     >Status<select v-model="filters.status">
                         <option value="">Any status</option>
-                        <option>submitted</option>
-                        <option>submitted_late</option>
-                        <option value="pending_manual_marking">Pending manual quiz marking</option>
-                        <option>graded</option>
-                        <option>resubmission_requested</option>
+                        <option value="submitted">Submitted</option>
+                        <option value="submitted_late">Submitted late</option>
+                        <option value="pending_manual_marking">
+                            Pending manual quiz marking
+                        </option>
+                        <option value="graded">Graded</option>
+                        <option value="resubmission_requested">Request resubmission</option>
                     </select></label
                 ><label
                     >Pass status<select v-model="filters.pass_status">
@@ -70,17 +75,34 @@
                     </select></label
                 ><label>From<input type="date" v-model="filters.date_from" /></label
                 ><label>To<input type="date" v-model="filters.date_to" /></label
-                ><button class="lm-btn lm-btn-primary" v-on:click="load">Apply filters</button>
+                ><button
+                    type="button"
+                    class="lm-btn lm-btn-primary"
+                    v-on:click="load"
+                    :disabled="loading || saving"
+                >
+                    {{ loading ? 'Loading…' : 'Apply filters' }}
+                </button>
+            </div>
+            <div class="lm-filter-actions">
+                <button
+                    type="button"
+                    class="lm-btn lm-btn-ghost"
+                    v-on:click="resetFilters"
+                    :disabled="loading || saving"
+                >
+                    Clear filters</button
+                ><span class="lm-muted">Select a submission or quiz attempt to review it.</span>
             </div>
         </div>
-        <div class="lm-grid" style="grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.7fr)">
+        <div class="lm-grid lm-review-grid">
             <div class="lm-card">
                 <div class="lm-card-head">
                     <h3>Student work</h3>
-                    <span class="lm-badge">{{rows.length}} submissions</span>
+                    <span class="lm-badge">{{ rows.length }} submissions</span>
                 </div>
                 <div class="lm-table-wrap">
-                    <table class="lm-table">
+                    <table class="lm-table lm-responsive-table">
                         <thead>
                             <tr>
                                 <th>Student</th>
@@ -88,32 +110,59 @@
                                 <th>Submitted</th>
                                 <th>Mark</th>
                                 <th>Status</th>
-                                <th></th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="x in rows">
-                                <td><strong>{{x.student_name}}</strong></td>
-                                <td>{{assignmentTitle(x.assignment_id)}}</td>
-                                <td>{{x.submitted_at}}</td>
-                                <td>
-                                    {{x.marks||'—'}}<span v-if="x.assignment">
-                                        / {{x.assignment.max_mark}}</span
-                                    >
+                            <tr
+                                v-for="x in rows"
+                                :class="{'is-selected':selected&amp;&amp;selected.id===x.id}"
+                            >
+                                <td data-label="Student">
+                                    <div class="lm-cell-value">
+                                        <strong>{{ x.student_name }}</strong>
+                                    </div>
                                 </td>
-                                <td>
-                                    <span v-bind:class="statusClass(x.status)">{{x.status}}</span>
+                                <td data-label="Assignment">
+                                    <div class="lm-cell-value">
+                                        {{ assignmentTitle(x.assignment_id) }}
+                                    </div>
                                 </td>
-                                <td>
-                                    <button
-                                        class="lm-btn lm-btn-small lm-btn-ghost"
-                                        v-on:click="select(x)"
-                                    >
-                                        Review
-                                    </button>
+                                <td data-label="Submitted">
+                                    <div class="lm-cell-value">{{ x.submitted_at }}</div>
+                                </td>
+                                <td data-label="Mark">
+                                    <div class="lm-cell-value">
+                                        {{ x.marks || '—'
+                                        }}<span v-if="x.assignment">
+                                            / {{ x.assignment.max_mark }}</span
+                                        >
+                                    </div>
+                                </td>
+                                <td data-label="Status">
+                                    <div class="lm-cell-value">
+                                        <span v-bind:class="statusClass(x.status)">{{
+                                            String(x.status || '').replace(/_/g, ' ')
+                                        }}</span>
+                                    </div>
+                                </td>
+                                <td data-label="Actions">
+                                    <div class="lm-cell-value">
+                                        <button
+                                            type="button"
+                                            class="lm-btn lm-btn-small lm-btn-ghost"
+                                            v-on:click="select(x)"
+                                            :disabled="saving"
+                                            :aria-label="
+                                                'Review assignment from ' + x.student_name
+                                            "
+                                        >
+                                            Review
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
-                            <tr v-if="!rows.length">
+                            <tr v-if="!rows.length && !loading">
                                 <td colspan="6" class="lm-empty">
                                     No submissions match these filters.
                                 </td>
@@ -123,22 +172,26 @@
                 </div>
             </div>
             <div class="lm-card">
-                <div class="lm-card-head"><h3>Marking panel</h3></div>
+                <div class="lm-card-head">
+                    <h3 id="lm-assignment-review" class="lm-selected-heading" tabindex="-1">
+                        Assignment review
+                    </h3>
+                </div>
                 <div class="lm-card-body" v-if="selected">
-                    <span class="lm-eyebrow" style="color: #0c715d">{{selected.student_name}}</span>
-                    <h3>{{assignmentTitle(selected.assignment_id)}}</h3>
+                    <span class="lm-eyebrow">{{ selected.student_name }}</span>
+                    <h3>{{ assignmentTitle(selected.assignment_id) }}</h3>
                     <div class="lm-note" v-if="selected.content">
                         <strong>Written response</strong>
-                        <p>{{selected.content}}</p>
+                        <p>{{ selected.content }}</p>
                     </div>
-                    <div class="lm-list" v-if="selected.files&&selected.files.length">
+                    <div class="lm-list" v-if="selected.files && selected.files.length">
                         <a
                             class="lm-btn lm-btn-ghost"
                             v-for="file in selected.files"
                             v-bind:href="file.media_reference"
                             target="_blank"
                             rel="noopener"
-                            >{{file.name}}</a
+                            >{{ file.name }}</a
                         >
                     </div>
                     <a
@@ -150,18 +203,25 @@
                         rel="noopener"
                         >Open external submission</a
                     >
-                    <div class="lm-form">
+                    <fieldset class="lm-form" :disabled="saving">
+                        <div class="lm-alert error" role="alert" v-if="reviewError">
+                            {{ reviewError }}
+                        </div>
                         <div class="lm-form-row">
                             <label
                                 >Marks<input
                                     type="number"
                                     min="0"
-                                    v-bind:max="selected.assignment?selected.assignment.max_mark:100"
+                                    v-bind:max="
+                                        selected.assignment ? selected.assignment.max_mark : 100
+                                    "
                                     v-model="reviewForm.marks" /></label
                             ><label
                                 >Decision<select v-model="reviewForm.status">
-                                    <option>graded</option>
-                                    <option>resubmission_requested</option>
+                                    <option value="graded">Graded</option>
+                                    <option value="resubmission_requested">
+                                        Request resubmission
+                                    </option>
                                 </select></label
                             >
                         </div>
@@ -171,29 +231,38 @@
                                 placeholder="Specific, constructive feedback"
                             ></textarea></label
                         ><label class="lm-check"
-                            ><input type="checkbox" v-model="reviewForm.approve" /> Approve lesson
-                            completion when requirements pass</label
-                        ><button class="lm-btn lm-btn-primary" v-on:click="saveReview">
-                            Save review &amp; mark
+                            ><input type="checkbox" v-model="reviewForm.approve" /> Approve
+                            lesson completion when requirements pass</label
+                        ><button
+                            type="button"
+                            class="lm-btn lm-btn-primary"
+                            v-on:click="saveReview"
+                            :disabled="saving"
+                        >
+                            {{ saving ? 'Saving…' : 'Save review & mark' }}</button
+                        ><button
+                            type="button"
+                            class="lm-btn lm-btn-ghost"
+                            v-on:click="cancelReview"
+                            :disabled="saving"
+                        >
+                            Cancel review
                         </button>
-                    </div>
+                    </fieldset>
                 </div>
                 <div class="lm-empty" v-if="!selected">
                     Select a submission to review its files, history, and response.
                 </div>
             </div>
         </div>
-        <div
-            class="lm-grid"
-            style="grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.7fr); margin-top: 18px"
-        >
+        <div class="lm-grid lm-review-grid" style="margin-top: 18px">
             <div class="lm-card">
                 <div class="lm-card-head">
                     <h3>Quiz attempts</h3>
-                    <span class="lm-badge">{{attempts.length}} attempts</span>
+                    <span class="lm-badge">{{ attempts.length }} attempts</span>
                 </div>
                 <div class="lm-table-wrap">
-                    <table class="lm-table">
+                    <table class="lm-table lm-responsive-table">
                         <thead>
                             <tr>
                                 <th>Student</th>
@@ -203,30 +272,62 @@
                                 <th>Manual</th>
                                 <th>Total</th>
                                 <th>Status</th>
-                                <th></th>
+                                <th>Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr v-for="x in attempts">
-                                <td><strong>{{x.student_name}}</strong></td>
-                                <td>{{x.quiz_title||('Quiz #'+x.quiz_id)}}</td>
-                                <td>{{x.attempt_number}}</td>
-                                <td>{{x.automatic_marks||0}}</td>
-                                <td>{{x.manual_marks||0}}</td>
-                                <td>{{x.total_marks||0}} / {{x.max_marks||0}}</td>
-                                <td>
-                                    <span v-bind:class="statusClass(x.status)">{{x.status}}</span>
+                            <tr
+                                v-for="x in attempts"
+                                :class="{'is-selected':selectedAttempt&amp;&amp;selectedAttempt.id===x.id}"
+                            >
+                                <td data-label="Student">
+                                    <div class="lm-cell-value">
+                                        <strong>{{ x.student_name }}</strong>
+                                    </div>
                                 </td>
-                                <td>
-                                    <button
-                                        class="lm-btn lm-btn-small lm-btn-ghost"
-                                        v-on:click="selectAttempt(x)"
-                                    >
-                                        Review
-                                    </button>
+                                <td data-label="Quiz">
+                                    <div class="lm-cell-value">
+                                        {{ x.quiz_title || 'Quiz #' + x.quiz_id }}
+                                    </div>
+                                </td>
+                                <td data-label="Attempt">
+                                    <div class="lm-cell-value">{{ x.attempt_number }}</div>
+                                </td>
+                                <td data-label="Automatic">
+                                    <div class="lm-cell-value">
+                                        {{ x.automatic_marks || 0 }}
+                                    </div>
+                                </td>
+                                <td data-label="Manual">
+                                    <div class="lm-cell-value">{{ x.manual_marks || 0 }}</div>
+                                </td>
+                                <td data-label="Total">
+                                    <div class="lm-cell-value">
+                                        {{ x.total_marks || 0 }} / {{ x.max_marks || 0 }}
+                                    </div>
+                                </td>
+                                <td data-label="Status">
+                                    <div class="lm-cell-value">
+                                        <span v-bind:class="statusClass(x.status)">{{
+                                            String(x.status || '').replace(/_/g, ' ')
+                                        }}</span>
+                                    </div>
+                                </td>
+                                <td data-label="Actions">
+                                    <div class="lm-cell-value">
+                                        <button
+                                            type="button"
+                                            class="lm-btn lm-btn-small lm-btn-ghost"
+                                            v-on:click="selectAttempt(x)"
+                                            :disabled="saving"
+                                            :aria-label="'Review quiz from ' + x.student_name"
+                                        >
+                                            Review
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
-                            <tr v-if="!attempts.length">
+                            <tr v-if="!attempts.length && !loading">
                                 <td colspan="8" class="lm-empty">
                                     No quiz attempts match these filters.
                                 </td>
@@ -236,35 +337,60 @@
                 </div>
             </div>
             <div class="lm-card">
-                <div class="lm-card-head"><h3>Quiz marking</h3></div>
+                <div class="lm-card-head">
+                    <h3 id="lm-quiz-review" class="lm-selected-heading" tabindex="-1">
+                        Quiz marking
+                    </h3>
+                </div>
                 <div class="lm-card-body" v-if="selectedAttempt">
-                    <span class="lm-eyebrow" style="color: #0c715d"
-                        >{{selectedAttempt.student_name}}</span
-                    >
-                    <h3>{{selectedAttempt.quiz_title||('Quiz #'+selectedAttempt.quiz_id)}}</h3>
+                    <span class="lm-eyebrow">{{ selectedAttempt.student_name }}</span>
+                    <h3>
+                        {{ selectedAttempt.quiz_title || 'Quiz #' + selectedAttempt.quiz_id }}
+                    </h3>
                     <div class="lm-note">
-                        <strong>Automatic marks: {{selectedAttempt.automatic_marks||0}}</strong>
+                        <strong
+                            >Automatic marks: {{ selectedAttempt.automatic_marks || 0 }}</strong
+                        >
                         <p>
-                            Enter the combined manual marks for written or essay answers. The server
-                            calculates the final score and pass status.
+                            Enter the combined manual marks for written or essay answers. The
+                            server calculates the final score and pass status.
                         </p>
                     </div>
-                    <div class="lm-form">
+                    <fieldset class="lm-form" :disabled="saving">
+                        <div class="lm-alert error" role="alert" v-if="attemptError">
+                            {{ attemptError }}
+                        </div>
                         <label
                             >Manual marks<input
                                 type="number"
                                 min="0"
-                                v-bind:max="selectedAttempt.manual_max_marks||selectedAttempt.max_marks||0"
+                                v-bind:max="
+                                    selectedAttempt.manual_max_marks == null
+                                        ? selectedAttempt.max_marks || 0
+                                        : selectedAttempt.manual_max_marks
+                                "
                                 v-model="attemptReview.manual_marks" /></label
                         ><label
                             >Feedback<textarea
                                 v-model="attemptReview.feedback"
                                 placeholder="Feedback shown to the learner"
                             ></textarea></label
-                        ><button class="lm-btn lm-btn-primary" v-on:click="saveAttemptReview">
-                            Complete quiz review
+                        ><button
+                            type="button"
+                            class="lm-btn lm-btn-primary"
+                            v-on:click="saveAttemptReview"
+                            :disabled="saving"
+                        >
+                            {{ saving ? 'Saving…' : 'Complete quiz review' }}</button
+                        ><button
+                            type="button"
+                            class="lm-btn lm-btn-ghost"
+                            v-on:click="cancelAttemptReview"
+                            :disabled="saving"
+                        >
+                            Cancel review
                         </button>
-                    </div>
+                    </fieldset>
                 </div>
                 <div class="lm-empty" v-if="!selectedAttempt">
                     Select a quiz attempt to complete manual marking and feedback.
@@ -274,19 +400,27 @@
         <div class="lm-card" style="margin-top: 18px" v-if="selectedAttempt">
             <div class="lm-card-head">
                 <h3>Quiz responses</h3>
-                <span class="lm-badge">{{selectedAttempt.questions.length}} questions</span>
+                <span class="lm-badge"
+                    >{{ (selectedAttempt.questions || []).length }} questions</span
+                >
             </div>
             <div class="lm-card-body">
                 <div class="lm-question" v-for="q in selectedAttempt.questions">
                     <strong
-                        >{{q.question_text}} <span class="lm-badge">{{q.marks}} marks</span></strong
+                        >{{ q.question_text }}
+                        <span class="lm-badge">{{ q.marks }} marks</span></strong
                     >
                     <p>
                         Student answer:
-                        {{selectedAttempt.answers&&selectedAttempt.answers[q.id]!==undefined?selectedAttempt.answers[q.id]:'No answer'}}
+                        {{
+                            selectedAttempt.answers &&
+                            selectedAttempt.answers[q.id] !== undefined
+                                ? selectedAttempt.answers[q.id]
+                                : 'No answer'
+                        }}
                     </p>
-                    <p class="lm-muted" v-if="q.correct_answer!==undefined">
-                        Answer key: {{q.correct_answer}}
+                    <p class="lm-muted" v-if="q.correct_answer !== undefined">
+                        Answer key: {{ q.correct_answer }}
                     </p>
                 </div>
             </div>
