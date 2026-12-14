@@ -1,0 +1,16 @@
+{
+  "name":"svg-api",
+  "description":"Owner-scoped SVG project storage and validation",
+  "author":"DAVVAG",
+  "version":"1.0.0",
+  "resources":{"files":[{"type":"mainScript","location":"script.js"}]},
+  "dependency":{"plugins":[
+    {"type":"php","plugin_location":"global","location":"/sossdata/SOSSData.php"},
+    {"type":"php","plugin_location":"global","location":"/auth/auth.php"},
+    {"type":"php","plugin_location":"local","location":"/profile/profile.php"}
+  ]},
+  "serviceHandler":{"file":"service.php","class":"image_editor\\SvgStudioService","serviceNamespaces":["svg_editor_document"],"methods":{
+    "Bootstrap":{"method":"GET"},"List":{"method":"POST"},"Open":{"method":"POST"},"Save":{"method":"POST"}
+  }},
+  "transformers":{}
+}

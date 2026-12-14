@@ -1,3 +1,16 @@
+# SVG Editor 1.0.0
+
+Native SVG editing and animation asset preparation now open at `#/app/image-editor`.
+Import original vectors from **Asset Library**, edit paths and component hierarchy,
+prepare motion metadata/keyframes, then export SVG/animated SVG/PNG/manifests or
+publish static SVG/PNG through the existing library form.
+
+See [SVG_EDITOR.md](SVG_EDITOR.md) for the workspace guide, supported features,
+format boundaries, storage contract and tests. The prior image-design workspace
+remains at `#/app/image-editor/designs`, with existing projects and tools.
+
+## Legacy image editor documentation
+
 # DAVVAG Image Editor
 
 Version 0.2.0 starts Phase 2 while preserving the secure Phase 1 editor for

@@ -2,7 +2,7 @@
   "name": "editor",
   "description": "Layered thumbnail and poster editor",
   "author": "DAVVAG",
-  "version": "0.4.3",
+  "version": "1.0.0",
   "resources": {
     "files": [
       {

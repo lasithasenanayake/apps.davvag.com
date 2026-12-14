@@ -8,7 +8,7 @@ WEBDOCK.component().register(function (exports) {
             upload: upload,
             approve: function (font) { action('ApproveFont', font); },
             archive: function (font) { action('ArchiveFont', font); },
-            goBack: function () { if (routes && routes.appNavigate) routes.appNavigate('..'); }
+            goBack: function () { window.location.hash='#/app/image-editor/designs'; }
         },
         onReady: function () {
             api = exports.getComponent('api');

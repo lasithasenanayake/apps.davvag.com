@@ -10,16 +10,24 @@ final class Svg {
             $dom = new \DOMDocument();
             if (!$dom->loadXML($bytes, LIBXML_NONET | LIBXML_NOBLANKS) || !$dom->documentElement || $dom->documentElement->localName !== 'svg' || $dom->documentElement->namespaceURI !== 'http://www.w3.org/2000/svg') throw new Fault('Upload a valid SVG document.');
             if((new \DOMXPath($dom))->query('//processing-instruction()')->length)throw new Fault('SVG processing instructions are not allowed.');
-            $elements = ['svg','g','path','rect','circle','ellipse','line','polyline','polygon','text','tspan','defs','linearGradient','radialGradient','stop','clipPath','mask','pattern','image','use','symbol','title','desc'];
-            $attributes = array_flip(explode(' ', 'id version x y x1 x2 y1 y2 cx cy r rx ry width height viewBox preserveAspectRatio d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity clip-path clip-rule mask style font-family font-size font-weight font-style font-stretch letter-spacing word-spacing text-anchor dominant-baseline text-decoration dx dy rotate gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits overflow vector-effect color display visibility paint-order href'));
+            $elements = ['svg','g','path','rect','circle','ellipse','line','polyline','polygon','text','tspan','defs','linearGradient','radialGradient','stop','clipPath','mask','pattern','image','use','symbol','title','desc','metadata','style','textPath','marker','filter','feGaussianBlur','feDropShadow','feOffset','feBlend','feColorMatrix','feComponentTransfer','feComposite','feConvolveMatrix','feDiffuseLighting','feDisplacementMap','feDistantLight','feFlood','feFuncA','feFuncB','feFuncG','feFuncR','feMerge','feMergeNode','feMorphology','fePointLight','feSpecularLighting','feSpotLight','feTile','feTurbulence'];
+            $attributes = array_flip(explode(' ', 'class role aria-label aria-labelledby aria-hidden filter filterUnits primitiveUnits stdDeviation dx dy in in2 result flood-color flood-opacity mode type values operator k1 k2 k3 k4 tableValues slope intercept amplitude exponent offset scale xChannelSelector yChannelSelector baseFrequency numOctaves seed stitchTiles radius order kernelMatrix divisor bias targetX targetY edgeMode kernelUnitLength preserveAlpha surfaceScale diffuseConstant specularConstant specularExponent limitingConeAngle azimuth elevation z pointsAtX pointsAtY pointsAtZ marker-start marker-mid marker-end markerWidth markerHeight markerUnits refX refY orient fx fy fr textLength lengthAdjust startOffset method spacing id version x y x1 x2 y1 y2 cx cy r rx ry width height viewBox preserveAspectRatio d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-linecap stroke-linejoin stroke-dasharray stroke-dashoffset stroke-miterlimit opacity clip-path clip-rule mask style font-family font-size font-weight font-style font-stretch letter-spacing word-spacing text-anchor dominant-baseline text-decoration dx dy rotate gradientUnits gradientTransform spreadMethod offset stop-color stop-opacity patternUnits patternContentUnits patternTransform clipPathUnits maskUnits maskContentUnits overflow vector-effect color display visibility paint-order href'));
             $nodes = $dom->getElementsByTagName('*');
             if ($nodes->length > 12000) throw new Fault('This SVG is too complex.');
             $embedded = 0; $ids = [];
             foreach ($nodes as $node) {
-                if ($node->namespaceURI !== 'http://www.w3.org/2000/svg' || !in_array($node->localName, $elements, true)) throw new Fault('SVG scripts, animation, HTML, filters and unsupported elements are not allowed.');
+                if ($node->namespaceURI !== 'http://www.w3.org/2000/svg' || !in_array($node->localName, $elements, true)) throw new Fault('SVG scripts, animation, HTML and unsupported elements are not allowed.');
                 if($node->hasAttribute('id')) { $id=$node->getAttribute('id'); if(!preg_match('/^[A-Za-z_][A-Za-z0-9_.:-]*$/D',$id)||isset($ids[$id]))throw new Fault('SVG identifiers must be valid and unique.'); $ids[$id]=$node; }
+                if ($node->localName === 'metadata' && $node->childElementCount) throw new Fault('SVG metadata must contain text only.');
+                if ($node->localName === 'style') {
+                    $css=$node->textContent;
+                    if (preg_match('/[\\\\@<>]|(?:javascript|vbscript|https?|data|file|blob)\s*:|expression\s*\(|-moz-binding|behavior\s*:/i',$css)) throw new Fault('Unsafe SVG stylesheet.');
+                    $local=preg_replace('/url\(\s*[\x22\x27]?#[A-Za-z_][A-Za-z0-9_.:-]*[\x22\x27]?\s*\)/i','',$css);
+                    if(preg_match('/url\s*\(|\/\*|\*\//i',$local)) throw new Fault('SVG stylesheet resources must stay inside the image.');
+                }
                 foreach (iterator_to_array($node->attributes) as $attribute) {
                     if ($attribute->namespaceURI === 'http://www.w3.org/2000/xmlns/') continue;
+                    if (!$attribute->namespaceURI && preg_match('/^data-[A-Za-z0-9_.-]+$/D',$attribute->localName)) continue;
                     if ($attribute->namespaceURI === 'http://www.w3.org/XML/1998/namespace' && $attribute->localName === 'space') continue;
                     if (($attribute->namespaceURI && ($attribute->namespaceURI !== 'http://www.w3.org/1999/xlink' || $attribute->localName !== 'href')) || !isset($attributes[$attribute->localName]) || str_starts_with(strtolower($attribute->localName), 'on')) throw new Fault('This SVG contains an unsupported attribute.');
                     $value = $attribute->value;
@@ -33,7 +41,7 @@ final class Svg {
                         if ($embedded > Rules::MAX_BYTES) throw new Fault('Embedded SVG images exceed the upload limit.');
                         continue;
                     }
-                    if (preg_match('/[\\\\@<>]|(?:javascript|vbscript|https?|data)\s*:|expression\s*\(/i', $value)) throw new Fault('Unsafe SVG styling or external resources are not allowed.');
+                    if (preg_match('/[\\\\@<>]|(?:javascript|vbscript|https?|data|file|blob)\s*:|expression\s*\(/i', $value)) throw new Fault('Unsafe SVG styling or external resources are not allowed.');
                     $withoutReferences = preg_replace('/url\(\s*[\'\"]?#[A-Za-z_][A-Za-z0-9_.:-]*[\'\"]?\s*\)/i', '', $value);
                     if (preg_match('/url\s*\(|\/\*|\*\//i', $withoutReferences)) throw new Fault('SVG resource references must stay inside the image.');
                 }

@@ -35,12 +35,20 @@
     "settings": {
       "type": "component",
       "location": "components"
+    },
+    "svg-studio": {
+      "type": "component",
+      "location": "components"
+    },
+    "svg-api": {
+      "type": "service",
+      "location": "services"
     }
   },
   "description": {
-    "title": "Image Editor",
+    "title": "SVG Editor",
     "author": "DAVVAG",
-    "version": "0.4.3",
+    "version": "1.0.1",
     "icon": "appicon.svg"
   },
   "tags": [
@@ -53,7 +61,8 @@
       "onLoad": [
         "image-editor-style",
         "editor-runtime",
-        "api"
+        "api",
+        "svg-api"
       ],
       "routes": {
         "partials": {
@@ -63,15 +72,21 @@
           "/fonts": "font-manager",
           "/admin/templates": "template-manager",
           "/admin/fonts": "font-manager",
-          "/settings": "settings"
+          "/settings": "settings",
+          "/svg": "svg-studio",
+          "/designs": "workspace"
         }
       }
     },
     "dock": {
       "subapps": [
         {
+          "name": "SVG Editor",
+          "path": "#/app/image-editor/svg"
+        },
+        {
           "name": "My designs",
-          "path": "#/app/image-editor"
+          "path": "#/app/image-editor/designs"
         },
         {
           "name": "Templates",
@@ -111,7 +126,8 @@
       "image_editor_font",
       "image_editor_template",
       "ai_agent_billing_usage",
-      "ai_agent_error_log"
+      "ai_agent_error_log",
+      "svg_editor_document"
     ],
     "workflows": [],
     "plugins": {

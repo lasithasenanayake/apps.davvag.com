@@ -173,7 +173,7 @@ WEBDOCK.component().register(function (exports) {
     function projectId() { var match = String(window.location.hash).match(/[?&]id=(\d+)/); return match ? Number(match[1]) : 0; }
     function uuid() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(16).slice(2); }
     function navigate(path) { if (routes && routes.appNavigate) routes.appNavigate(path); else window.location.hash = '#/app/image-editor/' + path.replace(/^\.\.\//, ''); }
-    function goBack() { if (data.dirty && !window.confirm('Leave with unsaved changes?')) return; navigate('..'); }
+    function goBack() { if (data.dirty && !window.confirm('Leave with unsaved changes?')) return; window.location.hash='#/app/image-editor/designs'; }
     function goFonts() { if (data.dirty && !window.confirm('Leave with unsaved changes?')) return; navigate('../fonts'); }
     function fail(error) { data.error = error && error.message ? error.message : 'The request could not be completed.'; data.saveState = data.dirty ? 'Save failed' : data.saveState; }
     function markDirty() { if (!data.ready) return; changeVersion += 1; data.dirty = true; data.saveState = 'Unsaved'; if (data.saving) saveQueued = true; window.clearTimeout(autosaveTimer); autosaveTimer = window.setTimeout(function () { save('autosave'); }, 1800); }

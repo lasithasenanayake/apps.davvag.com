@@ -1,4 +1,4 @@
-# Asset Library 1.0.4
+# Asset Library 1.1.0
 
 Tenant application code: `asset-library`. Title: **Asset Library**.
 
@@ -216,3 +216,13 @@ and [custom-domain caching](https://developers.cloudflare.com/cache/interaction-
 Connecting a custom domain makes that bucket public, which is why originals must
 not share the CDN preview bucket. Live connectivity requires credentials entered
 by the administrator; integration tests use fictional settings without contacting R2.
+
+## SVG Editor structured vectors (1.1.0)
+
+SVG Editor now uses the existing picker to import original SVG bytes and the
+existing publishing form to export static SVG/PNG artwork. SVG validation retains
+classes, inert `data-*` attributes, text-only metadata, safe embedded styles and
+static filter definitions, including blur and shadows. This preserves component
+names, pivots, custom properties and timeline JSON for later editing. Scripts,
+HTML, event attributes, external resources, SMIL and stylesheet imports remain
+rejected. Animated SVG is a local export in SVG Editor.

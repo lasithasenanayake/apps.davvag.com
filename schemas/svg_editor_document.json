@@ -1,0 +1,11 @@
+{
+  "serviceOnly":true,
+  "fields":[
+    {"fieldName":"id","dataType":"java.lang.String","annotations":{"isPrimary":true,"maxLen":32}},
+    {"fieldName":"owner_profile_id","dataType":"int"},
+    {"fieldName":"title","dataType":"java.lang.String","annotations":{"maxLen":640,"encoding":"utf8"}},
+    {"fieldName":"revision","dataType":"int"},
+    {"fieldName":"svg_source","dataType":"java.lang.String","annotations":{"maxLen":6000000,"encoding":"utf8"}}
+  ],
+  "relations":[{"relationName":"svg_editor_document_owner","relationType":"many-to-one","targetEntity":"profile","joinColumns":[{"sourceColumn":"owner_profile_id","targetColumn":"id"}]}]
+}
