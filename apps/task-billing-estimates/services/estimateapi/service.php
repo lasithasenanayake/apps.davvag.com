@@ -6,6 +6,7 @@ require_once TENANT_RESOURCE_LOCATION . '/apps/task-tracker/services/taskapi/ser
 require_once TENANT_RESOURCE_LOCATION . '/apps/currency-configuration/services/currency-configuration-handler/service.php';
 require_once __DIR__ . '/calculator.php';
 require_once __DIR__ . '/freeze.php';
+require_once __DIR__ . '/work-report.php';
 
 class EstimateRequest {
     private $data;
@@ -15,6 +16,7 @@ class EstimateRequest {
 
 class EstimateService {
     use EstimateFreeze;
+    use EstimateWorkReport;
     private $store = 'task_billing_estimate_temp';
     protected function tracker() { return new \TaskManagerService(); }
     protected function currencies() { return new \currency_configuration\CurrencyConfigurationService(); }
@@ -150,6 +152,7 @@ class EstimateService {
                 'billingCycle' => $settings->billingCycle, 'configRevision' => intval($settings->revision), 'generatedAt' => gmdate('Y-m-d\TH:i:s\Z'),
                 'status' => 'draft', 'invoiceNo' => 0, 'customerId' => $customer ? $customer->id : 0,
                 'customerName' => $customer ? $customer->name : '', 'snapshot' => EstimateCalculator::calculate($report->rows, $settings, $currency), 'revision' => 1);
+            $estimate->snapshot->customer = $customer;
             return $this->projectTransaction($id, function () use ($estimate, $previous) {
                 $this->assertScopeAvailable($estimate, $previous ? $previous->estimateId : 0);
                 if ($previous) { $estimate->estimateId = $previous->estimateId; return $this->update($estimate, intval($previous->revision)); }
@@ -173,6 +176,7 @@ class EstimateService {
                 if (empty($reply->result)) { throw new \InvalidArgumentException('A billing product is no longer available. Update the configuration and regenerate.'); }
             }
             $estimate->customerId = $customer->id; $estimate->customerName = $customer->name;
+            $estimate->snapshot->customer = $customer;
             $estimate = $this->projectTransaction($estimate->projectId, function () use ($estimate) {
                 $this->assertScopeAvailable($estimate, $estimate->estimateId);
                 return $this->update($estimate, intval($estimate->revision));

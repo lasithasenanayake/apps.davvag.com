@@ -12,7 +12,7 @@
     "description": {
         "title": "Task Billing Estimates",
         "author": "DAVVAG",
-        "version": "1.3",
+        "version": "1.4",
         "icon": "appicon.png"
     },
     "tags": [
@@ -70,9 +70,13 @@
             "global": [
                 "auth",
                 "phpcache",
-                "sossdata"
+                "sossdata",
+                "mpdf"
             ]
         },
-        "php-extensions": []
+        "php-extensions": [
+            "mbstring",
+            "gd"
+        ]
     }
 }

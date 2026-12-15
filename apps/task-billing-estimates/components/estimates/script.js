@@ -11,7 +11,7 @@ WEBDOCK.component().register(function (exports) {
             generate: generate, regenerate: regenerate, openEstimate: openEstimate, refresh: loadSaved,
             projectChanged: projectChanged, periodChanged: periodChanged,
             openInvoice: openInvoice, viewInvoice: viewInvoice, billingSettings: billingSettings,
-            replacementEstimate: replacementEstimate,
+            replacementEstimate: replacementEstimate, downloadWorkReport: downloadWorkReport,
             money: money, duration: duration, generatedTime: generatedTime,
             previousPage: function () { if (!state.busy && state.page > 0) { state.page--; loadSaved(); } },
             nextPage: function () { if (!state.busy && state.saved.length === 25) { state.page++; loadSaved(); } }
@@ -92,6 +92,29 @@ WEBDOCK.component().register(function (exports) {
     }
     function openEstimate(item) {
         request("Details", {estimateId: item.estimateId}, function (data) { setCurrent(data); });
+    }
+    function downloadWorkReport() {
+        if (state.busy || !state.current) { return; }
+        request("WorkReport", {estimateId: state.current.estimateId, revision: state.current.revision}, function (file) {
+            var url, link;
+            try {
+                if (file.mime !== "application/pdf" || !file.content) { throw new Error("The service did not return a PDF. Please retry."); }
+                var binary = window.atob(file.content);
+                if (binary.slice(0, 5) !== "%PDF-") { throw new Error("The PDF could not be read. Please retry."); }
+                var bytes = new Uint8Array(binary.length);
+                for (var i = 0; i < binary.length; i++) { bytes[i] = binary.charCodeAt(i); }
+                url = URL.createObjectURL(new Blob([bytes], {type: "application/pdf"}));
+                link = document.createElement("a");
+                link.href = url; link.download = file.filename || "work-report.pdf";
+                document.body.appendChild(link); link.click();
+                state.info = ["Work-detail PDF downloaded."];
+            } catch (error) {
+                state.errors = [error.message || "The report could not be downloaded. Please retry."];
+            } finally {
+                if (link && link.parentNode) { link.parentNode.removeChild(link); }
+                if (url) { setTimeout(function () { URL.revokeObjectURL(url); }, 1000); }
+            }
+        });
     }
     function popup() {
         var component = exports.getShellComponent("app_popup");

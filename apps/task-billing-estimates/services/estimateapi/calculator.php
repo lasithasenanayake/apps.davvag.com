@@ -14,7 +14,11 @@ class EstimateCalculator {
             if (!isset($groups[$type])) { $groups[$type] = (object) array('taskType' => $type, 'minutes' => 0, 'logCount' => 0); }
             $groups[$type]->minutes += $minutes; $groups[$type]->logCount++; $totalMinutes += $minutes;
             $logs[] = (object) array('logId' => $row->logId, 'taskId' => $row->taskId, 'taskSubject' => $row->taskSubject,
-                'taskType' => $type, 'workDate' => $row->workDate, 'minutes' => $minutes);
+                'taskType' => $type, 'workDate' => $row->workDate, 'minutes' => $minutes,
+                'profileId' => $row->profileId ?? 0, 'profileName' => $row->profileName ?? '',
+                'startDate' => $row->startDate ?? null, 'endDate' => $row->endDate ?? null,
+                'startTime' => $row->startTime ?? '', 'endTime' => $row->endTime ?? '',
+                'comments' => $row->comments ?? '');
         }
         ksort($groups);
         $lines = array(); $warnings = array(); $unpricedMinutes = 0; $totalMinor = 0;
@@ -44,7 +48,7 @@ class EstimateCalculator {
             }
             $lines[] = $line;
         }
-        return (object) array('lines' => $lines, 'workLogs' => $logs, 'totalMinutes' => $totalMinutes,
+        return (object) array('detailVersion' => 2, 'lines' => $lines, 'workLogs' => $logs, 'totalMinutes' => $totalMinutes,
             'unpricedMinutes' => $unpricedMinutes, 'subtotal' => $totalMinor / pow(10, $places),
             'decimalPlaces' => $places, 'warnings' => $warnings, 'logCount' => count($logs));
     }
