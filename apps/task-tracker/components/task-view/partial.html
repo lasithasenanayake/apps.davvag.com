@@ -1,15 +1,15 @@
 <section class="tm-page">
   <div class="tm-toolbar">
     <div>
-      <button class="btn btn-default btn-sm" v-on:click="backToTasks"><span class="glyphicon glyphicon-chevron-left"></span></button>
+      <button class="btn btn-default btn-sm" v-on:click="backToTasks" aria-label="Go back"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
       <h3>{{ task ? task.subject : 'Task View' }}</h3>
       <span class="text-muted">{{ project ? project.name : '' }}</span>
     </div>
-    <button class="btn btn-default" v-on:click="refresh"><span class="glyphicon glyphicon-refresh"></span></button>
+    <button class="btn btn-default" v-on:click="refresh" aria-label="Refresh"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span></button>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-  <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
   <div class="tm-task-wrap" v-if="task">
     <div class="tm-panel tm-form tm-task-panel" v-bind:class="priorityClass(task)">
@@ -78,7 +78,7 @@
                   <input type="file" class="form-control tm-file-input" multiple v-on:change="onReplyFileChange($event, comment)">
                   <div class="tm-comment-attachment" v-for="(file,index) in comment.replyAttachments">
                     <span class="glyphicon glyphicon-paperclip"></span> {{ file.name }}
-                    <button class="btn btn-xs btn-default" v-on:click="removeReplyAttachment(comment, index)"><span class="glyphicon glyphicon-remove"></span></button>
+                    <button class="btn btn-xs btn-default" v-on:click="removeReplyAttachment(comment, index)" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
                   </div>
                   <button class="btn btn-xs btn-default tm-reply-button" v-on:click="cancelReply(comment)">Cancel</button>
                   <button class="btn btn-xs btn-primary tm-reply-button" v-on:click="saveReply(comment)" v-bind:disabled="isBusy">{{ isBusy ? 'Saving...' : 'Reply' }}</button>
@@ -93,7 +93,7 @@
             <div class="tm-comment-attachments">
               <div class="tm-comment-attachment" v-for="(file,index) in commentAttachments">
                 <span class="glyphicon glyphicon-paperclip"></span> {{ file.name }}
-                <button class="btn btn-xs btn-default" v-on:click="removeCommentAttachment(index)"><span class="glyphicon glyphicon-remove"></span></button>
+                <button class="btn btn-xs btn-default" v-on:click="removeCommentAttachment(index)" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
               </div>
             </div>
             <button class="btn btn-primary tm-actions" v-on:click="saveComment" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-comment"></span> {{ isBusy ? 'Saving...' : 'Comment' }}</button>
@@ -108,19 +108,19 @@
         </button>
         <div class="tm-expand-body" v-show="progressOpen">
           <div class="tm-work-form">
-            <label>Work date</label>
-            <input type="date" class="form-control" v-model="logForm.logDate" v-on:change="syncWorkDate">
+            <label for="tm-task-view-field-1">Work date</label>
+            <input id="tm-task-view-field-1" type="date" class="form-control" v-model="logForm.logDate" v-on:change="syncWorkDate">
             <div class="row">
-              <div class="col-sm-6"><label>Start time</label><input type="time" class="form-control" v-model="logForm.startTime" v-on:change="recalcMinutes"></div>
-              <div class="col-sm-6"><label>End time</label><input type="time" class="form-control" v-model="logForm.endTime" v-on:change="recalcMinutes"></div>
+              <div class="col-sm-6"><label for="tm-task-view-field-2">Start time</label><input id="tm-task-view-field-2" type="time" class="form-control" v-model="logForm.startTime" v-on:change="recalcMinutes"></div>
+              <div class="col-sm-6"><label for="tm-task-view-field-3">End time</label><input id="tm-task-view-field-3" type="time" class="form-control" v-model="logForm.endTime" v-on:change="recalcMinutes"></div>
             </div>
             <div class="row">
-              <div class="col-sm-4"><label>Minutes</label><input type="number" class="form-control" v-model="logForm.durationInMinutes"></div>
-              <div class="col-sm-4"><label>Progress</label><input type="number" min="0" max="100" class="form-control" v-model="logForm.progress"></div>
-              <div class="col-sm-4"><label>Status</label><select class="form-control" v-model="logForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
+              <div class="col-sm-4"><label for="tm-task-view-field-4">Minutes</label><input id="tm-task-view-field-4" type="number" class="form-control" v-model="logForm.durationInMinutes"></div>
+              <div class="col-sm-4"><label for="tm-task-view-field-5">Progress</label><input id="tm-task-view-field-5" type="number" min="0" max="100" class="form-control" v-model="logForm.progress"></div>
+              <div class="col-sm-4"><label for="tm-task-view-field-6">Status</label><select id="tm-task-view-field-6" class="form-control" v-model="logForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
             </div>
-            <label>Work notes</label>
-            <textarea class="form-control" rows="4" v-model="logForm.comments"></textarea>
+            <label for="tm-task-view-field-7">Work notes</label>
+            <textarea id="tm-task-view-field-7" class="form-control" rows="4" v-model="logForm.comments"></textarea>
             <button class="btn btn-success tm-actions" v-on:click="addWorkLog" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-time"></span> {{ isBusy ? 'Saving...' : 'Save Work Log' }}</button>
           </div>
 

@@ -191,6 +191,21 @@ Each split component has a hash fallback for direct testing, but shell navigatio
 
 ## Service API
 
+### Project Billing (2.9)
+
+- `components/billing-settings` is registered at `/billing-settings`, with optional `projectId` input.
+- Project rows and the dock menu link to Billing Settings.
+- `services/taskapi/billing.php` provides the `TaskManagerBilling` trait used by `TaskManagerService`.
+- POST `BillingOptions`, `ProjectBillingSettings`, and `SaveProjectBillingSettings` expose the configuration flow.
+- `task_manager_billing_settings` is a service-only namespace. Use `SOSSData::WithServiceNamespaces()` only after validating project access. One row per project stores currency, cycle, a `rates` object array, and optimistic `revision`.
+- Rate entries store `taskType`, `productId` referencing `products.itemid`, server-resolved `productName`, `price` (up to six decimal places), and `unit` (`hour` or `minute`). One mapping per task type; zero price is valid. Unmapped types have no configured rate.
+- Use Currency Configuration's `CurrencyConfigurationService` for currency choices and validation. Never hardcode currency defaults or silently convert/copy product prices.
+- Product selection uses the existing `productapp-v2 / frmproduct-list-popup` shell popup. Users require access to the source app.
+- All settings save atomically as one document. `UpdateIf` checks revisions; inserts rely on the project primary key to reject conflicting first saves.
+- Project deletion cleans up its settings. Invoice generation and work-log billing calculations are outside this configuration feature.
+- Shared `task-style` CSS and component styles consume CMS theme variables with fallbacks. Preserve scoped selectors, associated labels, keyboard focus, mobile layouts, and visible loading/error/disabled states.
+- Run `php tests/task-tracker-billing.php` and `node --test tests/task-tracker-billing.test.cjs` from the framework root, plus the syntax checks below.
+
 Backend descriptor:
 
 ```text

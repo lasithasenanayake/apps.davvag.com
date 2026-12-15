@@ -6,7 +6,10 @@ if (file_exists(PLUGIN_PATH_LOCAL . "/profile/profile.php")) {
     require_once(PLUGIN_PATH_LOCAL . "/profile/profile.php");
 }
 
+require_once __DIR__ . "/billing.php";
+
 class TaskManagerService {
+    use TaskManagerBilling;
     private $projectNamespace = "task_manager_projects";
     private $projectAccessNamespace = "task_manager_project_access";
     private $taskNamespace = "task_manager_tasks";
@@ -162,6 +165,7 @@ class TaskManagerService {
                 SOSSData::Delete($this->taskNamespace, $taskResult->result);
             }
         }
+        $this->deleteProjectBillingSettings($project->projectId);
         $this->deleteByQuery($this->projectAccessNamespace, "projectId:" . $project->projectId);
         $result = SOSSData::Delete($this->projectNamespace, $project);
         CacheData::clearObjects($this->projectNamespace);

@@ -2,10 +2,13 @@
     "name": "task-style",
     "description": "Task Manager shared cross-dock styles",
     "author": "DAVVAG",
-    "version": "0.2",
+    "version": "0.3",
     "resources": {
         "css": [
-            {"type": "css", "location": "task-common.css"}
+            {
+                "type": "css",
+                "location": "task-common.css"
+            }
         ]
     }
 }

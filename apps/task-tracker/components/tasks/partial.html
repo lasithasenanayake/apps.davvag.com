@@ -1,19 +1,19 @@
 <section class="tm-page">
   <div class="tm-toolbar">
     <div>
-      <button class="btn btn-default btn-sm" v-on:click="backToProjects"><span class="glyphicon glyphicon-chevron-left"></span></button>
+      <button class="btn btn-default btn-sm" v-on:click="backToProjects" aria-label="Go back"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
       <h3>{{ project ? project.name : 'Tasks' }}</h3>
       <span class="text-muted">Tasks under selected project</span>
     </div>
     <div class="btn-group">
-      <button class="btn btn-default" v-on:click="refresh"><span class="glyphicon glyphicon-refresh"></span></button>
+      <button class="btn btn-default" v-on:click="refresh" aria-label="Refresh"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span></button>
       <button class="btn btn-primary" v-on:click="createTask"><span class="glyphicon glyphicon-plus"></span> Task</button>
       <button class="btn btn-default" v-on:click="openPasswordVault"><span class="glyphicon glyphicon-lock"></span> Vault</button>
     </div>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-  <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
   <ul class="nav nav-tabs tm-status-tabs">
     <li v-for="status in statusOptions" v-bind:class="{active:activeStatus == status}">
@@ -54,20 +54,20 @@
           <strong>{{ form.taskId ? 'Edit Task' : 'New Task' }}</strong>
           <div>
             <button class="btn btn-xs btn-info" v-if="form.taskId" v-on:click="openTaskView(form)"><span class="glyphicon glyphicon-time"></span> View</button>
-            <button class="btn btn-xs btn-default" v-on:click="closeTaskForm"><span class="glyphicon glyphicon-remove"></span></button>
+            <button class="btn btn-xs btn-default" v-on:click="closeTaskForm" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
           </div>
         </div>
 
-        <label>Subject</label>
-        <input class="form-control" v-model="form.subject">
+        <label for="tm-tasks-field-1">Subject</label>
+        <input id="tm-tasks-field-1" class="form-control" v-model="form.subject">
         <label>Body</label>
         <textarea id="taskBodyEditor" class="form-control" rows="8"></textarea>
 
         <div class="row">
-          <div class="col-sm-3"><label>Task Type</label><select class="form-control" v-model="form.taskType" v-bind:disabled="taskTypesLoading || isBusy"><option value="" disabled>Select a task type</option><option v-for="taskType in taskTypeOptions" v-bind:value="taskType">{{ taskType }}</option></select></div>
-          <div class="col-sm-3"><label>Status</label><select class="form-control" v-model="form.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
-          <div class="col-sm-3"><label>Priority</label><select class="form-control" v-model="form.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></div>
-          <div class="col-sm-3"><label>Progress</label><input type="number" min="0" max="100" class="form-control" v-model="form.progress"></div>
+          <div class="col-sm-3"><label for="tm-tasks-field-2">Task Type</label><select id="tm-tasks-field-2" class="form-control" v-model="form.taskType" v-bind:disabled="taskTypesLoading || isBusy"><option value="" disabled>Select a task type</option><option v-for="taskType in taskTypeOptions" v-bind:value="taskType">{{ taskType }}</option></select></div>
+          <div class="col-sm-3"><label for="tm-tasks-field-3">Status</label><select id="tm-tasks-field-3" class="form-control" v-model="form.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
+          <div class="col-sm-3"><label for="tm-tasks-field-4">Priority</label><select id="tm-tasks-field-4" class="form-control" v-model="form.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></div>
+          <div class="col-sm-3"><label for="tm-tasks-field-5">Progress</label><input id="tm-tasks-field-5" type="number" min="0" max="100" class="form-control" v-model="form.progress"></div>
         </div>
 
         <label>Assignees</label>
@@ -83,15 +83,15 @@
           </label>
         </div>
 
-        <label>Attachments</label>
-        <input type="file" class="form-control" multiple v-on:change="onFileChange">
+        <label for="tm-tasks-field-6">Attachments</label>
+        <input id="tm-tasks-field-6" type="file" class="form-control" multiple v-on:change="onFileChange">
         <div class="tm-attachments">
           <div class="tm-attachment" v-for="(file,index) in attachments">
             <a v-bind:href="attachmentUrl(file)" target="_blank">
               <span class="glyphicon glyphicon-paperclip"></span> {{ file.name }}
             </a>
             <input class="form-control input-sm" placeholder="Caption" v-model="file.caption">
-            <button class="btn btn-xs btn-default" v-on:click="removeAttachment(index)"><span class="glyphicon glyphicon-remove"></span></button>
+            <button class="btn btn-xs btn-default" v-on:click="removeAttachment(index)" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
           </div>
         </div>
 

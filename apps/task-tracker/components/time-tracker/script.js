@@ -229,7 +229,7 @@ WEBDOCK.component().register(function (exports) {
             degrees = 8;
         }
         return {
-            background: "conic-gradient(#a844ff 0deg, #7b20ef " + degrees + "deg, #201844 " + degrees + "deg, #201844 360deg)"
+            background: "conic-gradient(var(--tm-primary) 0deg, var(--tm-primary) " + degrees + "deg, var(--tm-border) " + degrees + "deg, var(--tm-border) 360deg)"
         };
     }
 
@@ -350,7 +350,7 @@ WEBDOCK.component().register(function (exports) {
         link.id = "task-tracker-common-css";
         link.rel = "stylesheet";
         link.type = "text/css";
-        link.href = "components/task-tracker/task-style/file/task-common.css?v=2.3";
+        link.href = "components/task-tracker/task-style/file/task-common.css?v=2.9";
         document.getElementsByTagName("head")[0].appendChild(link);
     }
 

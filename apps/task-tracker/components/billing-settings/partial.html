@@ -1,0 +1,103 @@
+<section class="tm-page tm-billing" v-bind:aria-busy="loading || isBusy">
+  <header class="tm-toolbar">
+    <div>
+      <button type="button" class="btn btn-default" v-on:click="back" v-bind:disabled="isBusy || loading">Back to projects</button>
+      <h2>Billing Settings</h2>
+      <p class="text-muted">Set how each project's task types are billed.</p>
+    </div>
+    <button type="button" class="btn btn-default" v-on:click="reload" v-bind:disabled="loading || isBusy">Reload settings</button>
+  </header>
+
+  <div role="alert" v-if="errors.length" class="alert alert-danger">
+    <strong>Please check the following:</strong>
+    <ul><li v-for="error in errors">{{ error }}</li></ul>
+  </div>
+  <div role="status" aria-live="polite"><p v-for="message in info" class="alert alert-info">{{ message }}</p></div>
+
+  <div class="tm-billing-project tm-panel">
+    <label for="tm-billing-project">Project</label>
+    <select id="tm-billing-project" class="form-control" v-model="selectedProjectId" v-on:change="selectProject" v-bind:disabled="loading || isBusy || !optionsReady">
+      <option value="">Select a project</option>
+      <option v-for="project in projects" v-bind:value="String(project.projectId)">{{ project.name }} · {{ project.status }}</option>
+    </select>
+    <p class="text-muted">Only projects you can access are listed.</p>
+  </div>
+
+  <p v-if="loading" role="status" class="tm-empty">Loading billing settings…</p>
+  <div v-if="!loading && !loadFailed && !ready" class="tm-panel tm-empty">
+    <p v-if="projects.length">Select a project to configure its currency, billing cycle, and task rates.</p>
+    <p v-if="optionsReady && !projects.length">No projects are available. Create a project or ask to be assigned to one.</p>
+  </div>
+
+  <form v-if="ready && !loading" v-on:submit.prevent="save" novalidate>
+    <fieldset v-bind:disabled="isBusy" class="tm-billing-fields">
+      <section class="tm-panel tm-billing-section" aria-labelledby="tm-billing-schedule">
+        <h3 id="tm-billing-schedule">Currency &amp; schedule</h3>
+        <div class="tm-billing-grid">
+          <div>
+            <label for="tm-billing-currency">Billing currency <span aria-hidden="true">*</span></label>
+            <select id="tm-billing-currency" class="form-control" v-model="form.currencyCode" required aria-describedby="tm-billing-currency-help">
+              <option value="">Select currency</option>
+              <option v-if="form.currencyCode && !hasCurrency(form.currencyCode)" v-bind:value="form.currencyCode" disabled>{{ form.currencyCode }} — inactive or unavailable</option>
+              <option v-for="currency in currencies" v-bind:value="currency.code">{{ currency.code }} — {{ currency.name }}</option>
+            </select>
+            <p id="tm-billing-currency-help" class="text-muted">Active currencies from Currency Configuration. All rates below use this currency.</p>
+          </div>
+          <div>
+            <label for="tm-billing-cycle">Billing cycle <span aria-hidden="true">*</span></label>
+            <select id="tm-billing-cycle" class="form-control" v-model="form.billingCycle" required>
+              <option v-for="cycle in billingCycles" v-bind:value="cycle">{{ cycleLabel(cycle) }}</option>
+            </select>
+            <p class="text-muted">Quarterly means every three months.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="tm-panel tm-billing-section" aria-labelledby="tm-billing-rates">
+        <div class="tm-billing-heading">
+          <div><h3 id="tm-billing-rates">Task type rates</h3><p class="text-muted">Link each task type to a product and set its price per hour or minute.</p></div>
+          <button type="button" class="btn btn-default" v-on:click="addRate" v-bind:disabled="isBusy || form.rates.length >= taskTypes.length">Add task type</button>
+        </div>
+        <div v-if="!form.rates.length" class="tm-billing-empty">
+          <strong>No task rates configured</strong>
+          <p>Add a task type to map its product and price. Unmapped task types have no billing rate.</p>
+        </div>
+        <article class="tm-billing-rate" v-for="(rate, index) in form.rates" v-bind:key="rate.key">
+          <div class="tm-billing-heading">
+            <strong>Rate {{ index + 1 }}</strong>
+            <button type="button" class="btn btn-default" v-on:click="removeRate(rate)" v-bind:aria-label="'Remove rate ' + (index + 1)">Remove rate</button>
+          </div>
+          <div class="tm-billing-rate-grid">
+            <div>
+              <label v-bind:for="'tm-billing-type-' + rate.key">Task type <span aria-hidden="true">*</span></label>
+              <select v-bind:id="'tm-billing-type-' + rate.key" class="form-control" v-model="rate.taskType" required>
+                <option value="">Select task type</option>
+                <option v-for="type in taskTypes" v-bind:value="type" v-bind:disabled="!availableType(type, rate.taskType)">{{ type }}</option>
+              </select>
+            </div>
+            <div class="tm-billing-product">
+              <label v-bind:for="'tm-billing-product-' + rate.key">Billing product <span aria-hidden="true">*</span></label>
+              <button type="button" v-bind:id="'tm-billing-product-' + rate.key" class="btn btn-default tm-product-picker" v-on:click="selectProduct(rate)">{{ rate.productId ? (rate.productName || 'Product') + ' (#' + rate.productId + ')' : 'Select product…' }}</button>
+              <small class="text-muted">{{ rate.productId ? 'Click to change product' : 'Choose from Product Manager' }}</small>
+            </div>
+            <div>
+              <label v-bind:for="'tm-billing-price-' + rate.key">Price ({{ form.currencyCode || 'currency' }}) <span aria-hidden="true">*</span></label>
+              <input v-bind:id="'tm-billing-price-' + rate.key" type="number" inputmode="decimal" min="0" max="1000000000" step="0.000001" class="form-control" v-model="rate.price" required>
+            </div>
+            <div>
+              <label v-bind:for="'tm-billing-unit-' + rate.key">Rate unit</label>
+              <select v-bind:id="'tm-billing-unit-' + rate.key" class="form-control" v-model="rate.unit"><option value="hour">Per hour</option><option value="minute">Per minute</option></select>
+              <small class="text-muted">Equivalent: {{ equivalentRate(rate) }}</small>
+            </div>
+          </div>
+        </article>
+        <p class="text-muted tm-billing-note">Enter prices in the project's billing currency. Product prices are not copied or converted. Rates support up to six decimal places.</p>
+      </section>
+    </fieldset>
+    <footer class="tm-panel tm-billing-footer">
+      <span role="status">{{ isBusy ? 'Saving settings…' : (isDirty() ? 'Unsaved changes' : (form.revision ? 'All changes saved' : 'Not configured yet')) }}</span>
+      <button type="submit" class="btn btn-primary" v-bind:disabled="isBusy || loading">{{ isBusy ? 'Saving…' : 'Save billing settings' }}</button>
+    </footer>
+    <p class="text-muted">These settings define project billing rules. Invoice generation is not part of this screen.</p>
+  </form>
+</section>

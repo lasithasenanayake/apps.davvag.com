@@ -51,12 +51,16 @@
         "TaskEmailClient": {
             "type": "service",
             "location": "services"
+        },
+        "billing-settings": {
+            "type": "component",
+            "location": "components"
         }
     },
     "description": {
         "title": "Task Manager",
         "author": "DAVVAG",
-        "version": "2.8",
+        "version": "2.9",
         "icon": "appicon.png"
     },
     "tags": [
@@ -82,7 +86,8 @@
                     "/task-work-log-detailed": "task-work-log-detailed",
                     "/password-vault": "password-vault",
                     "/task": "task-view",
-                    "/task-view": "task-view"
+                    "/task-view": "task-view",
+                    "/billing-settings": "billing-settings"
                 }
             }
         },
@@ -107,23 +112,37 @@
                 {
                     "name": "Work Log Detailed",
                     "path": "task-work-log-detailed"
+                },
+                {
+                    "name": "Billing Settings",
+                    "path": "billing-settings"
                 }
             ]
         }
     },
     "dependencies": {
         "apps": [
-
-            "davvag-tools"
+            "davvag-tools",
+            "productapp-v2",
+            "currency-configuration"
         ],
         "schemas": [
             "profile",
-            "task_manager_work_log_report"
+            "task_manager_work_log_report",
+            "task_manager_billing_settings",
+            "products",
+            "currency_configuration"
         ],
         "workflows": [],
         "plugins": {
-            "local": ["profile"],
-            "global": ["auth","phpcache","sossdata"]
+            "local": [
+                "profile"
+            ],
+            "global": [
+                "auth",
+                "phpcache",
+                "sossdata"
+            ]
         },
         "php-extensions": [
             "imap"

@@ -1,10 +1,10 @@
 <section class="tm-page tt-shell">
   <div class="tt-phone">
-    <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-    <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+    <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+    <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
     <div class="tt-topbar">
-      <button class="tt-icon-button" v-on:click="backToTask"><span class="glyphicon glyphicon-chevron-left"></span></button>
+      <button class="tt-icon-button" v-on:click="backToTask" aria-label="Go back"><span class="glyphicon glyphicon-chevron-left" aria-hidden="true"></span></button>
       <div class="tt-title-wrap">
         <h3>{{ project ? project.name : 'Time Tracker' }}</h3>
         <span v-if="task">{{ task.subject }}</span>
@@ -33,9 +33,7 @@
         <button type="button" class="tt-control" v-on:click="togglePause">
           <span class="glyphicon" v-bind:class="paused ? 'glyphicon-play' : 'glyphicon-pause'"></span>
         </button>
-        <button type="button" class="tt-control" v-on:click="stopTimer">
-          <span class="glyphicon glyphicon-stop"></span>
-        </button>
+        <button type="button" class="tt-control" v-on:click="stopTimer" aria-label="Stop"><span class="glyphicon glyphicon-stop" aria-hidden="true"></span></button>
       </div>
       <div class="tt-control-labels">
         <span>{{ paused ? 'Resume' : 'Pause' }}</span>
@@ -49,21 +47,21 @@
         <strong>{{ formattedTime() }}</strong>
       </div>
 
-      <label>What are you doing?</label>
-      <textarea class="form-control" rows="4" v-model="logForm.comments" placeholder="Work completed, blockers, next step"></textarea>
+      <label for="tm-time-tracker-field-1">What are you doing?</label>
+      <textarea id="tm-time-tracker-field-1" class="form-control" rows="4" v-model="logForm.comments" placeholder="Work completed, blockers, next step"></textarea>
 
       <div class="tt-form-grid">
         <div>
-          <label>Minutes</label>
-          <input type="number" min="1" class="form-control" v-model="logForm.durationInMinutes">
+          <label for="tm-time-tracker-field-2">Minutes</label>
+          <input id="tm-time-tracker-field-2" type="number" min="1" class="form-control" v-model="logForm.durationInMinutes">
         </div>
         <div>
-          <label>Progress</label>
-          <input type="number" min="0" max="100" class="form-control" v-model="logForm.progress">
+          <label for="tm-time-tracker-field-3">Progress</label>
+          <input id="tm-time-tracker-field-3" type="number" min="0" max="100" class="form-control" v-model="logForm.progress">
         </div>
         <div>
-          <label>Status</label>
-          <select class="form-control" v-model="logForm.status">
+          <label for="tm-time-tracker-field-4">Status</label>
+          <select id="tm-time-tracker-field-4" class="form-control" v-model="logForm.status">
             <option v-for="status in statusOptions">{{ status }}</option>
           </select>
         </div>

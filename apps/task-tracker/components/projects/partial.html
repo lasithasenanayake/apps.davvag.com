@@ -2,30 +2,34 @@
   <div class="tm-toolbar">
     <div>
       <h3>Projects</h3>
-      <span class="text-muted">Create projects, assign access, and configure mail settings.</span>
+      <span class="text-muted">Manage project access, mail settings, tasks, and billing.</span>
     </div>
     <div class="btn-group">
-      <button class="btn btn-default" v-on:click="refresh"><span class="glyphicon glyphicon-refresh"></span></button>
-      <button class="btn btn-primary" v-on:click="createProject"><span class="glyphicon glyphicon-plus"></span> Project</button>
+      <button class="btn btn-default" v-on:click="refresh" aria-label="Refresh"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span></button>
+      <button class="btn btn-default" v-on:click="openBilling()" v-bind:disabled="isBusy">Billing Settings</button>
+      <button class="btn btn-primary" v-on:click="createProject" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-plus"></span> Project</button>
     </div>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-  <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
   <div class="row">
     <div class="col-md-12">
       <div class="tm-panel">
         <div class="tm-panel-header"><strong>Project List</strong></div>
-        <div class="tm-list">
+        <div class="tm-list" v-bind:aria-busy="projectsLoading">
+          <p class="tm-empty" v-if="projectsLoading" role="status">Loading projects…</p>
+          <p class="tm-empty" v-if="!projectsLoading && !projects.length">No projects available. Create a project to get started.</p>
           <div class="tm-project-row" v-for="project in projects" v-bind:class="{active:selected && selected.projectId == project.projectId}">
             <button class="tm-list-main" v-on:click="selectProject(project)" v-bind:disabled="isBusy">
               <strong>{{ project.name }}</strong>
               <span>{{ project.status }}</span>
             </button>
             <div class="btn-group">
-              <button class="btn btn-xs btn-success" v-on:click="openTasks(project)" title="Tasks"><span class="glyphicon glyphicon-tasks"></span></button>
-              <button class="btn btn-xs btn-default" v-on:click="openPasswordVault(project)" title="Password Vault"><span class="glyphicon glyphicon-lock"></span></button>
+              <button class="btn btn-xs btn-success" v-on:click="openTasks(project)" title="Tasks" aria-label="Tasks"><span class="glyphicon glyphicon-tasks" aria-hidden="true"></span></button>
+              <button class="btn btn-xs btn-default" v-on:click="openBilling(project)" v-bind:disabled="isBusy">Billing</button>
+              <button class="btn btn-xs btn-default" v-on:click="openPasswordVault(project)" title="Password Vault" aria-label="Password Vault"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span></button>
             </div>
           </div>
         </div>
@@ -39,17 +43,17 @@
         <div class="tm-panel-header">
           <strong>{{ form.projectId ? 'Edit Project' : 'New Project' }}</strong>
           <div>
-            <button class="btn btn-xs btn-default" v-on:click="ChangePermision(form)" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-lock"></span></button>
-            <button class="btn btn-xs btn-default" v-on:click="closeProjectForm"><span class="glyphicon glyphicon-remove"></span></button>
+            <button class="btn btn-xs btn-default" v-on:click="ChangePermision(form)" v-bind:disabled="isBusy" aria-label="Permissions"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span></button>
+            <button class="btn btn-xs btn-default" v-on:click="closeProjectForm" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
           </div>
         </div>
 
-        <label>Project name</label>
-        <input class="form-control" v-model="form.name">
-        <label>Description</label>
-        <textarea class="form-control" rows="3" v-model="form.description"></textarea>
-        <label>Status</label>
-        <select class="form-control" v-model="form.status">
+        <label for="tm-projects-field-1">Project name</label>
+        <input id="tm-projects-field-1" class="form-control" v-model="form.name">
+        <label for="tm-projects-field-2">Description</label>
+        <textarea id="tm-projects-field-2" class="form-control" rows="3" v-model="form.description"></textarea>
+        <label for="tm-projects-field-3">Status</label>
+        <select id="tm-projects-field-3" class="form-control" v-model="form.status">
           <option>Active</option>
           <option>Paused</option>
           <option>Closed</option>
@@ -67,11 +71,11 @@
         <div class="tab-content">
           <div class="tab-pane active" id="project-access">
             <div class="tm-access-search">
-              <label>Add profile by email</label>
+              <label for="tm-project-access-search">Add profile by email</label>
               <div class="input-group">
-                <input class="form-control" name="task_project_access_email_search" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search email address" v-model="accessSearch" v-on:keyup="searchAccessProfiles">
+                <input id="tm-project-access-search" class="form-control" name="task_project_access_email_search" autocomplete="new-password" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Search email address" v-model="accessSearch" v-on:keyup="searchAccessProfiles">
                 <span class="input-group-btn">
-                  <button class="btn btn-default" type="button" v-on:click="runAccessSearch"><span class="glyphicon glyphicon-search"></span></button>
+                  <button class="btn btn-default" type="button" v-on:click="runAccessSearch" aria-label="search"><span class="glyphicon glyphicon-search" aria-hidden="true"></span></button>
                 </span>
               </div>
               <div class="tm-access-note" v-if="accessSearching">Searching...</div>
@@ -93,26 +97,24 @@
                   <strong>{{ profile.name }}</strong>
                   <span>{{ profile.email }}</span>
                 </div>
-                <button type="button" class="btn btn-xs btn-default" v-on:click="removeAccessProfile(profile)">
-                  <span class="glyphicon glyphicon-remove"></span>
-                </button>
+                <button type="button" class="btn btn-xs btn-default" v-on:click="removeAccessProfile(profile)" v-bind:aria-label="'Remove ' + profile.name + ' from project'"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
               </div>
             </div>
           </div>
           <div class="tab-pane" id="project-mail">
             <div class="row">
-              <div class="col-sm-8"><label>SMTP host</label><input class="form-control" v-model="form.smtpHost"></div>
-              <div class="col-sm-4"><label>Port</label><input class="form-control" v-model="form.smtpPort"></div>
-              <div class="col-sm-6"><label>SMTP user</label><input class="form-control" v-model="form.smtpUser"></div>
-              <div class="col-sm-6"><label>SMTP password</label><input type="password" class="form-control" v-model="form.smtpPassword"></div>
-              <div class="col-sm-6"><label>SMTP secure</label><input class="form-control" v-model="form.smtpSecure"></div>
-              <div class="col-sm-6"><label>From email</label><input class="form-control" v-model="form.smtpFromEmail"></div>
-              <div class="col-sm-8"><label>IMAP host</label><input class="form-control" v-model="form.imapHost"></div>
-              <div class="col-sm-4"><label>Port</label><input class="form-control" v-model="form.imapPort"></div>
-              <div class="col-sm-6"><label>IMAP user</label><input class="form-control" v-model="form.imapUser"></div>
-              <div class="col-sm-6"><label>IMAP password</label><input type="password" class="form-control" v-model="form.imapPassword"></div>
-              <div class="col-sm-6"><label>IMAP secure</label><input class="form-control" v-model="form.imapSecure"></div>
-              <div class="col-sm-6"><label>Mailbox</label><input class="form-control" v-model="form.imapMailbox"></div>
+              <div class="col-sm-8"><label for="tm-projects-field-4">SMTP host</label><input id="tm-projects-field-4" class="form-control" v-model="form.smtpHost"></div>
+              <div class="col-sm-4"><label for="tm-projects-field-5">Port</label><input id="tm-projects-field-5" class="form-control" v-model="form.smtpPort"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-6">SMTP user</label><input id="tm-projects-field-6" class="form-control" v-model="form.smtpUser"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-7">SMTP password</label><input id="tm-projects-field-7" type="password" class="form-control" v-model="form.smtpPassword"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-8">SMTP secure</label><input id="tm-projects-field-8" class="form-control" v-model="form.smtpSecure"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-9">From email</label><input id="tm-projects-field-9" class="form-control" v-model="form.smtpFromEmail"></div>
+              <div class="col-sm-8"><label for="tm-projects-field-10">IMAP host</label><input id="tm-projects-field-10" class="form-control" v-model="form.imapHost"></div>
+              <div class="col-sm-4"><label for="tm-projects-field-11">Port</label><input id="tm-projects-field-11" class="form-control" v-model="form.imapPort"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-12">IMAP user</label><input id="tm-projects-field-12" class="form-control" v-model="form.imapUser"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-13">IMAP password</label><input id="tm-projects-field-13" type="password" class="form-control" v-model="form.imapPassword"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-14">IMAP secure</label><input id="tm-projects-field-14" class="form-control" v-model="form.imapSecure"></div>
+              <div class="col-sm-6"><label for="tm-projects-field-15">Mailbox</label><input id="tm-projects-field-15" class="form-control" v-model="form.imapMailbox"></div>
             </div>
           </div>
         </div>

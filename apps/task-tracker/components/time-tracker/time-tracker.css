@@ -1,17 +1,17 @@
-.tt-shell {
+.tm-page.tt-shell {
     align-items: center;
-    background: #dfe3e8;
+    background: var(--tm-surface);
     display: flex;
     justify-content: center;
     min-height: calc(100vh - 24px);
     padding: 16px;
 }
 
-.tt-phone {
-    background: #070214;
+.tm-page .tt-phone {
+    background: var(--tm-bg);
     border-radius: 24px;
     box-shadow: 0 24px 60px rgba(10, 8, 24, 0.35);
-    color: #fff;
+    color: var(--tm-text);
     min-height: min(720px, calc(100vh - 32px));
     overflow: hidden;
     padding: 28px;
@@ -19,18 +19,18 @@
     width: min(100%, 420px);
 }
 
-.tt-topbar {
+.tm-page .tt-topbar {
     align-items: center;
     display: grid;
     gap: 12px;
     grid-template-columns: 44px minmax(0, 1fr) auto;
 }
 
-.tt-icon-button {
+.tm-page .tt-icon-button {
     align-items: center;
     background: transparent;
     border: 0;
-    color: #fff;
+    color: var(--tm-text);
     display: flex;
     font-size: 18px;
     height: 44px;
@@ -39,30 +39,30 @@
     width: 44px;
 }
 
-.tt-title-wrap {
+.tm-page .tt-title-wrap {
     min-width: 0;
     text-align: center;
 }
 
-.tt-title-wrap h3 {
+.tm-page .tt-title-wrap h3 {
     font-size: 20px;
     font-weight: 700;
     margin: 0;
     overflow-wrap: anywhere;
 }
 
-.tt-title-wrap span {
-    color: #a9a4b9;
+.tm-page .tt-title-wrap span {
+    color: var(--tm-muted);
     display: block;
     font-size: 12px;
     margin-top: 4px;
     overflow-wrap: anywhere;
 }
 
-.tt-pill {
-    border: 1px solid #ff4c8a;
+.tm-page .tt-pill {
+    border: 1px solid var(--cms-accent, #bc2960);
     border-radius: 7px;
-    color: #ff4c8a;
+    color: var(--cms-accent, #bc2960);
     font-size: 11px;
     max-width: 82px;
     overflow: hidden;
@@ -71,7 +71,7 @@
     white-space: nowrap;
 }
 
-.tt-runner {
+.tm-page .tt-runner {
     align-items: center;
     display: flex;
     flex-direction: column;
@@ -79,23 +79,23 @@
     padding-top: 74px;
 }
 
-.tt-activity {
+.tm-page .tt-activity {
     align-items: center;
-    color: #a9a4b9;
+    color: var(--tm-muted);
     display: flex;
     gap: 9px;
     min-height: 22px;
 }
 
-.tt-dot {
-    border: 2px solid #a844ff;
+.tm-page .tt-dot {
+    border: 2px solid var(--tm-primary);
     border-radius: 50%;
     display: inline-block;
     height: 13px;
     width: 13px;
 }
 
-.tt-ring {
+.tm-page .tt-ring {
     align-items: center;
     border-radius: 50%;
     display: flex;
@@ -105,9 +105,9 @@
     width: 176px;
 }
 
-.tt-ring-inner {
+.tm-page .tt-ring-inner {
     align-items: center;
-    background: #070214;
+    background: var(--tm-bg);
     border-radius: 50%;
     display: flex;
     height: 100%;
@@ -115,24 +115,24 @@
     width: 100%;
 }
 
-.tt-ring-inner strong {
+.tm-page .tt-ring-inner strong {
     font-size: 34px;
     letter-spacing: 0;
 }
 
-.tt-controls {
+.tm-page .tt-controls {
     display: grid;
     gap: 72px;
     grid-template-columns: 76px 76px;
     margin-top: 28px;
 }
 
-.tt-control {
+.tm-page .tt-control {
     align-items: center;
-    background: #2a2639;
+    background: var(--tm-border);
     border: 0;
     border-radius: 50%;
-    color: #fff;
+    color: var(--tm-text);
     display: flex;
     font-size: 22px;
     height: 76px;
@@ -140,14 +140,14 @@
     width: 76px;
 }
 
-.tt-control:hover,
-.tt-control:focus {
-    background: #3a314f;
+.tm-page .tt-control:hover,
+.tm-page .tt-control:focus {
+    background: var(--tm-border);
     outline: none;
 }
 
-.tt-control-labels {
-    color: #a9a4b9;
+.tm-page .tt-control-labels {
+    color: var(--tm-muted);
     display: grid;
     font-size: 12px;
     gap: 72px;
@@ -156,56 +156,56 @@
     text-align: center;
 }
 
-.tt-log-panel {
-    background: #120a25;
-    border: 1px solid #282042;
+.tm-page .tt-log-panel {
+    background: var(--tm-surface);
+    border: 1px solid var(--tm-border);
     border-radius: 16px;
     margin-top: 52px;
     padding: 18px;
 }
 
-.tt-log-panel label {
-    color: #cfc9dc;
+.tm-page .tt-log-panel label {
+    color: var(--tm-muted);
     font-size: 12px;
     margin-top: 12px;
 }
 
-.tt-log-panel .form-control {
-    background: #070214;
-    border-color: #332852;
-    color: #fff;
+.tm-page .tt-log-panel .form-control {
+    background: var(--tm-bg);
+    border-color: var(--tm-border);
+    color: var(--tm-text);
 }
 
-.tt-log-summary {
+.tm-page .tt-log-summary {
     align-items: center;
     display: flex;
     justify-content: space-between;
     margin-bottom: 10px;
 }
 
-.tt-log-summary span {
-    color: #a9a4b9;
+.tm-page .tt-log-summary span {
+    color: var(--tm-muted);
 }
 
-.tt-log-summary strong {
+.tm-page .tt-log-summary strong {
     font-size: 26px;
 }
 
-.tt-form-grid {
+.tm-page .tt-form-grid {
     display: grid;
     gap: 10px;
     grid-template-columns: 1fr 1fr 1.2fr;
 }
 
-.tt-actions {
+.tm-page .tt-actions {
     display: flex;
     gap: 8px;
     justify-content: flex-end;
     margin-top: 16px;
 }
 
-.tt-empty,
-.tt-saved {
+.tm-page .tt-empty,
+.tm-page .tt-saved {
     align-items: center;
     display: flex;
     flex-direction: column;
@@ -215,11 +215,11 @@
     text-align: center;
 }
 
-.tt-empty span {
-    color: #a9a4b9;
+.tm-page .tt-empty span {
+    color: var(--tm-muted);
 }
 
-.tt-saved .glyphicon {
+.tm-page .tt-saved .glyphicon {
     color: #5cb85c;
     font-size: 36px;
 }
@@ -230,20 +230,20 @@
         width: min(100%, 760px);
     }
 
-    .tt-runner {
+    .tm-page .tt-runner {
         padding-top: 50px;
     }
 
-    .tt-ring {
+    .tm-page .tt-ring {
         height: 230px;
         width: 230px;
     }
 
-    .tt-ring-inner strong {
+    .tm-page .tt-ring-inner strong {
         font-size: 42px;
     }
 
-    .tt-log-panel {
+    .tm-page .tt-log-panel {
         margin-left: auto;
         margin-right: auto;
         max-width: 620px;
@@ -256,36 +256,36 @@
         padding: 0;
     }
 
-    .tt-phone {
+    .tm-page .tt-phone {
         border-radius: 0;
         min-height: 100vh;
         padding: 20px 16px;
         width: 100%;
     }
 
-    .tt-title-wrap h3 {
+    .tm-page .tt-title-wrap h3 {
         font-size: 18px;
     }
 
-    .tt-ring {
+    .tm-page .tt-ring {
         height: 172px;
         width: 172px;
     }
 
-    .tt-controls,
-    .tt-control-labels {
+    .tm-page .tt-controls,
+.tm-page .tt-control-labels {
         gap: 56px;
     }
 
-    .tt-form-grid {
+    .tm-page .tt-form-grid {
         grid-template-columns: 1fr;
     }
 
-    .tt-actions {
+    .tm-page .tt-actions {
         flex-direction: column-reverse;
     }
 
-    .tt-actions .btn {
+    .tm-page .tt-actions .btn {
         width: 100%;
     }
 }

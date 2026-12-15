@@ -5,14 +5,14 @@
       <span class="text-muted" v-if="selectedProject">{{ selectedProject.name }}</span>
     </div>
     <div class="btn-group">
-      <button class="btn btn-default" v-on:click="refresh"><span class="glyphicon glyphicon-refresh"></span></button>
+      <button class="btn btn-default" v-on:click="refresh" aria-label="Refresh"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span></button>
       <button class="btn btn-primary" v-on:click="newProject"><span class="glyphicon glyphicon-plus"></span> Project</button>
       <button class="btn btn-success" v-on:click="newTask" v-bind:disabled="!selectedProject"><span class="glyphicon glyphicon-plus"></span> Task</button>
     </div>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-  <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
   <div class="row tm-grid">
     <div class="col-sm-4 col-md-3 tm-column">
@@ -31,14 +31,14 @@
       <div class="tm-panel tm-form">
         <div class="tm-panel-header">
           <strong>Project</strong>
-          <button class="btn btn-xs btn-default" v-on:click="ChangePermision(projectForm)" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-lock"></span></button>
+          <button class="btn btn-xs btn-default" v-on:click="ChangePermision(projectForm)" v-bind:disabled="isBusy" aria-label="Permissions"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span></button>
         </div>
-        <label>Name</label>
-        <input class="form-control" v-model="projectForm.name">
-        <label>Description</label>
-        <textarea class="form-control" rows="3" v-model="projectForm.description"></textarea>
-        <label>Status</label>
-        <select class="form-control" v-model="projectForm.status">
+        <label for="tm-task-dashboard-field-1">Name</label>
+        <input id="tm-task-dashboard-field-1" class="form-control" v-model="projectForm.name">
+        <label for="tm-task-dashboard-field-2">Description</label>
+        <textarea id="tm-task-dashboard-field-2" class="form-control" rows="3" v-model="projectForm.description"></textarea>
+        <label for="tm-task-dashboard-field-3">Status</label>
+        <select id="tm-task-dashboard-field-3" class="form-control" v-model="projectForm.status">
           <option>Active</option>
           <option>Paused</option>
           <option>Closed</option>
@@ -57,16 +57,16 @@
           </div>
           <div class="tab-pane" id="tm-mail">
             <div class="row">
-              <div class="col-xs-8"><label>SMTP host</label><input class="form-control" v-model="projectForm.smtpHost"></div>
-              <div class="col-xs-4"><label>Port</label><input class="form-control" v-model="projectForm.smtpPort"></div>
-              <div class="col-xs-6"><label>User</label><input class="form-control" v-model="projectForm.smtpUser"></div>
-              <div class="col-xs-6"><label>Password</label><input type="password" class="form-control" v-model="projectForm.smtpPassword"></div>
-              <div class="col-xs-12"><label>From email</label><input class="form-control" v-model="projectForm.smtpFromEmail"></div>
-              <div class="col-xs-8"><label>IMAP host</label><input class="form-control" v-model="projectForm.imapHost"></div>
-              <div class="col-xs-4"><label>Port</label><input class="form-control" v-model="projectForm.imapPort"></div>
-              <div class="col-xs-6"><label>User</label><input class="form-control" v-model="projectForm.imapUser"></div>
-              <div class="col-xs-6"><label>Password</label><input type="password" class="form-control" v-model="projectForm.imapPassword"></div>
-              <div class="col-xs-12"><label>Mailbox</label><input class="form-control" v-model="projectForm.imapMailbox"></div>
+              <div class="col-xs-8"><label for="tm-task-dashboard-field-4">SMTP host</label><input id="tm-task-dashboard-field-4" class="form-control" v-model="projectForm.smtpHost"></div>
+              <div class="col-xs-4"><label for="tm-task-dashboard-field-5">Port</label><input id="tm-task-dashboard-field-5" class="form-control" v-model="projectForm.smtpPort"></div>
+              <div class="col-xs-6"><label for="tm-task-dashboard-field-6">User</label><input id="tm-task-dashboard-field-6" class="form-control" v-model="projectForm.smtpUser"></div>
+              <div class="col-xs-6"><label for="tm-task-dashboard-field-7">Password</label><input id="tm-task-dashboard-field-7" type="password" class="form-control" v-model="projectForm.smtpPassword"></div>
+              <div class="col-xs-12"><label for="tm-task-dashboard-field-8">From email</label><input id="tm-task-dashboard-field-8" class="form-control" v-model="projectForm.smtpFromEmail"></div>
+              <div class="col-xs-8"><label for="tm-task-dashboard-field-9">IMAP host</label><input id="tm-task-dashboard-field-9" class="form-control" v-model="projectForm.imapHost"></div>
+              <div class="col-xs-4"><label for="tm-task-dashboard-field-10">Port</label><input id="tm-task-dashboard-field-10" class="form-control" v-model="projectForm.imapPort"></div>
+              <div class="col-xs-6"><label for="tm-task-dashboard-field-11">User</label><input id="tm-task-dashboard-field-11" class="form-control" v-model="projectForm.imapUser"></div>
+              <div class="col-xs-6"><label for="tm-task-dashboard-field-12">Password</label><input id="tm-task-dashboard-field-12" type="password" class="form-control" v-model="projectForm.imapPassword"></div>
+              <div class="col-xs-12"><label for="tm-task-dashboard-field-13">Mailbox</label><input id="tm-task-dashboard-field-13" class="form-control" v-model="projectForm.imapMailbox"></div>
             </div>
           </div>
         </div>
@@ -111,14 +111,14 @@
           </div>
         </div>
 
-        <label>Subject</label>
-        <input class="form-control" v-model="taskForm.subject">
-        <label>Body</label>
-        <textarea class="form-control" rows="5" v-model="taskForm.body"></textarea>
+        <label for="tm-task-dashboard-field-14">Subject</label>
+        <input id="tm-task-dashboard-field-14" class="form-control" v-model="taskForm.subject">
+        <label for="tm-task-dashboard-field-15">Body</label>
+        <textarea id="tm-task-dashboard-field-15" class="form-control" rows="5" v-model="taskForm.body"></textarea>
         <div class="row">
-          <div class="col-xs-4"><label>Status</label><select class="form-control" v-model="taskForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
-          <div class="col-xs-4"><label>Priority</label><select class="form-control" v-model="taskForm.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></div>
-          <div class="col-xs-4"><label>Progress</label><input type="number" min="0" max="100" class="form-control" v-model="taskForm.progress"></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-16">Status</label><select id="tm-task-dashboard-field-16" class="form-control" v-model="taskForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-17">Priority</label><select id="tm-task-dashboard-field-17" class="form-control" v-model="taskForm.priority"><option>Low</option><option>Normal</option><option>High</option><option>Urgent</option></select></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-18">Progress</label><input id="tm-task-dashboard-field-18" type="number" min="0" max="100" class="form-control" v-model="taskForm.progress"></div>
         </div>
 
         <label>Assignees</label>
@@ -126,8 +126,8 @@
           <button type="button" class="tm-chip" v-for="profile in profiles" v-bind:class="{active:isAssignee(profile)}" v-on:click="toggleAssignee(profile)">{{ profile.name }}</button>
         </div>
 
-        <label>Attachments</label>
-        <input type="file" class="form-control" multiple v-on:change="onFileChange">
+        <label for="tm-task-dashboard-field-19">Attachments</label>
+        <input id="tm-task-dashboard-field-19" type="file" class="form-control" multiple v-on:change="onFileChange">
         <div class="tm-attachments">
           <div class="tm-attachment" v-for="(file,index) in attachments">
             <a v-bind:href="attachmentUrl(file)" target="_blank">
@@ -136,7 +136,7 @@
               {{ file.name }}
             </a>
             <input class="form-control input-sm" placeholder="Caption" v-model="file.caption">
-            <button class="btn btn-xs btn-default" v-on:click="removeAttachment(index)"><span class="glyphicon glyphicon-remove"></span></button>
+            <button class="btn btn-xs btn-default" v-on:click="removeAttachment(index)" aria-label="Close"><span class="glyphicon glyphicon-remove" aria-hidden="true"></span></button>
           </div>
         </div>
 
@@ -150,9 +150,9 @@
         <div class="tm-panel-header"><strong>Work Log</strong></div>
         <textarea class="form-control" rows="3" v-model="workLogForm.comments"></textarea>
         <div class="row">
-          <div class="col-xs-4"><label>Minutes</label><input type="number" class="form-control" v-model="workLogForm.durationInMinutes"></div>
-          <div class="col-xs-4"><label>Progress</label><input type="number" class="form-control" v-model="workLogForm.progress"></div>
-          <div class="col-xs-4"><label>Status</label><select class="form-control" v-model="workLogForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-20">Minutes</label><input id="tm-task-dashboard-field-20" type="number" class="form-control" v-model="workLogForm.durationInMinutes"></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-21">Progress</label><input id="tm-task-dashboard-field-21" type="number" class="form-control" v-model="workLogForm.progress"></div>
+          <div class="col-xs-4"><label for="tm-task-dashboard-field-22">Status</label><select id="tm-task-dashboard-field-22" class="form-control" v-model="workLogForm.status"><option v-for="status in statusOptions">{{ status }}</option></select></div>
         </div>
         <button class="btn btn-success tm-log-button" v-on:click="addWorkLog" v-bind:disabled="isBusy"><span class="glyphicon glyphicon-time"></span> {{ isBusy ? 'Saving...' : 'Add Log' }}</button>
         <div class="tm-timeline">

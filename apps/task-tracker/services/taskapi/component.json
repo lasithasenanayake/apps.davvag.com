@@ -2,7 +2,7 @@
     "name": "taskapi",
     "description": "Task Manager service handlers",
     "author": "DAVVAG",
-    "version": "0.4",
+    "version": "0.5",
     "resources": {
         "files": [
             {
@@ -15,24 +15,69 @@
         "file": "service.php",
         "class": "TaskManagerService",
         "methods": {
-            "ListProjects": {"method": "POST"},
-            "ProjectDetails": {"method": "POST"},
-            "SaveProject": {"method": "POST"},
-            "DeleteProject": {"method": "POST"},
-            "ListTasks": {"method": "POST"},
-            "ListTaskTypes": {"method": "POST"},
-            "SaveTask": {"method": "POST"},
-            "DeleteTask": {"method": "POST"},
-            "ListMyTasks": {"method": "POST"},
-            "TaskDetails": {"method": "POST"},
-            "SaveWorkLog": {"method": "POST"},
-            "WorkLogSummary": {"method": "POST"},
-            "WorkLogDetailed": {"method": "POST"},
-            "SaveComment": {"method": "POST"},
-            "ListProfiles": {"method": "POST"},
-            "SearchProfileByEmail": {"method": "POST"},
-            "ProjectAssignedProfiles": {"method": "POST"},
-            "NotifyTaskAssignees": {"method": "POST"}
+            "ListProjects": {
+                "method": "POST"
+            },
+            "ProjectDetails": {
+                "method": "POST"
+            },
+            "SaveProject": {
+                "method": "POST"
+            },
+            "DeleteProject": {
+                "method": "POST"
+            },
+            "ListTasks": {
+                "method": "POST"
+            },
+            "ListTaskTypes": {
+                "method": "POST"
+            },
+            "SaveTask": {
+                "method": "POST"
+            },
+            "DeleteTask": {
+                "method": "POST"
+            },
+            "ListMyTasks": {
+                "method": "POST"
+            },
+            "TaskDetails": {
+                "method": "POST"
+            },
+            "SaveWorkLog": {
+                "method": "POST"
+            },
+            "WorkLogSummary": {
+                "method": "POST"
+            },
+            "WorkLogDetailed": {
+                "method": "POST"
+            },
+            "SaveComment": {
+                "method": "POST"
+            },
+            "ListProfiles": {
+                "method": "POST"
+            },
+            "SearchProfileByEmail": {
+                "method": "POST"
+            },
+            "ProjectAssignedProfiles": {
+                "method": "POST"
+            },
+            "NotifyTaskAssignees": {
+                "method": "POST"
+            },
+            "BillingOptions": {
+                "method": "POST"
+            },
+            "ProjectBillingSettings": {
+                "method": "POST"
+            },
+            "SaveProjectBillingSettings": {
+                "method": "POST"
+            }
         }
     },
     "transformers": {}

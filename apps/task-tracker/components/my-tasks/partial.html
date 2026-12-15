@@ -5,13 +5,13 @@
       <span class="text-muted">Tasks assigned to you across all projects</span>
     </div>
     <div class="btn-group">
-      <button class="btn btn-default" v-on:click="refresh" v-bind:disabled="loading"><span class="glyphicon glyphicon-refresh"></span></button>
+      <button class="btn btn-default" v-on:click="refresh" v-bind:disabled="loading" aria-label="Refresh"><span class="glyphicon glyphicon-refresh" aria-hidden="true"></span></button>
       <button class="btn btn-default" v-on:click="openProjects"><span class="glyphicon glyphicon-folder-open"></span> Projects</button>
     </div>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
-  <div class="alert alert-info" v-for="message in info">{{ message }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="status" class="alert alert-info" v-for="message in info">{{ message }}</div>
 
   <ul class="nav nav-tabs tm-status-tabs">
     <li v-for="status in statusOptions" v-bind:class="{active:activeStatus == status, disabled:loading}">

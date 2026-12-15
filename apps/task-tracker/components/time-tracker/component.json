@@ -2,14 +2,23 @@
     "name": "time-tracker",
     "description": "Focused task time tracker and work logger",
     "author": "DAVVAG",
-    "version": "0.2",
+    "version": "0.3",
     "resources": {
         "files": [
-            {"type": "mainScript", "location": "script.js"},
-            {"type": "mainView", "location": "partial.html"}
+            {
+                "type": "mainScript",
+                "location": "script.js"
+            },
+            {
+                "type": "mainView",
+                "location": "partial.html"
+            }
         ],
         "css": [
-            {"type": "css", "location": "time-tracker.css"}
+            {
+                "type": "css",
+                "location": "time-tracker.css"
+            }
         ]
     }
 }

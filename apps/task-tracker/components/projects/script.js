@@ -16,7 +16,8 @@ WEBDOCK.component().register(function (exports) {
         isBusy: false,
         form: emptyProject(),
         formOpen: false,
-        selected: null
+        selected: null,
+        projectsLoading: false
     };
 
     exports.vue = {
@@ -29,6 +30,7 @@ WEBDOCK.component().register(function (exports) {
             saveProject: saveProject,
             deleteProject: deleteProject,
             openTasks: openTasks,
+            openBilling: openBilling,
             openPasswordVault: openPasswordVault,
             ChangePermision: ChangePermision,
             toggleProfile: toggleProfile,
@@ -81,9 +83,13 @@ WEBDOCK.component().register(function (exports) {
     }
 
     function loadProjects() {
+        bindData.projectsLoading = true;
         api.services.ListProjects({}).then(function (response) {
-            bindData.projects = response.success ? (response.result || []) : [];
+            bindData.projectsLoading = false;
+            if (!response.success) { setError("Could not load projects."); return; }
+            bindData.projects = response.result || [];
         }).error(function () {
+            bindData.projectsLoading = false;
             setError("Could not load projects.");
         });
     }
@@ -343,6 +349,10 @@ WEBDOCK.component().register(function (exports) {
         return found;
     }
 
+    function openBilling(project) {
+        if (!bindData.isBusy) { navigate("../billing-settings" + (project && project.projectId ? "?projectId=" + encodeURIComponent(project.projectId) : "")); }
+    }
+
     function navigate(path) {
         if (handler && handler.appNavigate) {
             handler.appNavigate(path);
@@ -400,7 +410,7 @@ WEBDOCK.component().register(function (exports) {
         link.id = "task-tracker-common-css";
         link.rel = "stylesheet";
         link.type = "text/css";
-        link.href = "components/task-tracker/task-style/file/task-common.css?v=2.3";
+        link.href = "components/task-tracker/task-style/file/task-common.css?v=2.9";
         document.getElementsByTagName("head")[0].appendChild(link);
     }
 

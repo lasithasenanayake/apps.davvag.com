@@ -1,0 +1,13 @@
+{
+    "name": "billing-settings",
+    "description": "Project billing currency, cycle and task type product rates",
+    "author": "DAVVAG",
+    "version": "0.1",
+    "resources": {
+        "files": [
+            {"type": "mainScript", "location": "script.js"},
+            {"type": "mainView", "location": "partial.html"}
+        ],
+        "css": [{"type": "css", "location": "billing-settings.css"}]
+    }
+}

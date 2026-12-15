@@ -13,38 +13,38 @@
 
   <div class="tm-detail-filter tm-panel">
     <div class="tm-detail-field">
-      <label>Period</label>
-      <select class="form-control" v-model="filters.period" v-on:change="periodChanged" v-bind:disabled="loading">
+      <label for="tm-task-work-log-detailed-field-1">Period</label>
+      <select id="tm-task-work-log-detailed-field-1" class="form-control" v-model="filters.period" v-on:change="periodChanged" v-bind:disabled="loading">
         <option value="weekly">Weekly</option>
         <option value="monthly">Monthly</option>
         <option value="specific">Specific Date Range</option>
       </select>
     </div>
     <div class="tm-detail-field">
-      <label>Task Type</label>
-      <select class="form-control" v-model="filters.taskType" v-on:change="filterChanged" v-bind:disabled="loadingTaskTypes || loading">
+      <label for="tm-task-work-log-detailed-field-2">Task Type</label>
+      <select id="tm-task-work-log-detailed-field-2" class="form-control" v-model="filters.taskType" v-on:change="filterChanged" v-bind:disabled="loadingTaskTypes || loading">
         <option value="">All Task Types</option>
         <option v-for="taskType in taskTypeOptions" v-bind:value="taskType">{{ taskType }}</option>
       </select>
     </div>
     <div class="tm-detail-field">
-      <label>{{ filters.period == 'specific' ? 'From' : 'Date in period' }}</label>
-      <input class="form-control" type="date" v-model="filters.startDate" v-on:change="filterChanged" v-bind:disabled="loading">
+      <label for="tm-task-work-log-detailed-field-3">{{ filters.period == 'specific' ? 'From' : 'Date in period' }}</label>
+      <input id="tm-task-work-log-detailed-field-3" class="form-control" type="date" v-model="filters.startDate" v-on:change="filterChanged" v-bind:disabled="loading">
     </div>
     <div class="tm-detail-field" v-if="filters.period == 'specific'">
-      <label>To</label>
-      <input class="form-control" type="date" v-model="filters.endDate" v-on:change="filterChanged" v-bind:disabled="loading">
+      <label for="tm-task-work-log-detailed-field-4">To</label>
+      <input id="tm-task-work-log-detailed-field-4" class="form-control" type="date" v-model="filters.endDate" v-on:change="filterChanged" v-bind:disabled="loading">
     </div>
     <div class="tm-detail-field">
-      <label>Project</label>
-      <select class="form-control" v-model="filters.projectId" v-on:change="filterChanged" v-bind:disabled="loadingProjects || loading">
+      <label for="tm-task-work-log-detailed-field-5">Project</label>
+      <select id="tm-task-work-log-detailed-field-5" class="form-control" v-model="filters.projectId" v-on:change="filterChanged" v-bind:disabled="loadingProjects || loading">
         <option value="">All Projects</option>
         <option v-for="project in projectOptions" v-bind:value="project.projectId">{{ project.name }}</option>
       </select>
     </div>
   </div>
 
-  <div class="alert alert-danger" v-for="error in errors">{{ error }}</div>
+  <div role="alert" class="alert alert-danger" v-for="error in errors">{{ error }}</div>
 
   <div class="tm-detail-summary" v-if="report.filters">
     <div>

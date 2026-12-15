@@ -2,14 +2,23 @@
     "name": "task-work-log-detailed",
     "description": "Detailed task work log report",
     "author": "DAVVAG",
-    "version": "0.1",
+    "version": "0.2",
     "resources": {
         "files": [
-            {"type": "mainScript", "location": "script.js"},
-            {"type": "mainView", "location": "partial.html"}
+            {
+                "type": "mainScript",
+                "location": "script.js"
+            },
+            {
+                "type": "mainView",
+                "location": "partial.html"
+            }
         ],
         "css": [
-            {"type": "css", "location": "task-work-log-detailed.css"}
+            {
+                "type": "css",
+                "location": "task-work-log-detailed.css"
+            }
         ]
     }
 }
