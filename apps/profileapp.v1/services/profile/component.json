@@ -2,7 +2,7 @@
     "name": "profile",
     "description": "Vue.JS Plugin for Soss Router",
     "author": "Supun Dissanayake",
-    "version": "0.6",
+    "version": "0.8",
     "gitUrl": "",
     "resources": {
         "files": [

@@ -5,6 +5,7 @@ require_once PLUGIN_PATH . '/phpcache/cache.php';
 require_once TENANT_RESOURCE_LOCATION . '/apps/task-tracker/services/taskapi/service.php';
 require_once TENANT_RESOURCE_LOCATION . '/apps/currency-configuration/services/currency-configuration-handler/service.php';
 require_once __DIR__ . '/calculator.php';
+require_once __DIR__ . '/freeze.php';
 
 class EstimateRequest {
     private $data;
@@ -13,6 +14,7 @@ class EstimateRequest {
 }
 
 class EstimateService {
+    use EstimateFreeze;
     private $store = 'task_billing_estimate_temp';
     protected function tracker() { return new \TaskManagerService(); }
     protected function currencies() { return new \currency_configuration\CurrencyConfigurationService(); }
@@ -29,7 +31,7 @@ class EstimateService {
         }
         return intval($value);
     }
-    private function scoped($callback) { return \SOSSData::WithServiceNamespaces(array($this->store), $callback); }
+    private function scoped($callback) { return \SOSSData::WithServiceNamespaces(array($this->store, $this->mutexStore), $callback); }
     private function checked($reply, $message) {
         if (!isset($reply->success) || !$reply->success) { throw new \RuntimeException($message); }
         return $reply;
@@ -62,6 +64,8 @@ class EstimateService {
         if (empty($reply->result)) { throw new \InvalidArgumentException('Estimate not found.'); }
         $estimate = $reply->result[0];
         $this->project($estimate->projectId, $res);
+        $this->reconcileProjectCancellations($estimate->projectId);
+        $estimate = $this->rawEstimate($id);
         if (is_string($estimate->snapshot)) { $estimate->snapshot = json_decode($estimate->snapshot); }
         if (!is_object($estimate->snapshot) || !isset($estimate->snapshot->lines)) { throw new \RuntimeException('The saved estimate snapshot is unreadable.'); }
         // Recover a completed invoice if its response/link update was interrupted.
@@ -70,8 +74,12 @@ class EstimateService {
             $headers = $this->checked(\SOSSData::Query('orderheader', 'billingEstimateId:' . $id, null, 'asc', 2, 0, null, false), 'Could not verify the invoice status.');
             if (count($headers->result) === 1) {
                 $header = $headers->result[0];
+                if (intval($header->profileId ?? 0) !== intval($estimate->customerId) || ($header->currencycode ?? '') !== $estimate->currencyCode) {
+                    throw new \RuntimeException('The linked invoice customer or currency does not match this estimate. Review the invoice before continuing.');
+                }
                 $details = $this->checked(\SOSSData::Query('orderdetails', 'invoiceNo:' . intval($header->invoiceNo), null, 'asc', 1000, 0, null, false), 'Could not verify saved invoice lines.');
-                if (count($details->result) === count(EstimateCalculator::invoiceItems($estimate))) {
+                $expectedDetails = EstimateCalculator::productSummaries(EstimateCalculator::invoiceItems($estimate), $estimate->snapshot->decimalPlaces);
+                if (count($details->result) === count($expectedDetails)) {
                     $estimate = $this->finishInvoice($estimate, $header->invoiceNo);
                 } else {
                     $estimate->invoiceNo = intval($header->invoiceNo);
@@ -99,6 +107,7 @@ class EstimateService {
     public function postList($req, $res) {
         try {
             $body = $this->body($req); $id = $this->id($body->projectId ?? null, 'project'); $this->project($id, $res);
+            $this->reconcileProjectCancellations($id);
             $page = max(0, intval($body->page ?? 0));
             $reply = $this->scoped(function () use ($id, $page) { return $this->checked(\SOSSData::Query($this->store, array(
                 'conditions' => array(array('column' => 'projectId', 'operator' => '=', 'value' => $id)),
@@ -123,6 +132,7 @@ class EstimateService {
                     'endDate' => $previous->endDate, 'taskType' => $previous->taskType);
             }
             $id = $this->id($body->projectId ?? null, 'project'); $project = $this->project($id, $res);
+            $this->reconcileProjectCancellations($id);
             foreach (array('period', 'startDate', 'endDate', 'taskType') as $field) {
                 if (isset($body->$field) && !is_string($body->$field)) { throw new \InvalidArgumentException('Invalid estimate filter: ' . $field . '.'); }
             }
@@ -140,10 +150,13 @@ class EstimateService {
                 'billingCycle' => $settings->billingCycle, 'configRevision' => intval($settings->revision), 'generatedAt' => gmdate('Y-m-d\TH:i:s\Z'),
                 'status' => 'draft', 'invoiceNo' => 0, 'customerId' => $customer ? $customer->id : 0,
                 'customerName' => $customer ? $customer->name : '', 'snapshot' => EstimateCalculator::calculate($report->rows, $settings, $currency), 'revision' => 1);
-            if ($previous) { $estimate->estimateId = $previous->estimateId; return $this->update($estimate, intval($previous->revision)); }
-            $reply = $this->scoped(function () use ($estimate) { return $this->checked(\SOSSData::Insert($this->store, $estimate), 'Could not save the estimate draft.'); });
-            if (!isset($reply->result->generatedId)) { throw new \RuntimeException('The datastore did not return an estimate ID.'); }
-            $estimate->estimateId = intval($reply->result->generatedId); \CacheData::clearObjects($this->store); return $estimate;
+            return $this->projectTransaction($id, function () use ($estimate, $previous) {
+                $this->assertScopeAvailable($estimate, $previous ? $previous->estimateId : 0);
+                if ($previous) { $estimate->estimateId = $previous->estimateId; return $this->update($estimate, intval($previous->revision)); }
+                $reply = $this->checked(\SOSSData::Insert($this->store, $estimate), 'Could not save the estimate draft.');
+                if (!isset($reply->result->generatedId)) { throw new \RuntimeException('The datastore did not return an estimate ID.'); }
+                $estimate->estimateId = intval($reply->result->generatedId); \CacheData::clearObjects($this->store); return $estimate;
+            });
         } catch (\Exception $error) { $res->SetError($error->getMessage()); return null; }
     }
     public function postInvoiceDraft($req, $res) {
@@ -160,7 +173,10 @@ class EstimateService {
                 if (empty($reply->result)) { throw new \InvalidArgumentException('A billing product is no longer available. Update the configuration and regenerate.'); }
             }
             $estimate->customerId = $customer->id; $estimate->customerName = $customer->name;
-            $estimate = $this->update($estimate, intval($estimate->revision));
+            $estimate = $this->projectTransaction($estimate->projectId, function () use ($estimate) {
+                $this->assertScopeAvailable($estimate, $estimate->estimateId);
+                return $this->update($estimate, intval($estimate->revision));
+            });
             return (object) array('estimate' => $estimate, 'input' => (object) array('mode' => 'create', 'profileId' => $customer->id,
                 'profile' => $customer, 'currencyCode' => $currency->code, 'currency' => $currency, 'InvoiceItems' => $items,
                 'billingEstimateId' => $estimate->estimateId, 'billingEstimateRevision' => $estimate->revision));
@@ -205,13 +221,31 @@ class EstimateService {
         $transaction->total = round($transaction->subtotal + $transaction->taxamount, $estimate->snapshot->decimalPlaces);
         foreach (array('name', 'email', 'contactno', 'address', 'city', 'country') as $field) { $transaction->$field = $customer->$field; }
         $estimate->status = 'invoicing';
-        return $this->update($estimate, intval($estimate->revision));
+        return $this->projectTransaction($estimate->projectId, function () use ($estimate) {
+            $this->assertScopeAvailable($estimate, $estimate->estimateId);
+            return $this->update($estimate, intval($estimate->revision));
+        });
     }
     public function finishInvoice($claim, $invoiceNo) {
-        $claim->status = 'invoiced'; $claim->invoiceNo = intval($invoiceNo);
-        return $this->update($claim, intval($claim->revision), 'invoicing');
+        $invoiceNo = $this->id($invoiceNo, 'invoice');
+        return $this->projectTransaction($claim->projectId, function () use ($claim, $invoiceNo) {
+            $current = $this->rawEstimate($claim->estimateId);
+            if (in_array($current->status, array('invoiced', 'cancelled'), true) && intval($current->invoiceNo) === $invoiceNo) { return $current; }
+            if ($current->status !== 'invoicing' || intval($current->revision) !== intval($claim->revision)) {
+                throw new \InvalidArgumentException('The estimate is no longer waiting for this invoice.');
+            }
+            $current->status = 'invoiced'; $current->invoiceNo = $invoiceNo;
+            return $this->update($current, intval($current->revision), 'invoicing');
+        });
     }
     public function releaseInvoice($claim) {
-        $claim->status = 'draft'; return $this->update($claim, intval($claim->revision), 'invoicing');
+        return $this->projectTransaction($claim->projectId, function () use ($claim) {
+            $current = $this->rawEstimate($claim->estimateId);
+            if ($current->status !== 'invoicing' || intval($current->revision) !== intval($claim->revision)) {
+                throw new \InvalidArgumentException('The invoice reservation changed. Reload the estimate.');
+            }
+            $current->status = 'draft';
+            return $this->update($current, intval($current->revision), 'invoicing');
+        });
     }
 }

@@ -11,6 +11,7 @@ WEBDOCK.component().register(function (exports) {
             generate: generate, regenerate: regenerate, openEstimate: openEstimate, refresh: loadSaved,
             projectChanged: projectChanged, periodChanged: periodChanged,
             openInvoice: openInvoice, viewInvoice: viewInvoice, billingSettings: billingSettings,
+            replacementEstimate: replacementEstimate,
             money: money, duration: duration, generatedTime: generatedTime,
             previousPage: function () { if (!state.busy && state.page > 0) { state.page--; loadSaved(); } },
             nextPage: function () { if (!state.busy && state.saved.length === 25) { state.page++; loadSaved(); } }
@@ -105,8 +106,11 @@ WEBDOCK.component().register(function (exports) {
             form.open("profileapp.v1", "frmInvoice", data.input, function (result, instance) {
                 if (instance && instance.close) { instance.close(); }
                 if (result && result.status === "saved" && result.invoiceNo) {
-                    request("Details", {estimateId: data.estimate.estimateId}, function (saved) {
-                        setCurrent(saved); loadSavedWithInfo("Invoice #" + result.invoiceNo + " generated.");
+                    // Freeze immediately when the popup reports success. The
+                    // service verifies the persisted invoice and records its ID.
+                    state.current = Object.assign({}, data.estimate, {invoiceNo: result.invoiceNo, status: "invoiced"});
+                    request("CompleteInvoice", {estimateId: data.estimate.estimateId, invoiceNo: result.invoiceNo}, function (saved) {
+                        setCurrent(saved); loadSavedWithInfo("Invoice #" + result.invoiceNo + " saved. This billing period and task scope are frozen.");
                     });
                 }
             }, "Create invoice from estimate #" + state.current.estimateId, true, true);
@@ -115,9 +119,20 @@ WEBDOCK.component().register(function (exports) {
     function viewInvoice() {
         if (!state.current || !state.current.invoiceNo) { return; }
         var form = popup(); if (!form) { return; }
-        form.open("profileapp.v1", "frmInvoice", {mode: "view", tid: state.current.invoiceNo}, function (_, instance) {
+        var estimateId = state.current.estimateId;
+        form.open("profileapp.v1", "frmInvoice-view-print", {mode: "view", tid: state.current.invoiceNo}, function (result, instance) {
             if (instance && instance.close) { instance.close(); }
+            request("Details", {estimateId: estimateId}, function (saved) {
+                setCurrent(saved);
+                loadSavedWithInfo(result && result.status === "invoice-cancelled" ? "Invoice cancelled. Its billing scope is available again." : "Invoice status refreshed.");
+            });
         }, "Invoice #" + state.current.invoiceNo, true, true);
+    }
+    function replacementEstimate() {
+        if (state.busy || !state.current || state.current.status !== "cancelled") { return; }
+        state.filters = {projectId: String(state.current.projectId), period: "specific", startDate: state.current.startDate,
+            endDate: state.current.endDate, taskType: state.current.taskType || ""};
+        generate();
     }
     function billingSettings() {
         var path = "#/app/task-tracker/billing-settings" + (state.filters.projectId ? "?projectId=" + encodeURIComponent(state.filters.projectId) : "");

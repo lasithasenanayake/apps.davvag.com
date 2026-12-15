@@ -14,18 +14,21 @@ WEBDOCK.component().register(function(exports){
         canCancel:false,
         canceling:false,
         cancelNotice:"",
-        invoiceCancelled:false
+        invoiceCancelled:false,
+        popupMode:false
     };
 
     
 
     var vueData = {
-        onReady: function(){
-            initializeComponent();
+        onReady: function(scope,popupInstance){
+            initializeComponent(popupInstance);
         },
         data:bindData,
         methods: {
             navigateBack: function(){
+                if (bindData.canceling) { return; }
+                if (bindData.popupMode && exports.Complete) { exports.Complete({status:"cancelled"}); return; }
                 handler1 = exports.getShellComponent("soss-routes");
                 handler1.appNavigate("..");
             },
@@ -105,6 +108,12 @@ WEBDOCK.component().register(function(exports){
 
     function setLoadedInvoice(invoice,details,allowCancel){
         bindData.InvoiceToSave=invoice || {invoiceNo:0,InvoiceItems:[]};
+        if (invoice && invoice.billingEstimateId && invoice.detailsString) {
+            try {
+                var workLines = typeof invoice.detailsString === "string" ? JSON.parse(invoice.detailsString) : invoice.detailsString;
+                if (Array.isArray(workLines) && workLines.length) { details = workLines; }
+            } catch (_) {}
+        }
         bindData.InvoiceToSave.InvoiceItems=details || [];
         bindData.invoiceSave=!!invoice;
         bindData.invoiceCancelled=isCancelledInvoice(bindData.InvoiceToSave);
@@ -147,6 +156,9 @@ WEBDOCK.component().register(function(exports){
             if(response.success){
                 setLoadedInvoice(response.result,response.result && response.result.InvoiceItems ? response.result.InvoiceItems : bindData.InvoiceToSave.InvoiceItems);
                 notify("Invoice has been cancelled.","success");
+                if (bindData.popupMode && exports.Complete) {
+                    exports.Complete({status:"invoice-cancelled",invoiceNo:bindData.InvoiceToSave.invoiceNo,invoice:bindData.InvoiceToSave});
+                }
             }else{
                 notify(responseError(response,"Invoice cancellation failed."),"error");
             }
@@ -158,9 +170,15 @@ WEBDOCK.component().register(function(exports){
         });
     }
 
-    function initializeComponent(){
+    function initializeComponent(popupInstance){
+        if (!document.getElementById("profileapp-v1-shared-style")) {
+            var link = document.createElement("link"); link.id = "profileapp-v1-shared-style"; link.rel = "stylesheet";
+            link.href = "components/profileapp.v1/profile-style/file/profile-common.css?v=0.31";
+            document.head.appendChild(link);
+        }
         pInstance = exports.getShellComponent("soss-routes");
-        var routeData = pInstance.getInputData();
+        var routeData = popupInstance && popupInstance.data ? popupInstance.data : (exports.dataObject || (pInstance && pInstance.getInputData ? pInstance.getInputData() : {}) || {});
+        bindData.popupMode = !!(popupInstance && popupInstance.status === "internalcall") || routeData.mode === "view";
         profileHandler = exports.getComponent("profile");
         if(routeData.tid!=null){
             var query=[{storename:"orderheader",search:"invoiceNo:"+routeData.tid},{storename:"orderdetails",search:"invoiceNo:"+routeData.tid}];

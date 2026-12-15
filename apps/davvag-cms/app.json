@@ -108,7 +108,7 @@
     "description": {
         "title": "Davvag CMS 0.7",
         "author": "Daavg",
-        "version": "0.71",
+        "version": "0.72",
         "icon": "davvag-cms-icon.png"
     },
     "configuration": {
@@ -160,8 +160,15 @@
         ],
         "workflows": [],
         "plugins": {
-            "local": ["davvag-attributes","profile"],
-            "global": ["auth","phpcache","sossdata"]
+            "local": [
+                "davvag-attributes",
+                "profile"
+            ],
+            "global": [
+                "auth",
+                "phpcache",
+                "sossdata"
+            ]
         },
         "php-extensions": []
     }

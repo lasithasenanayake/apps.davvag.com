@@ -307,7 +307,7 @@ class ProfileService{
             $ledgertran->tranDate = date_format(new DateTime(), 'm-d-Y H:i:s');
             $ledgertran->description = "Invoice No ".$invoiceNo." Cancelled";
             $ledgertran->amount = -1 * $total;
-            $currencyCode = $this->getCurrencyCode();
+            $currencyCode = !empty($invoice->currencycode) ? $invoice->currencycode : $this->getCurrencyCode();
             if(isset($currencyCode)){
                 $ledgertran->currencycode = $currencyCode;
             }
@@ -325,6 +325,20 @@ class ProfileService{
         $updateResult = SOSSData::Update("orderheader", $invoice,$tenantId = null);
         if(!$updateResult->success){
             throw new Exception("Unable to update invoice status.");
+        }
+
+        if (!empty($invoice->billingEstimateId)) {
+            $estimateFile = TENANT_RESOURCE_LOCATION . "/apps/task-billing-estimates/services/estimateapi/service.php";
+            try {
+                if (!is_file($estimateFile)) { throw new RuntimeException("Billing Estimates is not installed."); }
+                require_once $estimateFile;
+                (new \task_billing_estimates\EstimateService())->invoiceCancelled($invoiceNo);
+            } catch (Exception $error) {
+                // Cancellation has succeeded. A later estimate request also
+                // reconciles the persisted cancelled status before billing.
+                $invoice->billingEstimateNotice = "Invoice cancelled. Reload the estimate to refresh its billing lock.";
+                error_log("Invoice " . $invoiceNo . " estimate unlock: " . $error->getMessage());
+            }
         }
 
         CacheData::clearObjects("orderheader");
@@ -898,7 +912,12 @@ class ProfileService{
                         $this->updateInventry($value,-1);
                     }
                     //return $profileservices;
-                    foreach ($Transaction->InvoiceItems as $key => $value) {
+                    // Keep exact task-type Qty/UOM/Price lines in detailsString.
+                    // Legacy orderdetails permits only one row for each product.
+                    $detailRows = $estimateClaim
+                        ? \task_billing_estimates\EstimateCalculator::productSummaries($Transaction->InvoiceItems, $estimateClaim->snapshot->decimalPlaces)
+                        : $Transaction->InvoiceItems;
+                    foreach ($detailRows as $key => $value) {
                         # code...
                         $value->results = SOSSData::Insert ("orderdetails", $value);
                         if ($estimateClaim && !$value->results->success) {

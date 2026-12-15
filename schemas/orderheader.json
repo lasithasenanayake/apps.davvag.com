@@ -136,7 +136,10 @@
         },
         {
             "fieldName": "detailsString",
-            "dataType": "java.lang.String"
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 65535
+            }
         },
         {
             "fieldName": "status",

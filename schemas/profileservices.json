@@ -54,7 +54,10 @@
         },
         {
             "fieldName": "qty",
-            "dataType": "int"
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "30,15"
+            }
         },
         {
             "fieldName": "status",

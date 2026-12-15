@@ -404,7 +404,7 @@ WEBDOCK.component().register(function(exports){
                         if(r.success){
                             if(r.result.orderheader.length!=0){
                                 bindData.InvoiceToSave=r.result.orderheader[0];
-                                bindData.InvoiceToSave.InvoiceItems=r.result.orderdetails;
+                                bindData.InvoiceToSave.InvoiceItems=invoiceWorkLines(bindData.InvoiceToSave,r.result.orderdetails);
                                 bindData.invoiceSave=true;
                             }
                             return;
@@ -503,26 +503,26 @@ WEBDOCK.component().register(function(exports){
         var valItem=[];
         var val=true;
         
-        bindData.InvItems.forEach(element => {
+        bindData.InvItems.forEach((element, index) => {
             if(element.itemid!=0){
-                $("#item_"+element.itemid).attr("class","");
+                $("#item_"+index).attr("class","");
                 if(element.qty<=0){
                     $.notify("Error! '"+element.name+"' Quantity is not Valied", "error");
                     element.validate=false;
-                    $("#item_"+element.itemid).attr("class","has-error");
+                    $("#item_"+index).attr("class","has-error");
                     val=false;
                 }
                 if(element.discount_percentage>100){
                     $.notify("Error! '"+element.name+"' Discount is not valied", "error");
                     element.validate=false;
-                    $("#item_"+element.itemid).attr("class","has-error");
+                    $("#item_"+index).attr("class","has-error");
                     val=false;
                 }
-                if(valItem.indexOf(element.itemid) >= 0){
+                if(!bindData.sourceEstimate && valItem.indexOf(element.itemid) >= 0){
                     //alert("Duplicate Items Found");
                     $.notify("Error! '"+element.name+"' Duplicate Item Found", "error");
                     element.validate=false;
-                    $("#item_"+element.itemid).attr("class","has-error");
+                    $("#item_"+index).attr("class","has-error");
                     val=false;
                 }
 
@@ -662,8 +662,10 @@ WEBDOCK.component().register(function(exports){
                 item.price = Number(inputItem.price || 0);
                 item.discount_percentage = Number(inputItem.discount_percentage || 0);
                 item.discount = Number(inputItem.discount || 0);
-                item.subtotal = item.qty * item.price;
-                item.total = item.subtotal - item.discount;
+                // The estimate service rounds Qty x Price using exact logged
+                // minutes. Preserve that amount rather than re-rounding hours.
+                item.subtotal = bindData.sourceEstimate && inputItem.subtotal !== undefined ? Number(inputItem.subtotal) : item.qty * item.price;
+                item.total = bindData.sourceEstimate && inputItem.total !== undefined ? Number(inputItem.total) : item.subtotal - item.discount;
                 item.uom = inputItem.uom || ""; item.invtype = inputItem.invType || inputItem.invtype || "service";
                 item.catogory = inputItem.catogory || ""; item.notes = inputItem.notes || "";
                 return item;
@@ -676,6 +678,15 @@ WEBDOCK.component().register(function(exports){
         var link=document.createElement("link"); link.id="profileapp-v1-shared-style"; link.rel="stylesheet";
         link.href="components/profileapp.v1/profile-style/file/profile-common.css?v=0.31";
         document.head.appendChild(link);
+    }
+    function invoiceWorkLines(invoice, fallback){
+        if (invoice && invoice.billingEstimateId && invoice.detailsString) {
+            try {
+                var lines = typeof invoice.detailsString === "string" ? JSON.parse(invoice.detailsString) : invoice.detailsString;
+                if (Array.isArray(lines) && lines.length) { return lines; }
+            } catch (_) {}
+        }
+        return fallback || [];
     }
 
     function getProfilebyID(id){

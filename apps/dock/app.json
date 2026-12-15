@@ -100,7 +100,7 @@
     "description": {
         "title": "DAAVG Dock",
         "author": "Daavg",
-        "version": "0.9",
+        "version": "0.91",
         "icon": "dock-icon.png"
     },
     "configuration": {
@@ -153,8 +153,15 @@
         ],
         "workflows": [],
         "plugins": {
-            "local": ["davvag-attributes","profile"],
-            "global": ["auth","phpcache","sossdata"]
+            "local": [
+                "davvag-attributes",
+                "profile"
+            ],
+            "global": [
+                "auth",
+                "phpcache",
+                "sossdata"
+            ]
         },
         "php-extensions": [
             "curl"

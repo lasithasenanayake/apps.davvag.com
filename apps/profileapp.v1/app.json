@@ -72,7 +72,7 @@
     "description": {
         "title": "Profile V1",
         "author": "Davvag",
-        "version": "0.31",
+        "version": "0.34",
         "icon": "profileapp-v1-icon.png"
     },
     "tags": [
@@ -167,7 +167,8 @@
             "profileservices",
             "profilestatus",
             "tax_master",
-            "task_billing_estimate_temp"
+            "task_billing_estimate_temp",
+            "task_billing_project_mutex"
         ],
         "workflows": [],
         "plugins": {

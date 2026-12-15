@@ -78,21 +78,42 @@ class EstimateCalculator {
         foreach ($estimate->snapshot->lines as $line) {
             if ($line->minutes <= 0) { continue; }
             if (!$line->productId || $line->amount === null) { throw new \InvalidArgumentException('Resolve all unpriced task types and regenerate before invoicing.'); }
-            $id = intval($line->productId);
-            // orderdetails is keyed by invoiceNo + itemid. Merge repeated products,
-            // including task types with different rates, without losing their rounded amounts.
-            if (!isset($items[$id])) {
-                $items[$id] = (object) array('itemid' => $id, 'name' => $line->productName, 'uom' => 'estimate', 'qty' => 1,
-                    'price' => 0, 'subtotal' => 0, 'discount_percentage' => 0, 'discount' => 0, 'total' => 0,
-                    'invType' => 'service', 'catogory' => 'Task billing', 'notes' => 'Estimate #' . $estimate->estimateId . ': ' . $estimate->startDate . ' to ' . $estimate->endDate . '. ');
-            }
-            $item = $items[$id];
-            $item->price = round($item->price + $line->amount, $estimate->snapshot->decimalPlaces);
-            $item->subtotal = $item->total = $item->price;
-            $item->notes .= $line->taskType . ': ' . $line->minutes . ' min @ ' . $line->price . '/' . $line->unit . '; ';
+            if (!in_array($line->unit, array('hour', 'minute'), true)) { throw new \InvalidArgumentException('Invalid saved rate unit. Regenerate this estimate.'); }
+            $items[] = (object) array('lineNo' => count($items) + 1, 'itemid' => intval($line->productId), 'name' => $line->productName,
+                'taskType' => $line->taskType, 'billingMinutes' => intval($line->minutes),
+                'uom' => $line->unit === 'hour' ? 'Hourly' : 'Minutes',
+                // Preserve full decimal hours; rounding hours first changes the charge.
+                'qty' => $line->unit === 'hour' ? $line->minutes / 60 : intval($line->minutes),
+                'price' => floatval($line->price), 'subtotal' => $line->amount, 'discount_percentage' => 0,
+                'discount' => 0, 'total' => $line->amount, 'invType' => 'service', 'catogory' => 'Task billing',
+                'notes' => 'Estimate #' . $estimate->estimateId . ': ' . $estimate->startDate . ' to ' . $estimate->endDate . '. '
+                    . $line->taskType . ': ' . $line->minutes . ' min @ ' . $line->price . '/' . $line->unit . '; ');
         }
         foreach ($items as $item) { $item->notes = substr($item->notes, 0, 255); }
         if (!$items) { throw new \InvalidArgumentException('There is no logged work to invoice in this estimate.'); }
         return array_values($items);
+    }
+
+    /** Compatibility projection for orderdetails' legacy (invoiceNo,itemid) key.
+     * The complete time/rate lines remain authoritative in orderheader.detailsString.
+     */
+    public static function productSummaries($items, $places) {
+        $products = array();
+        foreach ($items as $item) {
+            $id = intval($item->itemid);
+            if (!isset($products[$id])) { $products[$id] = clone $item; continue; }
+            $summary = $products[$id];
+            $amount = round($summary->total + $item->total, $places);
+            $quantity = $summary->qty + $item->qty;
+            if ($summary->uom === $item->uom && $summary->price === $item->price && round($quantity * $item->price, $places) == $amount) {
+                $summary->qty = $quantity;
+            } else {
+                $summary->qty = 1; $summary->price = $amount; $summary->uom = 'Mixed';
+            }
+            $summary->subtotal = $summary->total = $amount;
+            $summary->notes = 'Multiple task-type charges. See the invoice work lines for time, units and rates.';
+            unset($summary->taskType, $summary->billingMinutes, $summary->lineNo);
+        }
+        return array_values($products);
     }
 }

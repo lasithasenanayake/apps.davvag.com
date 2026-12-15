@@ -60,7 +60,10 @@
         },
         {
             "fieldName": "qty",
-            "dataType": "float"
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "30,15"
+            }
         },
         {
             "fieldName": "price",

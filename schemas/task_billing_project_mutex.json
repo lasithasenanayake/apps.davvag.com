@@ -1,0 +1,11 @@
+{
+    "serviceOnly": true,
+    "transactional": true,
+    "fields": [
+        {"fieldName":"projectId","dataType":"int","annotations":{"isPrimary":true}},
+        {"fieldName":"revision","dataType":"int"}
+    ],
+    "relations": [
+        {"relationName":"billing_mutex_project","relationType":"one-to-one","targetEntity":"task_manager_projects","joinColumns":[{"sourceColumn":"projectId","targetColumn":"projectId"}]}
+    ]
+}

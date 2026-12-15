@@ -62,8 +62,8 @@
             <th class="text-center"> Total </th>
           </tr>
         </thead>
-        <tbody v-for="item in InvItems">
-          <tr :id="'item_'+item.itemid">
+        <tbody v-for="(item, index) in InvItems">
+          <tr :id="'item_'+index">
             <td>{{ item.itemid }}</td>
             <td>
                 <div style="position: relative; min-width: 300px;">

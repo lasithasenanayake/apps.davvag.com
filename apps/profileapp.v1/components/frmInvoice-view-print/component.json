@@ -1,19 +1,43 @@
 {
-    "name" : "frmInvoice-view",
-    "description":"",
-    "author":"Laistha Senanayake",
-    "version" : "0.1",
-    "gitUrl" : "",
+    "name": "frmInvoice-view",
+    "description": "",
+    "author": "Laistha Senanayake",
+    "version": "0.3",
+    "gitUrl": "",
     "resources": {
-        "files":[
+        "files": [
             {
-                "type" : "mainScript",
-                "location" : "script.js"
+                "type": "mainScript",
+                "location": "script.js"
             },
             {
-                "type" : "mainView",
-                "location" : "partial.html"
+                "type": "mainView",
+                "location": "partial.html"
             }
         ]
-    }
+    },
+    "inputData": [
+        {
+            "name": "mode",
+            "datatype": "string"
+        },
+        {
+            "name": "tid",
+            "datatype": "int"
+        }
+    ],
+    "outputData": [
+        {
+            "name": "status",
+            "datatype": "string"
+        },
+        {
+            "name": "invoiceNo",
+            "datatype": "int"
+        },
+        {
+            "name": "invoice",
+            "datatype": "object"
+        }
+    ]
 }

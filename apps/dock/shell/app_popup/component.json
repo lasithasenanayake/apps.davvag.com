@@ -1,27 +1,27 @@
 {
-    "name" : "dynamic-attributes",
-    "description":"WEBDOCK Router",
-    "author":"Supun Dissanayake",
-    "version" : "0.1",
-    "gitUrl" : "",
+    "name": "app_popup",
+    "description": "Application popups with selector-safe dialog identifiers",
+    "author": "Supun Dissanayake",
+    "version": "0.2",
+    "gitUrl": "",
     "resources": {
-        "files":[
+        "files": [
             {
-                "type" : "mainScript",
-                "location" : "script.js"
+                "type": "mainScript",
+                "location": "script.js"
             }
         ]
     },
-    "serviceHandler" : {
+    "serviceHandler": {
         "file": "service.php",
         "class": "appService",
-        "methods" : {
-            "Save" : {
-                "method" : "POST"
+        "methods": {
+            "Save": {
+                "method": "POST"
             },
-            "uploadFile" : {
-                "method" : "POST",
-                "route":"/upload/@ns/@name"
+            "uploadFile": {
+                "method": "POST",
+                "route": "/upload/@ns/@name"
             }
         }
     }

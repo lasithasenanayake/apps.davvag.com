@@ -8,7 +8,7 @@ WEBDOCK.component().register(function(exports){
             wa.remove();
         }
         bodyEt=$("body");
-        bodyEt.append("<div id='"+id+"_popup' class='modal fade bd-example-modal-lg' tabindex='-1' role='dialog' aria-labelledby='"+id+"_popup' aria-hidden='true'><div class='modal-dialog modal-lg' role='document'><div class='modal-content'><div class='modal-header'> <h5 id='"+id+"_title' class='modal-title' id='modalLabel'>"+title+"</h5><button type='button' class='close' data-dismiss='modal' aria-label='Close'><span aria-hidden='true'>&times;</span></button></div><div id='"+id+"_window' class='modal-body'></div></div></div>");
+        bodyEt.append("<div id='"+id+"_popup' class='modal fade bd-example-modal-lg' tabindex='-1' role='dialog' aria-labelledby='"+id+"_title' aria-hidden='true'><div class='modal-dialog modal-lg' role='document'><div class='modal-content'><div class='modal-header'> <h5 id='"+id+"_title' class='modal-title' id='modalLabel'>"+title+"</h5><button type='button' class='close' data-dismiss='modal' aria-label='Close'><span aria-hidden='true'>&times;</span></button></div><div id='"+id+"_window' class='modal-body'></div></div></div>");
         
        
     }
@@ -19,7 +19,7 @@ WEBDOCK.component().register(function(exports){
             wa.remove();
         }
         bodyEt=$("body");
-        bodyEt.append("<div id='"+id+"_popup' class='modal fade' tabindex='-1' role='dialog' aria-labelledby='"+id+"_popup' aria-hidden='true'><div class='modal-dialog' role='document'><div class='modal-content'><div class='modal-header'> <h5 id='"+id+"_title' class='modal-title' id='modalLabel'>"+title+"</h5><button type='button' class='close' data-dismiss='modal' aria-label='Close'><span aria-hidden='true'>&times;</span></button></div><div id='"+id+"_window' class='modal-body'></div></div></div>");
+        bodyEt.append("<div id='"+id+"_popup' class='modal fade' tabindex='-1' role='dialog' aria-labelledby='"+id+"_title' aria-hidden='true'><div class='modal-dialog' role='document'><div class='modal-content'><div class='modal-header'> <h5 id='"+id+"_title' class='modal-title' id='modalLabel'>"+title+"</h5><button type='button' class='close' data-dismiss='modal' aria-label='Close'><span aria-hidden='true'>&times;</span></button></div><div id='"+id+"_window' class='modal-body'></div></div></div>");
         
         
     }
@@ -50,11 +50,20 @@ WEBDOCK.component().register(function(exports){
         },data);
     }
 
+    function popupIdPart(value) {
+        // Encode selector punctuation, including underscores, without changing
+        // the actual app/component identifiers passed to the app loader.
+        return String(value).replace(/[^A-Za-z0-9-]/g, function (character) {
+            return "_" + character.charCodeAt(0).toString(16) + "_";
+        });
+    }
+
     function openPopupForm(appName,appComponent,data,cb,dialogName,popupLarg,popupLock){
         popupLarg=popupLarg==null?false:popupLarg;
         popupLock=popupLock==null?true:popupLock;
         let _popupName=appName+"-"+appComponent;
-        let _popupDialog=appName+"-"+appComponent+"dialog";
+        let _popupDialog="app-popup-"+popupIdPart(appName)+"--"+popupIdPart(appComponent)+"-dialog";
+        popupDialog = _popupDialog;
         callback[appName+"-"+appComponent]=cb;
         datasent[appName+"-"+appComponent]=Object.assign({}, data);
         if(popupLarg){
@@ -67,16 +76,12 @@ WEBDOCK.component().register(function(exports){
                     
         },function(e){
             console.log(e);
-            $("#"+_popupName).html("<h1>Error</h1><p></p>");
+            $("#"+_popupDialog+"_window").attr("role", "alert").text(typeof e === "string" ? e : (e && e.message ? e.message : "The popup could not be loaded. Please close it and try again."));
         },function(_data){
-            app={id:"#"+popupDialog+"_popup",close:function(){
-                $("#"+_popupDialog+"_popup").modal('toggle');
-                $("#" + _popupDialog + "_popup").on("hidden.bs.modal", function () {
-
-                    document.activeElement.blur();
-                    $(this).remove();   // destroys the modal element and its children
-                });
-                
+            var app={id:"#"+_popupDialog+"_popup",close:function(){
+                $("#" + _popupDialog + "_popup").one("hidden.bs.modal", function () {
+                    $(this).remove();
+                }).modal('hide');
             }}
             callback[appName+"-"+appComponent](_data,app);
         },datasent[appName+"-"+appComponent]);
@@ -89,8 +94,10 @@ WEBDOCK.component().register(function(exports){
     }
 
     function close() {
-        $("#"+popupDialog+"_popup").modal('toggle');
-        $("#"+popupDialog+"_popup").remove();
+        if (!popupDialog) { return; }
+        $("#"+popupDialog+"_popup").one("hidden.bs.modal", function () {
+            $(this).remove();
+        }).modal('hide');
     }
 
     function initiate() {

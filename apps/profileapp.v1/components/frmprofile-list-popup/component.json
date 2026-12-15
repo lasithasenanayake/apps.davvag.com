@@ -1,32 +1,41 @@
 {
-    "name" : "frmprofile-list",
-    "description":"",
-    "author":"Laistha Senanayake",
-    "version" : "0.3",
-    "gitUrl" : "",
-    "inputData":[
-    ],
-    "outputData":[
-            {"name":"passportno","datatype":"String"},
-            {"name":"country","datatype":"String"},
-            {"name":"occupation","datatype":"string"},
-            {"name":"id","datatype":"int"}
+    "name": "frmprofile-list-popup",
+    "description": "Reusable profile/customer selector",
+    "author": "Laistha Senanayake",
+    "version": "0.4",
+    "gitUrl": "",
+    "inputData": [],
+    "outputData": [
+        {
+            "name": "passportno",
+            "datatype": "String"
+        },
+        {
+            "name": "country",
+            "datatype": "String"
+        },
+        {
+            "name": "occupation",
+            "datatype": "string"
+        },
+        {
+            "name": "id",
+            "datatype": "int"
+        },
+        {
+            "name": "name",
+            "datatype": "string"
+        }
     ],
     "resources": {
-        "files":[
+        "files": [
             {
-                "type" : "mainScript",
-                "location" : "script.js"
+                "type": "mainScript",
+                "location": "script.js"
             },
             {
-                "type" : "mainView",
-                "location" : "partial.html"
-            }
-        ],
-        "css":[
-            {
-                "type":"css",
-                "location":"x-form.css"
+                "type": "mainView",
+                "location": "partial.html"
             }
         ]
     }
