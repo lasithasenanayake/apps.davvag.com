@@ -1,0 +1,27 @@
+{
+    "serviceOnly": true,
+    "transactional": true,
+    "fields": [
+        {"fieldName":"estimateId","dataType":"int","annotations":{"isPrimary":true,"autoIncrement":true}},
+        {"fieldName":"projectId","dataType":"int"},
+        {"fieldName":"projectName","dataType":"java.lang.String","annotations":{"maxLen":200,"encoding":"utf8"}},
+        {"fieldName":"startDate","dataType":"java.lang.String","annotations":{"maxLen":10}},
+        {"fieldName":"endDate","dataType":"java.lang.String","annotations":{"maxLen":10}},
+        {"fieldName":"taskType","dataType":"java.lang.String","annotations":{"maxLen":50}},
+        {"fieldName":"currencyCode","dataType":"java.lang.String","annotations":{"maxLen":3}},
+        {"fieldName":"billingCycle","dataType":"java.lang.String","annotations":{"maxLen":12}},
+        {"fieldName":"configRevision","dataType":"int"},
+        {"fieldName":"generatedAt","dataType":"java.lang.String","annotations":{"maxLen":30}},
+        {"fieldName":"status","dataType":"java.lang.String","annotations":{"maxLen":12}},
+        {"fieldName":"customerId","dataType":"int"},
+        {"fieldName":"customerName","dataType":"java.lang.String","annotations":{"maxLen":200,"encoding":"utf8"}},
+        {"fieldName":"invoiceNo","dataType":"int"},
+        {"fieldName":"revision","dataType":"int"},
+        {"fieldName":"snapshot","dataType":"object","annotations":{"maxLen":16777215}}
+    ],
+    "relations": [
+        {"relationName":"estimate_project","relationType":"many-to-one","targetEntity":"task_manager_projects","joinColumns":[{"sourceColumn":"projectId","targetColumn":"projectId"}]},
+        {"relationName":"estimate_customer","relationType":"many-to-one","targetEntity":"profile","joinColumns":[{"sourceColumn":"customerId","targetColumn":"id"}]},
+        {"relationName":"estimate_invoice","relationType":"one-to-one","targetEntity":"orderheader","joinColumns":[{"sourceColumn":"invoiceNo","targetColumn":"invoiceNo"}]}
+    ]
+}

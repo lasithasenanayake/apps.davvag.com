@@ -39,9 +39,11 @@ trait TaskManagerBilling {
                 throw new RuntimeException("Could not load billing settings. Please retry.");
             }
             if (empty($reply->result)) {
-                return (object) array("projectId" => $projectId, "currencyCode" => "", "billingCycle" => "monthly", "rates" => array(), "revision" => 0);
+                return (object) array("projectId" => $projectId, "customerId" => 0, "customerName" => "", "currencyCode" => "", "billingCycle" => "monthly", "rates" => array(), "revision" => 0);
             }
             $settings = $reply->result[0];
+            $settings->customerId = isset($settings->customerId) ? intval($settings->customerId) : 0;
+            $settings->customerName = isset($settings->customerName) ? $settings->customerName : "";
             if (isset($settings->rates) && is_string($settings->rates)) {
                 $settings->rates = json_decode($settings->rates);
             }
@@ -81,6 +83,12 @@ trait TaskManagerBilling {
         try {
             $body = $this->body($req);
             $project = $this->billingProject($body);
+            $customerId = isset($body->customerId) ? $this->billingPositiveId($body->customerId) : null;
+            if ($customerId === null) { throw new InvalidArgumentException("Select a billing customer."); }
+            $customer = SOSSData::Query("profile", "id:" . $customerId);
+            if (!$customer->success || empty($customer->result)) {
+                throw new InvalidArgumentException("The selected billing customer is unavailable. Select another customer.");
+            }
             $code = isset($body->currencyCode) && is_string($body->currencyCode) ? $body->currencyCode : "";
             $currency = $this->billingCurrencyService()->requireActiveCurrency($code);
             $cycle = isset($body->billingCycle) ? $body->billingCycle : "";
@@ -122,6 +130,7 @@ trait TaskManagerBilling {
                 throw new InvalidArgumentException("Reload billing settings before saving.");
             }
             $settings = (object) array("projectId" => intval($project->projectId), "currencyCode" => $currency->code,
+                "customerId" => $customerId, "customerName" => $customer->result[0]->name,
                 "billingCycle" => $cycle, "rates" => $rates, "revision" => $revision + 1);
             SOSSData::WithServiceNamespaces(array($this->billingNamespace), function () use ($settings, $revision) {
                 if ($revision === 0) {

@@ -15,6 +15,7 @@ WEBDOCK.component().register(function (exports) {
         methods: {
             selectProject: selectProject, reload: reload, save: save,
             addRate: addRate, removeRate: removeRate, selectProduct: selectProduct,
+            selectCustomer: selectCustomer,
             availableType: availableType, equivalentRate: equivalentRate,
             cycleLabel: cycleLabel, hasCurrency: hasCurrency, isDirty: isDirty,
             back: function () { if (discardChanges()) { navigate("../projects"); } }
@@ -24,7 +25,7 @@ WEBDOCK.component().register(function (exports) {
     exports.onReady = function () {};
 
     function emptyForm() {
-        return { projectId: "", currencyCode: "", billingCycle: "monthly", rates: [], revision: 0 };
+        return { projectId: "", customerId: 0, customerName: "", currencyCode: "", billingCycle: "monthly", rates: [], revision: 0 };
     }
 
     function initialize() {
@@ -94,6 +95,8 @@ WEBDOCK.component().register(function (exports) {
 
     function applySettings(settings) {
         state.form = JSON.parse(JSON.stringify(settings));
+        state.form.customerId = state.form.customerId || 0;
+        state.form.customerName = state.form.customerName || "";
         state.form.rates = (state.form.rates || []).map(function (rate) {
             rate.key = ++nextKey;
             return rate;
@@ -111,6 +114,7 @@ WEBDOCK.component().register(function (exports) {
     function payload() {
         return {
             projectId: state.form.projectId, currencyCode: state.form.currencyCode,
+            customerId: state.form.customerId,
             billingCycle: state.form.billingCycle, revision: state.form.revision,
             rates: state.form.rates.map(function (rate) {
                 return { taskType: rate.taskType, productId: rate.productId, price: rate.price, unit: rate.unit };
@@ -157,12 +161,32 @@ WEBDOCK.component().register(function (exports) {
         }, "Select billing product", true, true);
     }
 
+    function selectCustomer() {
+        if (!state.ready || state.isBusy || state.loading) { return; }
+        var popup = exports.getShellComponent("app_popup");
+        if (!popup || !popup.open) { state.errors = ["Customer selector is unavailable in this dock."]; return; }
+        var targetForm = state.form;
+        var projectId = state.loadedProjectId;
+        popup.open("profileapp.v1", "frmprofile-list-popup", {}, function (profile, instance) {
+            var id = profile && (profile.id || profile.profileId);
+            if (id && /^[1-9][0-9]*$/.test(String(id)) && Number(id) <= 2147483647 &&
+                state.ready && !state.isBusy && !state.loading && state.form === targetForm && state.loadedProjectId === projectId) {
+                state.form.customerId = Number(id);
+                state.form.customerName = profile.name || "Customer";
+            }
+            if (instance && instance.close) { instance.close(); }
+        }, "Select billing customer", true, true);
+    }
+
     function hasCurrency(code) { return state.currencies.some(function (currency) { return currency.code === code; }); }
 
     function save() {
         if (state.isBusy || state.loading || !state.ready) { return; }
         state.errors = [];
         state.info = [];
+        if (!/^[1-9][0-9]*$/.test(String(state.form.customerId)) || Number(state.form.customerId) > 2147483647) {
+            state.errors.push("Select a billing customer.");
+        }
         if (!hasCurrency(state.form.currencyCode)) { state.errors.push("Select an active billing currency."); }
         if (state.billingCycles.indexOf(state.form.billingCycle) < 0) { state.errors.push("Select a billing cycle."); }
         var seen = {};

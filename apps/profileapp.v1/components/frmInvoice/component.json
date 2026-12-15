@@ -1,19 +1,79 @@
 {
-    "name" : "frmProfile",
-    "description":"",
-    "author":"Laistha Senanayake",
-    "version" : "0.2",
-    "gitUrl" : "",
+    "name": "frmInvoice",
+    "description": "Reusable invoice editor with popup draft input and saved/cancelled completion",
+    "author": "Laistha Senanayake",
+    "version": "0.3",
+    "gitUrl": "",
     "resources": {
-        "files":[
+        "files": [
             {
-                "type" : "mainScript",
-                "location" : "script.js"
+                "type": "mainScript",
+                "location": "script.js"
             },
             {
-                "type" : "mainView",
-                "location" : "partial.html"
+                "type": "mainView",
+                "location": "partial.html"
             }
         ]
-    }
+    },
+    "inputData": [
+        {
+            "name": "mode",
+            "datatype": "string"
+        },
+        {
+            "name": "profileId",
+            "datatype": "int"
+        },
+        {
+            "name": "profile",
+            "datatype": "object"
+        },
+        {
+            "name": "currencyCode",
+            "datatype": "string"
+        },
+        {
+            "name": "currency",
+            "datatype": "object"
+        },
+        {
+            "name": "invoiceDate",
+            "datatype": "string"
+        },
+        {
+            "name": "invoiceDueDate",
+            "datatype": "string"
+        },
+        {
+            "name": "InvoiceItems",
+            "datatype": "array"
+        },
+        {
+            "name": "billingEstimateId",
+            "datatype": "int"
+        },
+        {
+            "name": "billingEstimateRevision",
+            "datatype": "int"
+        },
+        {
+            "name": "tid",
+            "datatype": "int"
+        }
+    ],
+    "outputData": [
+        {
+            "name": "status",
+            "datatype": "string"
+        },
+        {
+            "name": "invoiceNo",
+            "datatype": "int"
+        },
+        {
+            "name": "invoice",
+            "datatype": "object"
+        }
+    ]
 }

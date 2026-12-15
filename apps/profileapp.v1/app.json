@@ -72,7 +72,7 @@
     "description": {
         "title": "Profile V1",
         "author": "Davvag",
-        "version": "0.30",
+        "version": "0.31",
         "icon": "profileapp-v1-icon.png"
     },
     "tags": [
@@ -166,12 +166,21 @@
             "profiles_search_1",
             "profileservices",
             "profilestatus",
-            "tax_master"
+            "tax_master",
+            "task_billing_estimate_temp"
         ],
         "workflows": [],
         "plugins": {
-            "local": ["davvag-attributes","davvag-order","profile"],
-            "global": ["auth","phpcache","sossdata"]
+            "local": [
+                "davvag-attributes",
+                "davvag-order",
+                "profile"
+            ],
+            "global": [
+                "auth",
+                "phpcache",
+                "sossdata"
+            ]
         },
         "php-extensions": []
     }

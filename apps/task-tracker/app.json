@@ -60,7 +60,7 @@
     "description": {
         "title": "Task Manager",
         "author": "DAVVAG",
-        "version": "2.9",
+        "version": "3.1",
         "icon": "appicon.png"
     },
     "tags": [
@@ -124,7 +124,8 @@
         "apps": [
             "davvag-tools",
             "productapp-v2",
-            "currency-configuration"
+            "currency-configuration",
+            "profileapp.v1"
         ],
         "schemas": [
             "profile",

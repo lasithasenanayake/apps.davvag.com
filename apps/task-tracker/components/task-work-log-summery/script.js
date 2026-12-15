@@ -30,6 +30,7 @@ WEBDOCK.component().register(function (exports) {
             setViewMode: setViewMode,
             openDetailed: openDetailed,
             openProjects: openProjects,
+            openEstimates: openEstimates,
             displayDate: displayDate,
             decimalHours: decimalHours,
             projectColorStyle: projectColorStyle
@@ -178,6 +179,12 @@ WEBDOCK.component().register(function (exports) {
 
     function openDetailed() {
         navigate("../task-work-log-detailed" + filterQuery());
+    }
+
+    function openEstimates() {
+        var target = "#/app/task-billing-estimates/estimates" + filterQuery();
+        if (handler && handler.appNavigate) { handler.appNavigate(target); }
+        else { window.location.hash = target; }
     }
 
     function openProjects() {

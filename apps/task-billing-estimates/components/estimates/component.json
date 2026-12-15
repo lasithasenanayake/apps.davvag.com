@@ -1,0 +1,46 @@
+{
+    "name": "estimates",
+    "description": "Generate, save, regenerate and invoice project work estimates",
+    "author": "DAVVAG",
+    "version": "1.1",
+    "inputData": [
+        {
+            "name": "projectId",
+            "datatype": "string"
+        },
+        {
+            "name": "period",
+            "datatype": "string"
+        },
+        {
+            "name": "startDate",
+            "datatype": "string"
+        },
+        {
+            "name": "endDate",
+            "datatype": "string"
+        },
+        {
+            "name": "taskType",
+            "datatype": "string"
+        }
+    ],
+    "resources": {
+        "files": [
+            {
+                "type": "mainScript",
+                "location": "script.js"
+            },
+            {
+                "type": "mainView",
+                "location": "partial.html"
+            }
+        ],
+        "css": [
+            {
+                "type": "css",
+                "location": "estimates.css"
+            }
+        ]
+    }
+}

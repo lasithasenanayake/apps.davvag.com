@@ -31,6 +31,12 @@
 
   <form v-if="ready && !loading" v-on:submit.prevent="save" novalidate>
     <fieldset v-bind:disabled="isBusy" class="tm-billing-fields">
+      <section class="tm-panel tm-billing-section" aria-labelledby="tm-billing-customer-heading">
+        <h3 id="tm-billing-customer-heading">Billing customer</h3>
+        <label for="tm-billing-customer">Customer <span aria-hidden="true">*</span></label>
+        <button id="tm-billing-customer" type="button" class="btn btn-default tm-product-picker" v-on:click="selectCustomer" aria-describedby="tm-billing-customer-help">{{ form.customerId ? (form.customerName || 'Customer') + ' (#' + form.customerId + ')' : 'Select customer...' }}</button>
+        <p id="tm-billing-customer-help" class="text-muted">Select the customer to bill using the profile popup. Project estimates and invoices use this mapping.</p>
+      </section>
       <section class="tm-panel tm-billing-section" aria-labelledby="tm-billing-schedule">
         <h3 id="tm-billing-schedule">Currency &amp; schedule</h3>
         <div class="tm-billing-grid">

@@ -1,0 +1,13 @@
+# Task Billing Estimates
+
+This separate tenant app generates saved estimates from Task Manager work logs. Follow `docs/11-app-developer-guide.md`, `docs/12-reusable-app-patterns.md` and `docs/15-task-tracker.md`.
+
+- Runtime app: `task-billing-estimates`; startup/route component: `estimates`; API: `estimateapi`, class `task_billing_estimates\EstimateService`.
+- All persistence uses `SOSSData`. `task_billing_estimate_temp` is service-only; scope access through `WithServiceNamespaces()` after checking project access. Never expose snapshots through generic CRUD.
+- Reuse public Task Manager handlers for project access, controlled task types, billing settings, and Work Log Detailed filters. Do not duplicate or weaken the raw report's access condition.
+- A saved draft covers one project/currency and snapshots its logs and rates. Regenerate the same saved scope; never silently change it to edited new-estimate filters. Use `UpdateIf` revisions and check affected rows.
+- `EstimateCalculator` uses exact minutes, six-decimal rate integers, and half-up currency rounding per task type. Do not use rounded report hours or floating-point tie rounding. Unmapped positive minutes must remain explicit and prevent invoicing.
+- The billing customer is mapped in Task Manager's Billing Settings through `profileapp.v1 / frmprofile-list-popup`. Generation/regeneration inherit it. Do not expose a separate customer selector or trust browser-supplied customer IDs in this app. `InvoiceDraft` rechecks the configured customer, refreshes the saved draft's customer, validates products/currency, and returns `profileapp.v1/frmInvoice` input. Invoice save rechecks the mapping to reject stale popups; completed invoices retain their historical customer. Invoice items merge repeated products because orderdetails uses `(invoiceNo,itemid)` as its key. Quantity is one, price is the saved rounded work amount, and time/rate details remain in notes and the full estimate snapshot.
+- Server-only `claimInvoice`, `finishInvoice`, and `releaseInvoice` hooks protect the invoice lifecycle. They are not HTTP methods. Work amounts/customer/currency come from saved drafts. Already invoiced estimates cannot regenerate or bill again; interrupted writes must not be automatically unlocked.
+- Consume CMS tokens only inside `.be-app`. Preserve labels, focus, loading/error/disabled/empty states and narrow-screen layouts.
+- Regression checks from framework root: `php tests/task-billing-estimates.php`; `node --test tests/task-billing-estimates.test.cjs`. Lint changed PHP/JS and parse all changed JSON descriptors/schemas.

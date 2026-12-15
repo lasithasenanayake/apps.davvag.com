@@ -7,6 +7,7 @@
     <div class="btn-group">
       <button class="btn btn-default" v-on:click="refresh" v-bind:disabled="loading"><span class="glyphicon glyphicon-refresh"></span> Refresh</button>
       <button class="btn btn-default" v-on:click="openSummary"><span class="glyphicon glyphicon-tasks"></span> Summary Report</button>
+      <button class="btn btn-default" v-on:click="openEstimates" v-bind:disabled="loading">Billing estimate</button>
       <button class="btn btn-default" v-on:click="openProjects"><span class="glyphicon glyphicon-folder-open"></span> Projects</button>
     </div>
   </div>

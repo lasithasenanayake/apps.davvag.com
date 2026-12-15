@@ -2,14 +2,84 @@
     "serviceOnly": true,
     "transactional": true,
     "fields": [
-        {"fieldName": "projectId", "dataType": "int", "annotations": {"isPrimary": true}},
-        {"fieldName": "currencyCode", "dataType": "java.lang.String", "annotations": {"maxLen": 3}},
-        {"fieldName": "billingCycle", "dataType": "java.lang.String", "annotations": {"maxLen": 12}},
-        {"fieldName": "rates", "dataType": "object", "annotations": {"maxLen": 16000}},
-        {"fieldName": "revision", "dataType": "int"}
+        {
+            "fieldName": "projectId",
+            "dataType": "int",
+            "annotations": {
+                "isPrimary": true
+            }
+        },
+        {
+            "fieldName": "customerId",
+            "dataType": "int"
+        },
+        {
+            "fieldName": "customerName",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 200,
+                "encoding": "utf8"
+            }
+        },
+        {
+            "fieldName": "currencyCode",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 3
+            }
+        },
+        {
+            "fieldName": "billingCycle",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 12
+            }
+        },
+        {
+            "fieldName": "rates",
+            "dataType": "object",
+            "annotations": {
+                "maxLen": 16000
+            }
+        },
+        {
+            "fieldName": "revision",
+            "dataType": "int"
+        }
     ],
     "relations": [
-        {"relationName": "billing_project", "relationType": "one-to-one", "targetEntity": "task_manager_projects", "joinColumns": [{"sourceColumn": "projectId", "targetColumn": "projectId"}]},
-        {"relationName": "billing_currency", "relationType": "many-to-one", "targetEntity": "currency_configuration", "joinColumns": [{"sourceColumn": "currencyCode", "targetColumn": "code"}]}
+        {
+            "relationName": "billing_project",
+            "relationType": "one-to-one",
+            "targetEntity": "task_manager_projects",
+            "joinColumns": [
+                {
+                    "sourceColumn": "projectId",
+                    "targetColumn": "projectId"
+                }
+            ]
+        },
+        {
+            "relationName": "billing_currency",
+            "relationType": "many-to-one",
+            "targetEntity": "currency_configuration",
+            "joinColumns": [
+                {
+                    "sourceColumn": "currencyCode",
+                    "targetColumn": "code"
+                }
+            ]
+        },
+        {
+            "relationName": "billing_customer",
+            "relationType": "many-to-one",
+            "targetEntity": "profile",
+            "joinColumns": [
+                {
+                    "sourceColumn": "customerId",
+                    "targetColumn": "id"
+                }
+            ]
+        }
     ]
 }

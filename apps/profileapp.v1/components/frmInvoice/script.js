@@ -5,11 +5,11 @@ WEBDOCK.component().register(function(exports){
             name:"",
             uom:"",
             qty:0,
-            price:parseFloat("0").toFixed(2),
+            price:parseFloat("0").toFixed(moneyPlaces()),
             subtotal:0,
             discount_percentage:0,
             discount:0,
-            total:parseFloat("0").toFixed(2),
+            total:parseFloat("0").toFixed(moneyPlaces()),
             selected:null,
             invtype:"",
             catogory:"",
@@ -37,8 +37,12 @@ WEBDOCK.component().register(function(exports){
         duedate:new Date(),
         invoiceSave:false,
         InvoiceToSave:{},
-        supplierData:{}
+        supplierData:{},
+        errors:[], isBusy:false, currencyReady:false, taxReady:false, popupMode:false, sourceEstimate:false,
+        billingEstimateId:0, billingEstimateRevision:0
     };
+
+    function moneyPlaces(){ return !bindData || !bindData.currencyConfig ? 2 : Math.max(0, Math.min(6, Number(bindData.currencyConfig.decimalPlaces === undefined ? 2 : bindData.currencyConfig.decimalPlaces))); }
 
     function calcTotals(){
         removerow();
@@ -48,9 +52,9 @@ WEBDOCK.component().register(function(exports){
             bindData.subtotal+=parseFloat(element.subtotal?element.subtotal:0);
             bindData.discount+=parseFloat(element.discount?element.discount:0);
         });
-        bindData.subtotal=parseFloat(bindData.subtotal).toFixed(2);
-        bindData.taxamount=parseFloat(parseFloat(bindData.subtotal)*(parseFloat(bindData.tax)/100)).toFixed(2);
-        bindData.total= parseFloat(parseFloat(bindData.subtotal)+parseFloat(bindData.taxamount)-parseFloat(bindData.discount)).toFixed(2);
+        bindData.subtotal=parseFloat(bindData.subtotal).toFixed(moneyPlaces());
+        bindData.taxamount=parseFloat(parseFloat(bindData.subtotal)*(parseFloat(bindData.tax)/100)).toFixed(moneyPlaces());
+        bindData.total= parseFloat(parseFloat(bindData.subtotal)+parseFloat(bindData.taxamount)-parseFloat(bindData.discount)).toFixed(moneyPlaces());
        
     }
 
@@ -64,12 +68,12 @@ WEBDOCK.component().register(function(exports){
             }
         });
         bindData.InvItems=arr;
-        bindData.InvItems.push(emptyInvoiceItem());
+        if (!bindData.sourceEstimate) { bindData.InvItems.push(emptyInvoiceItem()); }
         //console.log(arr);
     }
     var vueData = {
-        onReady: function(){
-            initializeComponent();
+        onReady: function(scope, popupInstance){
+            initializeComponent(popupInstance);
         },
         data:bindData,
         methods: {
@@ -83,8 +87,10 @@ WEBDOCK.component().register(function(exports){
                 this.createImage(files[0]);
             },
             navigateBack: function(){
-                handler1 = exports.getShellComponent("soss-routes");
-                handler1.appNavigate("..");
+                if (bindData.isBusy) { return; }
+                if (bindData.popupMode && exports.Complete) { exports.Complete({status:"cancelled"}); return; }
+                var handler = exports.getShellComponent("soss-routes");
+                if (handler && handler.appNavigate) { handler.appNavigate(".."); }
             },
             itemLeave:calcTotals,
             productInput:productInput,
@@ -220,9 +226,9 @@ WEBDOCK.component().register(function(exports){
         item.itemid=0;
         item.name="";
         item.qty=0;
-        item.price=parseFloat("0").toFixed(2);
+        item.price=parseFloat("0").toFixed(moneyPlaces());
         item.uom="";
-        item.total=parseFloat("0").toFixed(2);
+        item.total=parseFloat("0").toFixed(moneyPlaces());
         item.invtype="";
         item.catogory="";
         item.subtotal=0;
@@ -231,17 +237,18 @@ WEBDOCK.component().register(function(exports){
     }
 
     function applyProductSelection(item,product){
+        if (bindData.sourceEstimate) { return; }
         ensureInvoiceItemState(item);
         if(product && product !== ""){
             item.selected=product;
             item.itemid=product.itemid;
             item.name=productLabel(product);
             item.qty=0;
-            item.price=numberValue(product.price).toFixed(2);
+            item.price=numberValue(product.price).toFixed(moneyPlaces());
             item.subtotal=0;
             item.discount_percentage=0;
             item.discount=0;
-            item.total=parseFloat("0").toFixed(2);
+            item.total=parseFloat("0").toFixed(moneyPlaces());
             item.uom=product.uom || "";
             item.invtype=product.invType || "";
             item.catogory=product.catogory || "";
@@ -367,13 +374,17 @@ WEBDOCK.component().register(function(exports){
     }
 
 
-    function initializeComponent(){
+    function initializeComponent(popupInstance){
+        ensureInvoiceStyles();
         pInstance = exports.getShellComponent("soss-routes");
-        var routeData = pInstance.getInputData();
+        var routeData = popupInstance && popupInstance.data ? popupInstance.data : (exports.dataObject && Object.keys(exports.dataObject).length ? exports.dataObject : (pInstance && pInstance.getInputData ? pInstance.getInputData() || {} : {}));
+        bindData.popupMode = !!(popupInstance && popupInstance.status === "internalcall") || routeData.mode === "create" || routeData.mode === "view";
+        applyInvoiceInput(routeData);
         profileHandler = exports.getComponent("profile");
         sossdata = exports.getShellComponent("soss-data");
+        if (!profileHandler || !profileHandler.services) { bindData.errors = ["Invoice service is unavailable."]; return; }
         loadInvoiceTaxes();
-        loadCurrencyConfig();
+        loadCurrencyConfig(routeData.currencyCode || (routeData.currency && routeData.currency.code));
         profileHandler.services.SupplierData().then(
             function(r){
                 if(r.success){
@@ -410,14 +421,15 @@ WEBDOCK.component().register(function(exports){
         
         
         
-        if(routeData.id!=null){
-            getProfilebyID(routeData.id)
+        if(routeData.profileId || routeData.id){
+            getProfilebyID(routeData.profileId || routeData.id)
         }
     }
 
     function loadInvoiceTaxes(){
         profileHandler.services.InvoiceTaxes()
         .then(function(response){
+            bindData.taxReady = true;
             if(response.success && response.result && response.result.length){
                 bindData.taxes = response.result;
                 bindData.selectedTax = response.result[0];
@@ -430,17 +442,21 @@ WEBDOCK.component().register(function(exports){
             }
         })
         .error(function(){
+            bindData.taxReady = true;
             $.notify("Tax mappings could not be loaded. Using no tax.", "warn");
         });
     }
 
-    function loadCurrencyConfig(){
-        profileHandler.services.CurrencyConfig()
+    function loadCurrencyConfig(code){
+        profileHandler.services.CurrencyConfig(code ? {code:code} : {})
         .then(function(response){
             if(response.success && response.result){
+                if (code && response.result.code !== code) { bindData.errors = ["Invoice currency does not match the supplied draft."]; return; }
                 bindData.currencyConfig = response.result;
-            }
-        });
+                bindData.currencyReady = true;
+                calcTotals();
+            } else { bindData.errors = ["Could not load the invoice currency."]; }
+        }).error(function(){ bindData.errors = ["Could not load the invoice currency."]; });
     }
 
     function applySelectedTax(){
@@ -520,11 +536,19 @@ WEBDOCK.component().register(function(exports){
     }
 
     function savePreview(){
+        if (bindData.isBusy || !bindData.currencyReady || !bindData.taxReady) { return; }
+        bindData.errors = [];
+        if (!bindData.date || !bindData.duedate) { bindData.errors = ["Invoice date and due date are required."]; return; }
+        if (!bindData.i_profile.id) { bindData.errors = ["Select a valid invoice customer."]; return; }
+        if (!bindData.InvItems.some(function(item){ return Number(item.itemid) > 0; })) { bindData.errors = ["Add at least one invoice item."]; return; }
+        calcTotals();
         //var d = ;
         
         if(validate()){
             bindData.InvoiceToSave={
                 invoiceNo:0,
+                billingEstimateId:bindData.billingEstimateId,
+                billingEstimateRevision:bindData.billingEstimateRevision,
                 invoiceDate:fDate(bindData.date),
                 invoiceDueDate:fDate(bindData.duedate),
                 profileId:bindData.i_profile.id,
@@ -574,32 +598,84 @@ WEBDOCK.component().register(function(exports){
         }
     }
     function saveInvoice(){
-        $('#send').prop('disabled', true);
+        if (bindData.isBusy || !bindData.currencyReady || Number(bindData.InvoiceToSave.invoiceNo) > 0) { return; }
+        bindData.isBusy = true;
+        bindData.errors = [];
         //console.log(JSON.stringify(bindData.InvoiceToSave));
         //return;
         profileHandler.services.InvoiceSave(bindData.InvoiceToSave)
         .then(function(response){
             //console.log(JSON.stringify(response));
             
-            if(response.success){
-                //console
-                $.notify("invoice Has been generated", "success");
+            bindData.isBusy = false;
+            if(response.success && response.result && Number(response.result.invoiceNo) > 0){
+                $.notify("Invoice generated", "success");
                 bindData.InvoiceToSave=response.result;
-                handler1 = exports.getShellComponent("soss-routes");
-                handler1.appNavigate("../invoice?tid="+bindData.InvoiceToSave.invoiceNo);
+                if (bindData.popupMode && exports.Complete) { exports.Complete({status:"saved", invoiceNo:bindData.InvoiceToSave.invoiceNo, invoice:bindData.InvoiceToSave}); return; }
+                var handler1 = exports.getShellComponent("soss-routes");
+                if (handler1 && handler1.appNavigate) { handler1.appNavigate("../invoice?tid="+bindData.InvoiceToSave.invoiceNo); }
                 
             }else{
-                $.notify("Error! Savining Error", "error");
+                bindData.errors = [invoiceError(response, "Invoice could not be saved.")];
+                $.notify("Invoice could not be saved", "error");
                 console.log(JSON.stringify(response.result));
                 $('#send').prop('disabled', false);
                 //alert (response.result.error);
             }
         })
         .error(function(error){
-            $.notify("Error! Savining Error please check your intenet connection", "error");
+            bindData.isBusy = false;
+            bindData.errors = [invoiceError(error, "Invoice could not be saved. Check the saved estimate before retrying.")];
+            $.notify("Invoice could not be saved", "error");
             console.log(JSON.stringify(error));
             $('#send').prop('disabled', false);
         });
+    }
+
+
+    function invoiceError(error, fallback){
+        var value = error && error.responseJSON ? error.responseJSON : error;
+        var message = value && (value.result || value.message || value.error);
+        return typeof message === "string" ? message : (message && message.message ? message.message : fallback);
+    }
+    function invoiceDate(value){
+        var date = value ? normalizeDateValue(value) : new Date();
+        return date.getFullYear() + "-" + padNumber(date.getMonth()+1) + "-" + padNumber(date.getDate());
+    }
+    function applyInvoiceInput(input){
+        input = input || {};
+        bindData.date = invoiceDate(input.invoiceDate);
+        bindData.duedate = invoiceDate(input.invoiceDueDate || input.invoiceDate);
+        if(input.profile){ bindData.i_profile = JSON.parse(JSON.stringify(input.profile)); }
+        if(input.currency){ bindData.currencyConfig = JSON.parse(JSON.stringify(input.currency)); }
+        bindData.billingEstimateId = Number(input.billingEstimateId || 0);
+        bindData.billingEstimateRevision = Number(input.billingEstimateRevision || 0);
+        bindData.sourceEstimate = bindData.billingEstimateId > 0;
+        var items = input.InvoiceItems || input.items;
+        if(Array.isArray(items)){
+            bindData.InvItems = items.map(function(inputItem){
+                var item = emptyInvoiceItem();
+                item.itemid = Number(inputItem.itemid || inputItem.product_id || 0);
+                item.name = inputItem.name || inputItem.product_title || "";
+                item.productSearch = item.name;
+                item.qty = Number(inputItem.qty === undefined ? 1 : inputItem.qty);
+                item.price = Number(inputItem.price || 0);
+                item.discount_percentage = Number(inputItem.discount_percentage || 0);
+                item.discount = Number(inputItem.discount || 0);
+                item.subtotal = item.qty * item.price;
+                item.total = item.subtotal - item.discount;
+                item.uom = inputItem.uom || ""; item.invtype = inputItem.invType || inputItem.invtype || "service";
+                item.catogory = inputItem.catogory || ""; item.notes = inputItem.notes || "";
+                return item;
+            });
+            calcTotals();
+        }
+    }
+    function ensureInvoiceStyles(){
+        if(document.getElementById("profileapp-v1-shared-style")){ return; }
+        var link=document.createElement("link"); link.id="profileapp-v1-shared-style"; link.rel="stylesheet";
+        link.href="components/profileapp.v1/profile-style/file/profile-common.css?v=0.31";
+        document.head.appendChild(link);
     }
 
     function getProfilebyID(id){
@@ -618,7 +694,8 @@ WEBDOCK.component().register(function(exports){
                     console.log( bindData.p_image);
                     //image
                 }else{
-                    clearProfile();
+                    bindData.i_profile = {};
+                    bindData.errors = ["The invoice customer is no longer available."];
                 }
             }else{
                 alert (response.error);

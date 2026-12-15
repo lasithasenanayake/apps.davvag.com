@@ -1,218 +1,255 @@
 {
-    "fields" : [
+    "fields": [
         {
-            "fieldName":"invoiceNo",
-            "dataType":"int",
-            "annotations":{
+            "fieldName": "invoiceNo",
+            "dataType": "int",
+            "annotations": {
                 "isPrimary": true,
                 "autoIncrement": true
             }
         },
         {
-            "fieldName":"tid",
-            "dataType":"int"
+            "fieldName": "tid",
+            "dataType": "int"
         },
         {
-            "fieldName":"tenant",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "tenant",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 200
             }
         },
         {
-            "fieldName":"profileId",
-            "dataType":"int"
+            "fieldName": "profileId",
+            "dataType": "int"
         },
         {
-            "fieldName":"name",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "name",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 200
             }
         },
         {
-            "fieldName":"email",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "email",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 200
             }
         },
         {
-            "fieldName":"city",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "city",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 100
             }
         },
         {
-            "fieldName":"address",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "address",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 255
             }
         },
         {
-            "fieldName":"country",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "country",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 30
             }
         },
         {
-            "fieldName":"supplier_profileId",
-            "dataType":"int"
+            "fieldName": "supplier_profileId",
+            "dataType": "int"
         },
         {
-            "fieldName":"supplier_name",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "supplier_name",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 200
             }
         },
         {
-            "fieldName":"supplier_email",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "supplier_email",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 200
             }
         },
         {
-            "fieldName":"supplier_city",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "supplier_city",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 100
             }
         },
         {
-            "fieldName":"supplier_address",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "supplier_address",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 255
             }
         },
         {
-            "fieldName":"supplier_country",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "supplier_country",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 30
             }
         },
         {
-            "fieldName":"lon",
-            "dataType":"float"
+            "fieldName": "lon",
+            "dataType": "float"
         },
         {
-            "fieldName":"lat",
-            "dataType":"float"
+            "fieldName": "lat",
+            "dataType": "float"
         },
         {
-            "fieldName":"currencycode",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "currencycode",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 30
             }
         },
         {
-            "fieldName":"contactno",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "contactno",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 30
             }
         },
         {
-            "fieldName":"remarks",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "remarks",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 300
             }
         },
-
         {
-            "fieldName":"invoiceDate",
-            "dataType":"java.util.Date"
+            "fieldName": "invoiceDate",
+            "dataType": "java.util.Date"
         },
         {
-            "fieldName":"invoiceDueDate",
-            "dataType":"java.util.Date"
+            "fieldName": "invoiceDueDate",
+            "dataType": "java.util.Date"
         },
         {
-            "fieldName":"detailsString",
-            "dataType":"java.lang.String"
+            "fieldName": "detailsString",
+            "dataType": "java.lang.String"
         },
         {
-            "fieldName":"status",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "status",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 10
             }
         },
         {
-            "fieldName":"subtotal",
-            "dataType":"float"
+            "fieldName": "subtotal",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"discount",
-            "dataType":"float"
+            "fieldName": "discount",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"total",
-            "dataType":"float"
+            "fieldName": "total",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"taxamount",
-            "dataType":"float"
+            "fieldName": "taxamount",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"paidamount",
-            "dataType":"float"
+            "fieldName": "paidamount",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"balance",
-            "dataType":"float"
+            "fieldName": "balance",
+            "dataType": "double",
+            "annotations": {
+                "decimalPoints": "24,6"
+            }
         },
         {
-            "fieldName":"PaymentComplete",
-            "dataType":"java.lang.String",
-            "annotations":{
+            "fieldName": "PaymentComplete",
+            "dataType": "java.lang.String",
+            "annotations": {
                 "maxLen": 1
             }
+        },
+        {
+            "fieldName": "tax",
+            "dataType": "float"
+        },
+        {
+            "fieldName": "taxid",
+            "dataType": "int"
+        },
+        {
+            "fieldName": "taxcode",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 100
+            }
+        },
+        {
+            "fieldName": "taxname",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 200
+            }
+        },
+        {
+            "fieldName": "preparedByID",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 100
+            }
+        },
+        {
+            "fieldName": "preparedBy",
+            "dataType": "java.lang.String",
+            "annotations": {
+                "maxLen": 200
+            }
+        },
+        {
+            "fieldName": "billingEstimateId",
+            "dataType": "int"
+        },
+        {
+            "fieldName": "billingEstimateRevision",
+            "dataType": "int"
         }
-        ,
+    ],
+    "relations": [
         {
-            "fieldName":"tax",
-            "dataType":"float"
-        },
-        {
-            "fieldName":"taxid",
-            "dataType":"int"
-        },
-        {
-            "fieldName":"taxcode",
-            "dataType":"java.lang.String",
-            "annotations":{
-                "maxLen": 100
-            }
-        },
-        {
-            "fieldName":"taxname",
-            "dataType":"java.lang.String",
-            "annotations":{
-                "maxLen": 200
-            }
-        },
-        {
-            "fieldName":"preparedByID",
-            "dataType":"java.lang.String",
-            "annotations":{
-                "maxLen": 100
-            }
-        },
-        {
-            "fieldName":"preparedBy",
-            "dataType":"java.lang.String",
-            "annotations":{
-                "maxLen": 200
-            }
+            "relationName": "invoice_billing_estimate",
+            "relationType": "one-to-one",
+            "targetEntity": "task_billing_estimate_temp",
+            "joinColumns": [
+                {
+                    "sourceColumn": "billingEstimateId",
+                    "targetColumn": "estimateId"
+                }
+            ]
         }
     ]
 }

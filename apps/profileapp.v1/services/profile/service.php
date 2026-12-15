@@ -73,6 +73,14 @@ class ProfileService{
         );
         $Transaction=$ledgertran;
         $result=SOSSData::Insert ("ledger", $ledgertran,$tenantId = null);
+        if (!$result->success) { throw new RuntimeException("Could not save the ledger entry."); }
+        CacheData::clearObjects("ledger");
+        // The legacy profile summary has one row per profile and a single base
+        // currency. Do not add foreign-currency amounts into that base balance.
+        // The invoice and detailed ledger retain the actual billing currency.
+        if (!empty($ledgertran->currencycode) && strtoupper($ledgertran->currencycode) !== strtoupper($this->getCurrencyCode())) {
+            return;
+        }
         $result = SOSSData::Query ("profilestatus", urlencode("profileid:".$Transaction->profileid.""));
         CacheData::clearObjects("profilestatus");
         CacheData::clearObjects("ledger");
@@ -428,7 +436,14 @@ class ProfileService{
 
     public function getCurrencyConfig($req,$res){
         $currency = new \currency_configuration\CurrencyConfigurationService();
-        return $currency->defaultCurrency();
+        $query = $req->Query();
+        try {
+            return isset($query->code) && trim(strval($query->code)) !== ""
+                ? $currency->requireActiveCurrency($query->code) : $currency->defaultCurrency();
+        } catch (Exception $error) {
+            $res->SetError($error->getMessage());
+            return null;
+        }
     }
 
     private function transactionListConfig($type){
@@ -776,7 +791,12 @@ class ProfileService{
         
         $Transaction=$req->Body(true);
         $user= Auth::Autendicate("profile","postInvoiceSave",$res);
+        $estimateService = null;
+        $estimateClaim = null;
         try{
+            $currency = new \currency_configuration\CurrencyConfigurationService();
+            $currencyCode = $currency->resolveCurrencyCode(isset($Transaction->currencycode) ? $Transaction->currencycode : null);
+            $Transaction->currencycode = $currencyCode;
             $Transaction->invoiceDate = $this->normalizeMySqlDateTime(
                 isset($Transaction->invoiceDate) ? $Transaction->invoiceDate : null,
                 "invoiceDate"
@@ -804,6 +824,16 @@ class ProfileService{
         //return $result;
         if(count($result->result)!=0)
         {
+            if (!empty($Transaction->billingEstimateId)) {
+                $estimateFile = TENANT_RESOURCE_LOCATION . "/apps/task-billing-estimates/services/estimateapi/service.php";
+                if (!is_file($estimateFile)) { $res->SetError("Billing Estimates is not installed."); return null; }
+                require_once $estimateFile;
+                try {
+                    $estimateService = new \task_billing_estimates\EstimateService();
+                    $estimateClaim = $estimateService->claimInvoice($Transaction, $res);
+                    $currencyCode = $Transaction->currencycode;
+                } catch (Exception $error) { $res->SetError($error->getMessage()); return null; }
+            }
             $Store_profile= Profile::getProfile(0,0);
             if(isset($Store_profile->profile)){
                 //return $Store_profile->profile;
@@ -820,7 +850,6 @@ class ProfileService{
             $Transaction->preparedBy=$user->email;
             $Transaction->PaymentComplete="N";
             $Transaction->balance=$Transaction->total;
-            $currencyCode = $this->getCurrencyCode();
             if(isset($currencyCode)){
                 $Transaction->currencycode=$currencyCode;
             }
@@ -838,7 +867,11 @@ class ProfileService{
                 if(isset($currencyCode)){
                     $ledgertran->currencycode=$currencyCode;
                 }
-                $this->updateLedger($ledgertran);   
+                try { $this->updateLedger($ledgertran); }
+                catch (Exception $error) {
+                    $res->SetError("Invoice #" . $Transaction->invoiceNo . " was created but its ledger entry failed. Review it before retrying.");
+                    return null;
+                }
                 
                 //return $Transaction;
                 if($result->success){
@@ -868,12 +901,20 @@ class ProfileService{
                     foreach ($Transaction->InvoiceItems as $key => $value) {
                         # code...
                         $value->results = SOSSData::Insert ("orderdetails", $value);
+                        if ($estimateClaim && !$value->results->success) {
+                            $res->SetError("Invoice #" . $Transaction->invoiceNo . " has incomplete lines. Review it before retrying.");
+                            return null;
+                        }
                     }
                     
                     //$Transaction->DetailsError=$result;
                     if(count($profileservices)!=0){
                         $result = SOSSData::Insert ("profileservices", $profileservices,$tenantId = null);
                         CacheData::clearObjects("profileservices");
+                        if ($estimateClaim && !$result->success) {
+                            $res->SetError("Invoice #" . $Transaction->invoiceNo . " was created but its service activation records need review.");
+                            return null;
+                        }
                     }
                     //return $result;
                     
@@ -885,8 +926,17 @@ class ProfileService{
                 //unset($value); 
                 
                 
+                if ($estimateClaim) {
+                    try { $estimateService->finishInvoice($estimateClaim, $Transaction->invoiceNo); }
+                    catch (Exception $error) {
+                        $res->SetError("Invoice #" . $Transaction->invoiceNo . " was created, but its estimate link needs reloading. Do not save another invoice.");
+                        return null;
+                    }
+                }
                 return $Transaction;
             }else{
+                if ($estimateClaim) { $estimateService->releaseInvoice($estimateClaim); }
+                $res->SetError("Invoice could not be saved.");
                 return $result;
             }
         }else{

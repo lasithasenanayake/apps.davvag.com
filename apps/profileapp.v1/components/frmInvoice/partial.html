@@ -1,4 +1,6 @@
+<div class="profile-v1-app" role="alert" v-if="errors.length"><div class="invoice-feedback" v-for="error in errors">{{ error }}</div></div>
 <div class="container profile-v1-app profile-transaction" v-show="!invoiceSave">
+    <p v-if="sourceEstimate">Billing estimate #{{ billingEstimateId }}. Work amounts are fixed to the saved estimate; tax can be reviewed below.</p>
     <div class="row clearfix" style="margin-top:20px">
         <div class="pull-left col-md-4">
           <table class="table table-bordered table-hover" id="tab_logic_total">
@@ -30,16 +32,16 @@
             <table class="table table-bordered table-hover" id="tab_logic_total">
               <tbody>
               <tr>
-                <th>Invoice Number</th>
+                <th>Currency</th><td>{{ currencyConfig.code }}</td></tr><tr><th>Invoice Number</th>
                 <td>N/A</td>
               </tr>
               <tr>
                   <th>Date</th>
-                  <td>{{ date }}</td>
+                  <td><label for="invoice-date">Invoice date</label><input id="invoice-date" type="date" class="form-control" v-model="date" v-bind:disabled="isBusy"></td>
               </tr>
               <tr>
                   <th>Due Date</th>
-                  <td>{{ duedate }}</td>
+                  <td><label for="invoice-due-date">Due date</label><input id="invoice-due-date" type="date" class="form-control" v-model="duedate" v-bind:disabled="isBusy"></td>
               </tr>
               </tbody>
             </table>
@@ -47,7 +49,7 @@
       </div>
   <div class="row clearfix">
     <div class="col-md-12">
-      <table class="table table-bordered table-hover" id="tab_logic">
+      <div style="max-width:100%;overflow-x:auto"><table class="table table-bordered table-hover" id="tab_logic">
         <thead>
           <tr>
             <th class="text-center"> # </th>
@@ -69,6 +71,7 @@
                            class="form-control mb15"
                            autocomplete="off"
                            placeholder="Type product name"
+                           v-bind:disabled="isBusy || sourceEstimate"
                            v-bind:value="item.productSearch"
                            v-on:input="productInput(item, $event)"
                            v-on:focus="productFocus(item)"
@@ -86,22 +89,22 @@
                 </div>
             </td>
             <td> {{ item.uom }}</td>
-            <td><input type="number" v-model="item.qty" placeholder='Enter Qty' class="form-control qty" step="0" min="0" v-on:change="itemsQtyChange(item)"/></td>
+            <td><input v-bind:disabled="isBusy || sourceEstimate" type="number" v-model="item.qty" placeholder='Enter Qty' class="form-control qty" step="any" min="0" v-on:change="itemsQtyChange(item)"/></td>
             <td>
               <div class="input-group mb-2 mb-sm-0">
-                <input type="number" v-model="item.discount_percentage" placeholder='Enter Discount' class="form-control qty" step="0" min="0" v-on:change="itemsQtyChange(item)"/>
+                <input v-bind:disabled="isBusy || sourceEstimate" type="number" v-model="item.discount_percentage" placeholder='Enter Discount' class="form-control qty" step="any" min="0" v-on:change="itemsQtyChange(item)"/>
                 <div class="input-group-addon">%</div>
               </div>
             </td>
-            <td><input type="number" v-model="item.price" placeholder='Enter Unit Price' class="form-control price" step="0.00" min="0"/></td>
-            <td><input type="number" v-model="item.discount" placeholder='0.00' class="form-control total" min="0" :max="item.price" v-on:change="itemsDiscount(item)"/></td>
-            <td><input type="number" v-model="item.total" placeholder='0.00' class="form-control total" readonly/></td>
+            <td><input v-bind:disabled="isBusy || sourceEstimate" type="number" v-model="item.price" v-on:change="itemsQtyChange(item)" placeholder='Enter Unit Price' class="form-control price" step="any" min="0"/></td>
+            <td><input v-bind:disabled="isBusy || sourceEstimate" type="number" v-model="item.discount" placeholder='0.00' class="form-control total" min="0" :max="item.price" v-on:change="itemsDiscount(item)"/></td>
+            <td><input v-bind:disabled="isBusy || sourceEstimate" type="number" v-model="item.total" placeholder='0.00' class="form-control total" readonly/></td>
           </tr>
           <tr>
-            <td colspan="8"><input type="Text" v-model="item.notes" placeholder='Enter Notes' class="form-control"  min="0"/></td>
+            <td colspan="8"><input v-bind:disabled="isBusy || sourceEstimate" type="Text" v-model="item.notes" placeholder='Enter Notes' class="form-control"  min="0"/></td>
           </tr>
         </tbody>
-      </table>
+      </table></div>
     </div>
   </div>
   
@@ -140,7 +143,7 @@
   <div class="row clearfix">
     <div class="col-md-12">
       <button class="pull-right btn btn-default" v-on:click="navigateBack"><i class="fa fa-arrow-left"></i> Back</button>
-      <button class="pull-right btn btn-primary" v-on:click="savePreview"><i class="fa fa-save"></i> Save</button>
+      <button class="pull-right btn btn-primary" v-bind:disabled="isBusy || !currencyReady || !taxReady" v-on:click="savePreview"><i class="fa fa-save"></i> Review invoice</button>
     </div>
   </div>
 </div>
@@ -150,7 +153,7 @@
     <div class="row">
         <div class="col-xs-12">
     		<div class="invoice-title">
-    			<h2>Invoice</h2><h3 class="pull-right">Invoice # {{ InvoiceToSave.invoiceNo }}</h3>
+    			<h2>Invoice <small>{{ InvoiceToSave.currencycode }}</small></h2><h3 class="pull-right">Invoice # {{ InvoiceToSave.invoiceNo }}</h3>
     		</div>
     		<hr>
     		<div class="row">
@@ -285,7 +288,7 @@
       <button class="pull-right btn btn-default" v-on:click="savePreviewCancel" :disabled="InvoiceToSave.invoiceNo != 0 ? true : false"><i class="fa fa-times"></i> Cancel</button>
       <button class="pull-right btn btn-default" v-on:click="navigateBack" v-show="InvoiceToSave.invoiceNo != 0 ? true : false"><i class="fa fa-arrow-left"></i> Back</button>
       <button class="pull-right btn btn-default" v-on:click="print" v-show="InvoiceToSave.invoiceNo != 0 ? true : false"><i class="fa fa-print"></i> Print</button>
-      <button id="send" class="pull-right btn btn-primary" v-on:click="save" :disabled="InvoiceToSave.invoiceNo != 0 ? true : false"><i class="fa fa-check"></i> Confirm To Save</button>
+      <button id="send" class="pull-right btn btn-primary" v-on:click="save" :disabled="isBusy || !currencyReady || InvoiceToSave.invoiceNo != 0"><i class="fa fa-check"></i> Confirm To Save</button>
     </div>
   </div>
 </div>

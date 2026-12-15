@@ -193,6 +193,8 @@ Each split component has a hash fallback for direct testing, but shell navigatio
 
 ### Project Billing (2.9)
 
+Customer mapping (3.1): Billing Settings requires `customerId` referencing `profile.id`, selected through `profileapp.v1 / frmprofile-list-popup`. Save resolves `customerName` from the accessible profile server-side. Normalize legacy unmapped settings to `customerId: 0` and an empty name on reads; do not guess a customer. Task Billing Estimates inherits this mapping on generation/regeneration and invoice handoff, and rejects customer overrides or an invoice popup whose customer mapping changed after opening. Customer selection belongs only to Billing Settings. Declare `profileapp.v1` as a Task Manager dependency.
+
 - `components/billing-settings` is registered at `/billing-settings`, with optional `projectId` input.
 - Project rows and the dock menu link to Billing Settings.
 - `services/taskapi/billing.php` provides the `TaskManagerBilling` trait used by `TaskManagerService`.

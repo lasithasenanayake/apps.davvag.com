@@ -1,0 +1,35 @@
+{
+    "name": "estimateapi",
+    "description": "Saved project billing estimates and invoice handoff",
+    "author": "DAVVAG",
+    "version": "1.1",
+    "resources": {
+        "files": [
+            {
+                "type": "mainScript",
+                "location": "script.js"
+            }
+        ]
+    },
+    "serviceHandler": {
+        "file": "service.php",
+        "class": "task_billing_estimates\\EstimateService",
+        "methods": {
+            "Options": {
+                "method": "POST"
+            },
+            "List": {
+                "method": "POST"
+            },
+            "Details": {
+                "method": "POST"
+            },
+            "Generate": {
+                "method": "POST"
+            },
+            "InvoiceDraft": {
+                "method": "POST"
+            }
+        }
+    }
+}

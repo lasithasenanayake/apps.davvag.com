@@ -28,6 +28,7 @@ WEBDOCK.component().register(function (exports) {
             filterChanged: loadReport,
             openSummary: openSummary,
             openProjects: openProjects,
+            openEstimates: openEstimates,
             displayDate: displayDate,
             decimalHours: decimalHours,
             projectColorStyle: projectColorStyle
@@ -170,6 +171,12 @@ WEBDOCK.component().register(function (exports) {
 
     function openSummary() {
         navigate("../task-work-log-summery" + filterQuery());
+    }
+
+    function openEstimates() {
+        var target = "#/app/task-billing-estimates/estimates" + filterQuery();
+        if (handler && handler.appNavigate) { handler.appNavigate(target); }
+        else { window.location.hash = target; }
     }
 
     function openProjects() {
