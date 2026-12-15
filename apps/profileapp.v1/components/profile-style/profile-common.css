@@ -61,9 +61,22 @@
   padding-right: 8px;
 }
 
-.profile-v1-app .pull-right,
+.profile-v1-app .pull-right {
+  float: right !important;
+}
+
 .profile-v1-app .pull-left {
-  float: none !important;
+  float: left !important;
+}
+
+/* Rows use flex in both docks, where floats cannot align grid columns. */
+.profile-v1-app .row > .pull-right[class*="col-"] {
+  margin-left: auto;
+}
+
+.profile-v1-app .profile-line-notes {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .profile-v1-app .profile-toolbar,
@@ -677,6 +690,21 @@
 
   .profile-v1-app .table {
     min-width: 0;
+  }
+
+  .profile-v1-app.profile-print .col-xs-6 {
+    flex: 0 0 50%;
+    max-width: 50%;
+    width: 50%;
+  }
+
+  .profile-v1-app.profile-print .col-xs-6.text-right {
+    text-align: right !important;
+  }
+
+  .profile-v1-app.profile-print .table-responsive,
+  .profile-v1-app.profile-print .col-md-12 {
+    overflow: visible;
   }
 }
 

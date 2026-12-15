@@ -2,7 +2,7 @@
     "name": "frmInvoice",
     "description": "Reusable invoice editor with popup draft input and saved/cancelled completion",
     "author": "Laistha Senanayake",
-    "version": "0.4",
+    "version": "0.6",
     "gitUrl": "",
     "resources": {
         "files": [
@@ -59,6 +59,10 @@
         },
         {
             "name": "tid",
+            "datatype": "int"
+        },
+        {
+            "name": "id",
             "datatype": "int"
         }
     ],

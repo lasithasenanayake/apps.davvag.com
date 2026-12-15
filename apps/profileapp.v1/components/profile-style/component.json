@@ -2,7 +2,7 @@
     "name": "profile-style",
     "description": "Profile V1 shared responsive UI styles",
     "author": "DAVVAG",
-    "version": "0.2",
+    "version": "0.3",
     "resources": {
         "css": [
             {

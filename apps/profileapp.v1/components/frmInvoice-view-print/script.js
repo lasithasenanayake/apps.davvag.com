@@ -36,7 +36,8 @@ WEBDOCK.component().register(function(exports){
                 var prtContent=document.getElementById("printcontent");
                 var WinPrint = window.open('', '', 'left=0,top=0,width=800,height=900,toolbar=0,scrollbars=0,status=0');
                 WinPrint.document.open('text/html');
-                WinPrint.document.write('<link href="//netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap.min.css" rel="stylesheet" id="bootstrap-css"><div style="margin: 30px;"> '+prtContent.innerHTML+'</div>');
+                var profileStyles = new URL("components/profileapp.v1/profile-style/file/profile-common.css?v=0.3", window.location.href).href;
+                WinPrint.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Invoice</title><link href="https://netdna.bootstrapcdn.com/bootstrap/3.1.0/css/bootstrap.min.css" rel="stylesheet"><link href="'+profileStyles+'" rel="stylesheet"></head><body><div class="profile-v1-app profile-transaction profile-print" style="margin: 30px;">'+prtContent.innerHTML+'</div></body></html>');
                 WinPrint.document.close();
                 WinPrint.focus();
                 setTimeout(function(){ WinPrint.print();WinPrint.close(); }, 3000);
@@ -173,11 +174,15 @@ WEBDOCK.component().register(function(exports){
     function initializeComponent(popupInstance){
         if (!document.getElementById("profileapp-v1-shared-style")) {
             var link = document.createElement("link"); link.id = "profileapp-v1-shared-style"; link.rel = "stylesheet";
-            link.href = "components/profileapp.v1/profile-style/file/profile-common.css?v=0.31";
+            link.href = "components/profileapp.v1/profile-style/file/profile-common.css?v=0.3";
             document.head.appendChild(link);
         }
         pInstance = exports.getShellComponent("soss-routes");
-        var routeData = popupInstance && popupInstance.data ? popupInstance.data : (exports.dataObject || (pInstance && pInstance.getInputData ? pInstance.getInputData() : {}) || {});
+        // Routed onReady receives a jQuery renderDiv, whose data() method is
+        // callable. Only an internal-call input object belongs to a popup.
+        var popupData = popupInstance && popupInstance.status === "internalcall" && popupInstance.data && typeof popupInstance.data === "object" && !Array.isArray(popupInstance.data) ? popupInstance.data : null;
+        var inputData = exports.dataObject && typeof exports.dataObject === "object" && !Array.isArray(exports.dataObject) && Object.keys(exports.dataObject).length ? exports.dataObject : null;
+        var routeData = popupData || inputData || (pInstance && pInstance.getInputData ? pInstance.getInputData() || {} : {});
         bindData.popupMode = !!(popupInstance && popupInstance.status === "internalcall") || routeData.mode === "view";
         profileHandler = exports.getComponent("profile");
         if(routeData.tid!=null){

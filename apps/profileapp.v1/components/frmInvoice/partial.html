@@ -233,8 +233,8 @@
                     <td class="text-center">{{ invoiceitem.discount }}</td>
     								<td class="text-right">{{ invoiceitem.total }}</td>
     							</tr>
-                  <tr>
-                    <td colspan="7">{{ invoiceitem.notes }}</td>
+                  <tr v-if="invoiceitem.notes">
+                    <td colspan="7" class="profile-line-notes">{{ invoiceitem.notes }}</td>
                   </tr>
                 </tbody>
                   <tbody>

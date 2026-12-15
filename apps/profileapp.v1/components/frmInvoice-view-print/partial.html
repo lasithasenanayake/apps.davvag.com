@@ -84,15 +84,20 @@
         							<td class="text-right"><strong>Totals</strong></td>
                       </tr>
     						</thead>
-    						<tbody>
+						<tbody v-for="invoiceitem in InvoiceToSave.InvoiceItems">
     							<!-- foreach ($order->lineItems as $line) or some such thing here -->
-    							<tr v-for="invoiceitem in InvoiceToSave.InvoiceItems">
+							<tr>
     								<td>{{ invoiceitem.name }}<small v-if="invoiceitem.taskType" style="display:block">{{ invoiceitem.taskType }}</small></td>
     								<td class="text-center">{{ invoiceitem.price }}</td>
 									<td class="text-center">{{ invoiceitem.uom }}</td><td class="text-center">{{ invoiceitem.qty }}</td>
 									<td class="text-center">{{ invoiceitem.discount }}</td>
     								<td class="text-right">{{ invoiceitem.total }}</td>
     							</tr>
+                                <tr v-if="invoiceitem.notes">
+                                    <td colspan="6" class="profile-line-notes">{{ invoiceitem.notes }}</td>
+                                </tr>
+                            </tbody>
+                            <tbody>
     							<tr>
     								<td class="thick-line"></td>
                     				<td class="thick-line"></td>
