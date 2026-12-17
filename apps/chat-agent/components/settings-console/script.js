@@ -4,7 +4,8 @@ WEBDOCK.component().register(function(exports) {
     var state = {
         agents: [], csrf: '', ready: false, loading: false, saving: false, checking: '', snapshot: '',
         channels: [{ key: 'messenger', title: 'Facebook Messenger', accountLabel: 'Facebook Page ID', tokenLabel: 'Page access token', description: 'Reply to people who message your Facebook Page.' }, { key: 'whatsapp', title: 'WhatsApp Business', accountLabel: 'Phone Number ID', tokenLabel: 'WhatsApp access token', description: 'Connect a number registered with the WhatsApp Cloud API.' }],
-        form: { defaultAgentCode: '', revision: 0, baseUrl: '', apiVersion: 'v26.0', workerToken: '', messenger: connection(), whatsapp: connection() },
+        form: { defaultAgentCode: '', revision: 0, baseUrl: '', useCustomUrl: false, apiVersion: 'v26.0', workerToken: '', messenger: connection(), whatsapp: connection() },
+        detectedBaseUrl: '',
         workerUrl: '', hasWorkerToken: false, checks: { messenger: '', whatsapp: '' },
         status: { message: 'Loading settings…', tone: 'muted' }
     };
@@ -13,9 +14,11 @@ WEBDOCK.component().register(function(exports) {
         computed: {
             busy: function() { return state.loading || state.saving || !!state.checking; },
             statusClass: function() { return 'is-' + state.status.tone; },
-            dirty: function() { return JSON.stringify(payload()) !== state.snapshot; }
+            dirty: function() { return JSON.stringify(payload()) !== state.snapshot; },
+            effectiveBaseUrl: function() { return effectiveBaseUrl(); },
+            workerEndpoint: function() { return effectiveBaseUrl() ? effectiveBaseUrl() + '/components/chat-agent/webhook/service/Run' : ''; }
         },
-        methods: { loadSettings: loadSettings, saveSettings: saveSettings, checkConnection: checkConnection, agentLabel: agentLabel, generateSecret: generateSecret },
+        methods: { loadSettings: loadSettings, saveSettings: saveSettings, checkConnection: checkConnection, agentLabel: agentLabel, generateSecret: generateSecret, webhookUrl: webhookUrl },
         onReady: function(data, element) { renderElement = element || renderElement; initialize(); }
     };
     exports.chatAgentSettingsOwnMount = true;
@@ -56,7 +59,10 @@ WEBDOCK.component().register(function(exports) {
         var saved = data.connections || {};
         state.csrf = data.csrf || ''; state.agents = data.agents || [];
         state.form.defaultAgentCode = data.defaultAgentCode || saved.defaultAgentCode || '';
-        state.form.revision = saved.revision || 0; state.form.baseUrl = saved.baseUrl || ''; state.form.apiVersion = saved.apiVersion || 'v26.0'; state.form.workerToken = '';
+        state.detectedBaseUrl = saved.detectedBaseUrl || detectedApplicationUrl();
+        var override = typeof saved.baseUrlOverride === 'string' ? saved.baseUrlOverride : (saved.baseUrl || '');
+        state.form.useCustomUrl = !!override;
+        state.form.revision = saved.revision || 0; state.form.baseUrl = override || state.detectedBaseUrl; state.form.apiVersion = saved.apiVersion || 'v26.0'; state.form.workerToken = '';
         state.hasWorkerToken = !!saved.hasWorkerToken; state.workerUrl = saved.workerUrl || '';
         state.channels.forEach(function(channel) {
             var stored = saved[channel.key] || {}, clean = connection();
@@ -66,18 +72,26 @@ WEBDOCK.component().register(function(exports) {
         state.ready = !!state.csrf; state.snapshot = JSON.stringify(payload());
     }
     function payload() {
-        var body = { csrf: state.csrf, defaultAgentCode: state.form.defaultAgentCode, revision: state.form.revision, baseUrl: state.form.baseUrl, apiVersion: state.form.apiVersion, workerToken: state.form.workerToken };
+        var body = { csrf: state.csrf, defaultAgentCode: state.form.defaultAgentCode, revision: state.form.revision, baseUrl: state.form.useCustomUrl ? state.form.baseUrl : '', applicationUrl: state.detectedBaseUrl || detectedApplicationUrl(), apiVersion: state.form.apiVersion, workerToken: state.form.workerToken };
         state.channels.forEach(function(channel) {
             var c = state.form[channel.key];
             body[channel.key] = { enabled: c.enabled, accountId: c.accountId, agentCode: c.agentCode, accessToken: c.accessToken, appSecret: c.appSecret, verifyToken: c.verifyToken, clearCredentials: c.clearCredentials };
         });
         return body;
     }
+    function detectedApplicationUrl() {
+        try {
+            var service = new URL('components/chat-agent/api/service/Settings', document.baseURI);
+            return service.origin + service.pathname.slice(0, service.pathname.lastIndexOf('/components/chat-agent/'));
+        } catch (error) { return ''; }
+    }
+    function effectiveBaseUrl() { return (state.form.useCustomUrl ? state.form.baseUrl : state.detectedBaseUrl).replace(/\/+$/, ''); }
+    function webhookUrl(channel) { return effectiveBaseUrl() ? effectiveBaseUrl() + '/components/chat-agent/webhook/service/' + (channel === 'messenger' ? 'Messenger' : 'Whatsapp') : ''; }
     function loadSettings() {
         if (state.loading || state.saving || state.checking) { return; }
         if (state.ready && JSON.stringify(payload()) !== state.snapshot && !window.confirm('Discard unsaved settings and reload?')) { return; }
         state.loading = true; state.ready = false; setStatus('Loading settings…', 'muted');
-        call('Settings', {}).then(function(response) {
+        call('Settings', { applicationUrl: detectedApplicationUrl() }).then(function(response) {
             state.loading = false;
             try { var data = result(response); apply(data); setStatus(data.agentLoadMessage || 'Choose the AI agent and configure each channel below.', data.agentLoadMessage ? 'error' : 'success'); }
             catch (error) { setStatus(error.message, 'error'); }
@@ -86,6 +100,7 @@ WEBDOCK.component().register(function(exports) {
     function saveSettings() {
         if (!state.ready || state.loading || state.saving || state.checking) { return; }
         if (!state.form.defaultAgentCode) { setStatus('Select a saved default AI agent.', 'error'); return; }
+        if (state.form.useCustomUrl && !state.form.baseUrl) { setStatus('Enter the custom public address or turn off the override.', 'error'); return; }
         state.saving = true; setStatus('Saving settings…', 'muted');
         call('SaveSettings', payload()).then(function(response) {
             state.saving = false;

@@ -5,7 +5,7 @@ Open **Chat Agent → Chat connections** (`#/app/chat-agent/settings`) as an **a
 ## Connect a channel
 
 1. Create and save the responding agents in **AI Agent Creator**. Select the default website agent and the agent for each messaging channel separately.
-2. Enter the public HTTPS application base URL, including its subfolder if applicable. The page shows exact callback and worker URLs after saving.
+2. The app automatically detects its hosted address, including the installation subfolder, and generates the callback and worker URLs. You do not need to type the website URL. **Use a custom public address** is an optional override for a different external address; existing saved addresses remain as overrides until you turn that option off.
 3. For Messenger, enter the **Facebook Page ID**, a Page access token with the required messaging access, the owning Meta app secret, and a webhook verify token of at least 16 characters.
 4. For WhatsApp, enter the **Phone Number ID** from WhatsApp Cloud API (not the visible phone number or WABA ID), its access token, the owning Meta app secret and a verify token.
 5. Save, then choose **Check saved credentials**. This reads account information from Meta; it does not send a message or prove webhook subscriptions are complete.
@@ -14,17 +14,17 @@ Open **Chat Agent → Chat connections** (`#/app/chat-agent/settings`) as an **a
 
 Blank credential fields preserve saved secrets. **Disconnect and remove saved credentials on save** disables a channel and clears its token, app secret and verification token. Saved secrets are never returned to the browser. Generated verification/worker tokens are visible before saving so they can be copied to Meta/the scheduler.
 
-The initial Graph API default is `v26.0`; keep it aligned with a version supported by your Meta app. Saving configuration does not automatically create Meta apps, register business numbers, grant permissions or install a scheduler.
+The initial Graph API default is `v26.0`; keep it aligned with a version supported by your Meta app. The app registers its DAVVAG router permissions automatically. Meta app creation, business/number registration, Meta permissions and the reply scheduler still need configuration.
 
-## One-time router permissions
+The detected address uses the browser-visible application URL, so HTTPS proxy hosting and installation subfolders are included automatically. Local HTTP addresses are shown for development; open the hosted HTTPS site before enabling live channel replies. A changed domain also needs its new callback registered in Meta.
 
-From the framework root, run the repeatable permissions installer for the intended tenant:
+## Automatic router permissions
 
-```powershell
-& 'C:\xampp\php\php.exe' 'C:\xampp\htdocs\apps.davvag.com\apps\chat-agent\bin\install-permissions.php' localhost 'C:\xampp\htdocs\davvag-core'
-```
+After uploading the app to a hosted tenant, sign in as **sysadmin** and open **Chat Agent → Chat connections** once. The app automatically creates any missing router permissions in that tenant's authentication domain. **No PHP command or separate installation step is required.**
 
-It grants only `webhook/Messenger`, `webhook/Whatsapp` and `webhook/Run` to `anonymous`, plus the settings/check endpoints to `admin` and `sysadmin`. Incoming POSTs still require the Meta HMAC signature; worker calls require their dedicated secret. Existing chat/inbox/component permissions remain managed through App Manager. If a callback is denied by the router, verify these exact service operation grants.
+Use sysadmin for the first visit on a new host: the framework already allows sysadmin to reach installed app services before explicit operation records exist. Admin accounts with existing settings access can also trigger setup. After registration, both admin and sysadmin can use Chat connections.
+
+Every settings load and authorized save checks for missing records, so repeat visits create no duplicates and restore missing entries. Existing permissions are preserved. Setup grants only `webhook/Messenger`, `webhook/Whatsapp` and `webhook/Run` to `anonymous`, plus the settings/check endpoints to `admin` and `sysadmin`. Incoming POSTs still require the Meta HMAC signature; worker calls require their dedicated secret. Existing chat/inbox/component permissions remain managed through App Manager. If database permissions prevent automatic setup, the page displays a setup error; correct the database access and refresh to retry.
 
 ## Automatic replies
 
@@ -50,7 +50,7 @@ Back up the private directory and its key together. A missing key fails closed; 
 
 Monitor the inbox's waiting/review items and the encrypted spool's `status`, `phase` and sanitized `lastError` values through trusted server tooling. Terminal queue records are retained for deduplication and require a deployment-specific retention policy; retain tombstones longer than the provider's retry period. This file queue is intended for a single shared filesystem per tenant. Multiple web nodes need shared storage/locking or a database-backed replacement.
 
-PHP needs cURL, OpenSSL and mbstring. No schema migration is needed; this integration uses the existing `chat_agent_session` and `chat_agent_message` schemas. New endpoints need the router permissions above.
+PHP needs cURL, OpenSSL and mbstring. No schema migration is needed; this integration uses the existing `chat_agent_session` and `chat_agent_message` schemas. Router permissions are registered automatically as described above.
 
 ## Checks
 

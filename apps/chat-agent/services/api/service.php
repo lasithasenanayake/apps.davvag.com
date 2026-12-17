@@ -411,6 +411,7 @@ class ApiService {
         if (!$this->requireAdministrator($res)) {
             return null;
         }
+        if (!$this->ensureChannelPermissions($res)) { return null; }
 
         $creator = $this->savedAgentsForSettings();
         $out = $this->ok();
@@ -418,7 +419,7 @@ class ApiService {
         $out->defaultAgentCode = $this->configuredAgentCode();
         $out->agents = $creator->agents;
         $out->csrf = $this->settingsCsrf();
-        try { $out->connections = $this->channels()->safeSettings(); }
+        try { $out->connections = $this->channels()->safeSettings($this->body($req)->applicationUrl ?? null); }
         catch (\Throwable $error) { $res->SetError('Unable to read private channel settings. Check storage and key backups.'); return null; }
         if (!$creator->success) {
             $out->agentLoadMessage = $creator->message;
@@ -433,6 +434,7 @@ class ApiService {
 
         $body = $this->body($req);
         if (!$this->requireSettingsCsrf($body, $res)) { return null; }
+        if (!$this->ensureChannelPermissions($res)) { return null; }
         $agentCode = $this->normalizeCode($this->stringValue($body, "defaultAgentCode", ""));
         if ($agentCode === "") {
             $agentCode = $this->normalizeCode($this->stringValue($body, "agentCode", ""));

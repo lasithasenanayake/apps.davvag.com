@@ -11,7 +11,7 @@
     "name": "api",
     "description": "Chat Agent service handlers",
     "author": "DAVVAG",
-    "version": "0.7",
+    "version": "0.9",
     "resources": {
         "files": [
             {

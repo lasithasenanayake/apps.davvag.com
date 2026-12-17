@@ -1,9 +1,19 @@
 <?php
 namespace chat_agent;
 require_once dirname(__DIR__, 2) . '/lib/MetaChannels.php';
+require_once dirname(__DIR__, 2) . '/lib/Permissions.php';
 
 trait ChannelIntegration {
     protected function channels() { return new MetaChannels(); }
+
+    private function ensureChannelPermissions($res) {
+        try { Permissions::ensure(); return true; }
+        catch (\Throwable $error) {
+            http_response_code(503);
+            $res->SetError('Unable to set up chat access automatically. Check the tenant database permissions, then refresh Chat connections.');
+            return false;
+        }
+    }
 
     private function requireAdministrator($res) {
         // Do not trust the browser's authData cookie for credential administration.

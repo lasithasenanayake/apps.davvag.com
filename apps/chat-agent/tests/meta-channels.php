@@ -7,16 +7,23 @@ mkdir($fixture, 0700, true);
 session_save_path($fixture);
 set_error_handler(function ($severity, $message, $file, $line) { if (error_reporting() & $severity) { throw new ErrorException($message, 0, $severity, $file, $line); } return false; });
 define('TENANT_RESOURCE_LOCATION', $fixture);
+define('AUTH_DOMAIN', 'chat-test-auth.example');
 define('PLUGIN_PATH_LOCAL', $framework . '/davvag-core/localhost/plugins');
 
 class Auth {
     public static $user;
     public static function Autendicate() { return self::$user; }
 }
+class CacheData {
+    public static $cleared = array();
+    public static function clearObjects($name) { self::$cleared[] = $name; }
+}
 class SOSSData {
     public static $tables = array();
     public static $failOutbound = false;
+    public static $failPermissions = false;
     public static function Query($table, $query = '', $version = null, $sorting = 'asc', $limit = 500, $offset = 0, $tenant = null, $view = false) {
+        if ($table === 'usergroup_permission' && self::$failPermissions) { return (object)array('success' => false); }
         $rows = array_values(self::$tables[$table] ?? array());
         foreach (explode(',', (string)$query) as $condition) {
             if ($condition === '') { continue; }
@@ -28,7 +35,7 @@ class SOSSData {
     }
     public static function Insert($table, $row) {
         if (self::$failOutbound && $table === 'chat_agent_message' && $row->direction === 'outbound') { return (object)array('success' => false); }
-        $copy = clone $row; $copy->id = count(self::$tables[$table] ?? array()) + 1;
+        $copy = clone $row; $copy->id = !empty(self::$tables[$table]) ? max(array_keys(self::$tables[$table])) + 1 : 1;
         self::$tables[$table][$copy->id] = $copy;
         return (object)array('success' => true, 'result' => (object)array('generatedId' => $copy->id));
     }
@@ -71,6 +78,33 @@ function accept($store, $channel, $body) {
 }
 $checks = 0; $requests = array();
 try {
+    $serverBefore = $_SERVER;
+    try {
+        $_SERVER = array('HTTP_HOST' => 'shop.example.test', 'HTTPS' => 'on', 'SCRIPT_NAME' => '/components/index.php');
+        expect(\chat_agent\MetaChannels::detectBaseUrl() === 'https://shop.example.test', 'root-domain HTTPS address detected');
+        $_SERVER['SCRIPT_NAME'] = '/sales/portal/components/index.php';
+        expect(\chat_agent\MetaChannels::detectBaseUrl() === 'https://shop.example.test/sales/portal', 'nested application subfolder detected');
+        $_SERVER['HTTPS'] = 'off'; $_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+        expect(\chat_agent\MetaChannels::detectBaseUrl() === 'http://shop.example.test/sales/portal', 'untrusted forwarded headers do not select callback origin');
+        expect(\chat_agent\MetaChannels::detectBaseUrl('https://public.example.test/customer-area') === 'https://public.example.test/customer-area', 'authenticated browser address supports HTTPS proxy and public path prefix');
+        $_SERVER['HTTP_HOST'] = 'shop.example.test@evil.example.test';
+        expect(\chat_agent\MetaChannels::detectBaseUrl() === '', 'malformed host rejected');
+        rejected(function () { \chat_agent\MetaChannels::detectBaseUrl('https://example.test/?secret=bad'); }, 'detected address rejects query strings');
+        rejected(function () { \chat_agent\MetaChannels::detectBaseUrl('https://user:password@example.test'); }, 'detected address rejects userinfo');
+        $urlStore = new \chat_agent\MetaChannels($fixture . '/url-private');
+        $urlSaved = $urlStore->save(array('revision' => 0, 'defaultAgentCode' => 'web-agent', 'baseUrl' => '', 'applicationUrl' => 'https://hosted.example.test/app'), array('web-agent'));
+        expect($urlSaved['baseUrl'] === 'https://hosted.example.test/app' && $urlSaved['baseUrlOverride'] === '', 'automatic address does not require manual URL input');
+        expect($urlStore->settings()['baseUrl'] === '', 'automatic mode does not pin the current hostname in storage');
+        expect($urlSaved['messenger']['webhookUrl'] === 'https://hosted.example.test/app/components/chat-agent/webhook/service/Messenger', 'automatic callback includes deployment folder');
+        expect($urlStore->safeSettings('https://moved.example.test/new-folder')['workerUrl'] === 'https://moved.example.test/new-folder/components/chat-agent/webhook/service/Run', 'automatic URLs follow hosting changes');
+        $urlSaved = $urlStore->save(array('revision' => 1, 'baseUrl' => 'https://custom.example.test/service', 'applicationUrl' => 'https://hosted.example.test/app'), array('web-agent'));
+        expect($urlSaved['baseUrl'] === 'https://custom.example.test/service', 'explicit public address override preserved');
+        $urlSaved = $urlStore->save(array('revision' => 2, 'baseUrl' => '', 'applicationUrl' => 'https://hosted.example.test/app'), array('web-agent'));
+        expect($urlSaved['baseUrl'] === 'https://hosted.example.test/app', 'clearing override restores automatic address');
+        $urlSaved = $urlStore->save(array('revision' => 3, 'applicationUrl' => 'http://localhost:8080/davvag-core'), array('web-agent'));
+        expect($urlSaved['baseUrl'] === 'http://localhost:8080/davvag-core', 'paused local configuration can be saved without a public URL');
+        rejected(function () use ($urlStore) { $urlStore->save(array('revision' => 4, 'applicationUrl' => 'http://localhost:8080/davvag-core', 'messenger' => array('enabled' => true)), array('web-agent')); }, 'enabling live replies still requires HTTPS');
+    } finally { $_SERVER = $serverBefore; }
     $store = new \chat_agent\MetaChannels($fixture . '/private', function ($method, $url, $token, $payload) use (&$requests) {
         $requests[] = compact('method', 'url', 'token', 'payload');
         if ($method === 'GET') { return array('id' => strpos($url, '/100?') !== false ? '100' : '300', 'name' => 'Test account'); }
@@ -165,9 +199,32 @@ try {
     Auth::$user = null; $_COOKIE['authData'] = json_encode(array('group' => 'sysadmin'));
     $res = new \chat_agent\ChannelResponse(); $api->postSettings(new TestRequest((object)array()), $res);
     expect($res->error === 'Administrator access is required.', 'forged authData cookie cannot grant admin');
+    expect(empty(SOSSData::$tables['usergroup_permission']), 'non-admin requests never install permissions');
+    rejected(function () { \chat_agent\Permissions::ensure(); }, 'permission installer rejects unauthenticated calls');
     Auth::$user = (object)array('group' => 'admin');
     $res = new \chat_agent\ChannelResponse(); $settings = $api->postSettings(new TestRequest((object)array()), $res);
     expect($settings->success && count($settings->agents) === 3 && strlen($settings->csrf) === 64, 'admin loads saved agents and CSRF token');
+    expect(count(SOSSData::$tables['usergroup_permission']) === 9, 'opening settings automatically registers all nine route grants');
+    $permissions = array_values(SOSSData::$tables['usergroup_permission']);
+    expect(count(array_filter($permissions, function ($p) { return $p->domain === AUTH_DOMAIN && $p->appCode === 'chat-agent' && $p->type === 'service'; })) === 9, 'automatic grants stay in the intended app and authentication domain');
+    $anonymous = array_values(array_filter($permissions, function ($p) { return $p->groupid === 'anonymous'; }));
+    $anonymousOperations = array_map(function ($p) { return $p->code . '/' . $p->operation; }, $anonymous); sort($anonymousOperations);
+    expect($anonymousOperations === array('webhook/Messenger', 'webhook/Run', 'webhook/Whatsapp'), 'anonymous receives only signed intake and token-protected worker grants');
+    expect(CacheData::$cleared === array('sys_access'), 'new grants invalidate the access cache');
+    $firstPermission = reset(SOSSData::$tables['usergroup_permission']);
+    $firstPermission->description = 'Preserve this existing note';
+    $res = new \chat_agent\ChannelResponse(); $api->postSettings(new TestRequest((object)array()), $res);
+    expect(count(SOSSData::$tables['usergroup_permission']) === 9 && count(CacheData::$cleared) === 1, 'repeat settings visits do not duplicate grants or clear unchanged cache');
+    expect(SOSSData::$tables['usergroup_permission'][$firstPermission->id]->description === 'Preserve this existing note', 'existing permission data preserved');
+    unset(SOSSData::$tables['usergroup_permission'][$anonymous[1]->id]);
+    $res = new \chat_agent\ChannelResponse(); $api->postSettings(new TestRequest((object)array()), $res);
+    expect(count(SOSSData::$tables['usergroup_permission']) === 9 && count(CacheData::$cleared) === 2, 'missing grant repaired on next settings visit');
+    SOSSData::$failPermissions = true;
+    $res = new \chat_agent\ChannelResponse(); $unavailable = $api->postSettings(new TestRequest((object)array()), $res);
+    expect($unavailable === null && strpos($res->error, 'Unable to set up chat access automatically.') === 0, 'database setup failure gives an actionable settings error');
+    SOSSData::$failPermissions = false;
+    $res = new \chat_agent\ChannelResponse(); $retried = $api->postSettings(new TestRequest((object)array()), $res);
+    expect($retried && $retried->success, 'refresh retries automatic setup after database recovery');
     expect(strpos(json_encode($settings), 'fictional-access-token') === false, 'settings endpoint never exposes credentials');
     $res = new \chat_agent\ChannelResponse(); $api->postSaveSettings(new TestRequest((object)array('defaultAgentCode' => 'web-agent')), $res);
     expect($res->error === 'Refresh settings before trying again.', 'settings mutation requires CSRF');

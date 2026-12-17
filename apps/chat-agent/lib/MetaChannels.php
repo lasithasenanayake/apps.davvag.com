@@ -77,8 +77,33 @@ class MetaChannels {
         return $s;
     }
 
-    public function safeSettings() {
+    /** Browser-derived addresses are passed only by the authenticated settings handlers. */
+    public static function detectBaseUrl($applicationUrl = null) {
+        if ($applicationUrl !== null && $applicationUrl !== '') {
+            $applicationUrl = self::text($applicationUrl, 300);
+            $parts = parse_url($applicationUrl);
+            if (!filter_var($applicationUrl, FILTER_VALIDATE_URL) || !in_array($parts['scheme'] ?? '', array('https', 'http'), true) || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])) {
+                throw new \InvalidArgumentException('Unable to detect the application address. Refresh the page or use a custom public address.');
+            }
+            return rtrim($applicationUrl, '/');
+        }
+        $host = $_SERVER['HTTP_HOST'] ?? '';
+        if (!is_string($host) || !preg_match('/^(?:[A-Za-z0-9.-]+|\[[A-Fa-f0-9:]+\])(?::[0-9]{1,5})?$/D', $host)) { return ''; }
+        $secure = !empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off';
+        // Do not trust arbitrary forwarded headers. The settings UI supplies the browser's
+        // actual public address when HTTPS terminates at a reverse proxy.
+        $script = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+        $path = preg_match('#^(.*)/components/index\.php$#D', $script, $match) ? $match[1] : '';
+        if (preg_match('/[\x00-\x20?#]/', $path)) { return ''; }
+        $url = ($secure ? 'https://' : 'http://') . $host . rtrim($path, '/');
+        return filter_var($url, FILTER_VALIDATE_URL) ? $url : '';
+    }
+
+    public function safeSettings($applicationUrl = null) {
         $s = $this->settings(); $s['hasWorkerToken'] = $s['workerToken'] !== ''; unset($s['workerToken']);
+        $s['baseUrlOverride'] = $s['baseUrl'];
+        $s['detectedBaseUrl'] = self::detectBaseUrl($applicationUrl);
+        $s['baseUrl'] = $s['baseUrlOverride'] ?: $s['detectedBaseUrl'];
         foreach (array('messenger', 'whatsapp') as $name) {
             foreach (array('accessToken', 'appSecret', 'verifyToken') as $key) { $s[$name]['has' . ucfirst($key)] = $s[$name][$key] !== ''; unset($s[$name][$key]); }
             $s[$name]['webhookUrl'] = $s['baseUrl'] ? $s['baseUrl'] . '/components/chat-agent/webhook/service/' . ucfirst($name) : '';
@@ -98,6 +123,8 @@ class MetaChannels {
             if (!preg_match('/^v[0-9]{2,3}\.0$/D', $s['apiVersion'])) { throw new \InvalidArgumentException('Enter a Graph API version such as v26.0.'); }
             $s['baseUrl'] = rtrim($s['baseUrl'], '/'); $url = parse_url($s['baseUrl']);
             if ($s['baseUrl'] !== '' && (!filter_var($s['baseUrl'], FILTER_VALIDATE_URL) || ($url['scheme'] ?? '') !== 'https' || isset($url['user']) || isset($url['pass']) || isset($url['query']) || isset($url['fragment']))) { throw new \InvalidArgumentException('Enter the public HTTPS application base URL, without a query or fragment.'); }
+            $applicationUrl = $input['applicationUrl'] ?? null;
+            $effectiveBaseUrl = $s['baseUrl'] ?: self::detectBaseUrl($applicationUrl);
             foreach (array('messenger', 'whatsapp') as $name) {
                 $patch = $input[$name] ?? array();
                 if (!is_array($patch)) { throw new \InvalidArgumentException('Invalid channel settings.'); }
@@ -116,12 +143,13 @@ class MetaChannels {
                 }
                 if ($c['accountId'] !== '' && !preg_match('/^[0-9]{1,40}$/D', $c['accountId'])) { throw new \InvalidArgumentException('Page and Phone Number IDs must contain digits only.'); }
                 if ($c['agentCode'] !== '' && !in_array($c['agentCode'], $agentCodes, true)) { throw new \InvalidArgumentException('Select a saved AI agent for ' . $name . '.'); }
-                if ($c['enabled'] && (!$s['baseUrl'] || !$c['accountId'] || !$c['agentCode'] || !$c['accessToken'] || strlen($c['appSecret']) < 16 || strlen($c['verifyToken']) < 16)) { throw new \InvalidArgumentException('Complete the account ID, saved AI agent, access token, app secret and verify token (at least 16 characters) before enabling ' . $name . '.'); }
+                if ($c['enabled'] && (!$effectiveBaseUrl || parse_url($effectiveBaseUrl, PHP_URL_SCHEME) !== 'https')) { throw new \InvalidArgumentException('Open Chat connections on your public HTTPS website before enabling replies, or set a custom public HTTPS address.'); }
+                if ($c['enabled'] && (!$c['accountId'] || !$c['agentCode'] || !$c['accessToken'] || strlen($c['appSecret']) < 16 || strlen($c['verifyToken']) < 16)) { throw new \InvalidArgumentException('Complete the account ID, saved AI agent, access token, app secret and verify token (at least 16 characters) before enabling ' . $name . '.'); }
                 $s[$name] = $c;
             }
             if ($s['workerToken'] !== '' && strlen($s['workerToken']) < 32) { throw new \InvalidArgumentException('Worker secret must contain at least 32 characters.'); }
             $s['revision']++; $s['updatedAt'] = gmdate('c'); $this->write('settings', $s);
-            return $this->safeSettings();
+            return $this->safeSettings($applicationUrl);
         });
     }
 

@@ -2,7 +2,7 @@
     "name": "settings-console",
     "description": "Administrator settings for website chat, Messenger and WhatsApp AI responders",
     "author": "DAVVAG",
-    "version": "0.2",
+    "version": "0.3",
     "resources": {
         "files": [
             {

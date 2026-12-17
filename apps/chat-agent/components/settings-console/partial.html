@@ -15,7 +15,7 @@
                 <section class="chat-agent__settings-card">
                     <h2>Connection setup</h2>
                     <div class="chat-agent__settings-grid">
-                        <label class="chat-agent__setting-label">Public application URL<input type="url" v-model="form.baseUrl" placeholder="https://your-domain.com" maxlength="300"><small>Include the application subfolder if used. Meta needs a publicly reachable HTTPS address.</small></label>
+                        <div><label class="chat-agent__setting-label">Application address<input type="text" readonly v-bind:value="detectedBaseUrl"><small>Detected automatically from this app, including its installation folder.</small></label><label class="chat-agent__setting-checkbox"><input type="checkbox" v-model="form.useCustomUrl">Use a custom public address</label><label v-if="form.useCustomUrl" class="chat-agent__setting-label">Custom public address<input type="url" v-model="form.baseUrl" placeholder="https://your-domain.com" maxlength="300"><small>Use this only if your public callback address differs from the detected address.</small></label></div>
                         <label class="chat-agent__setting-label">Graph API version<input type="text" v-model="form.apiVersion" placeholder="v26.0" maxlength="10"><small>Use a supported version enabled for your Meta app.</small></label>
                     </div>
                 </section>
@@ -30,7 +30,7 @@
                         <label class="chat-agent__setting-label">Meta app secret<input type="password" autocomplete="new-password" v-model="form[channel.key].appSecret" maxlength="256" v-bind:placeholder="form[channel.key].hasAppSecret ? 'Saved — leave blank to keep' : 'App secret for webhook signature verification'" v-bind:disabled="form[channel.key].clearCredentials"></label>
                         <label class="chat-agent__setting-label">Webhook verify token<input type="text" autocomplete="off" v-model="form[channel.key].verifyToken" maxlength="256" v-bind:placeholder="form[channel.key].hasVerifyToken ? 'Saved — leave blank to keep' : 'Choose a secret of at least 16 characters'" v-bind:disabled="form[channel.key].clearCredentials"><small>Enter this same token in Meta. Saved tokens are never displayed again.</small></label>
                         <button type="button" class="chat-agent__ghost-button" v-on:click="generateSecret(channel.key, 'verifyToken')" v-bind:disabled="form[channel.key].clearCredentials">Generate verify token</button>
-                        <label class="chat-agent__setting-label">Webhook callback URL<input type="text" readonly v-bind:value="form[channel.key].webhookUrl" placeholder="Save the public application URL first" v-on:focus="$event.target.select()"></label>
+                        <label class="chat-agent__setting-label">Webhook callback URL<input type="text" readonly v-bind:value="webhookUrl(channel.key)" placeholder="Open this app on your hosted website" v-on:focus="$event.target.select()"></label>
                         <p v-if="channel.key === 'messenger'">In Meta, configure the Messenger callback, subscribe to messages, and connect this app to your Page.</p>
                         <p v-if="channel.key === 'whatsapp'">In Meta, configure the WhatsApp callback and subscribe your Business Account to messages.</p>
                         <label class="chat-agent__setting-checkbox"><input type="checkbox" v-model="form[channel.key].clearCredentials">Disconnect and remove saved credentials on save</label>
@@ -40,7 +40,7 @@
                 </div>
                 <section class="chat-agent__settings-card">
                     <h2>Automatic reply worker</h2><p>Incoming messages are queued immediately. Schedule a POST to this URL every minute so the selected AI agents can reply.</p>
-                    <label class="chat-agent__setting-label">Worker URL<input type="text" readonly v-bind:value="workerUrl" placeholder="Save the public application URL first" v-on:focus="$event.target.select()"></label>
+                    <label class="chat-agent__setting-label">Worker URL<input type="text" readonly v-bind:value="workerEndpoint" placeholder="Open this app on your hosted website" v-on:focus="$event.target.select()"></label>
                     <label class="chat-agent__setting-label">Worker secret<input type="text" autocomplete="off" v-model="form.workerToken" maxlength="256" v-bind:placeholder="hasWorkerToken ? 'Saved — leave blank to keep' : 'Choose a secret of at least 32 characters'"><small>Set the scheduler's X-Chat-Agent-Worker-Token header to this secret. Copy it before saving.</small></label>
                     <button type="button" class="chat-agent__ghost-button" v-on:click="generateSecret('worker', 'workerToken')">Generate worker secret</button>
                     <p>Text messages receive AI replies. Other message types and failed AI replies appear in the Human Agent inbox for review. Assigning a conversation to a staff member pauses AI replies. Replies use the current 24-hour conversation window.</p>

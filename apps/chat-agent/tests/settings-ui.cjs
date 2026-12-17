@@ -9,7 +9,7 @@ const js = fs.readFileSync(path.join(app, 'components/settings-console/script.js
 const vue = fs.readFileSync(path.join(framework, 'davvag-core/localhost/apps/dock/shell/soss-routes-vue/vue.min.js'), 'utf8');
 
 async function main() {
-    const dom = new JSDOM('<main id="settings">' + html + '</main>', { url: 'https://example.test/', runScripts: 'outside-only' });
+    const dom = new JSDOM('<main id="settings">' + html + '</main>', { url: 'https://example.test/business/admin.php#/app/chat-agent/settings', runScripts: 'outside-only' });
     const w = dom.window, requests = [], errors = [];
     w.console.error = (...args) => errors.push(args.join(' '));
     w.eval(vue);
@@ -31,12 +31,13 @@ async function main() {
     const response = (revision = 0) => ({ success: true, result: {
         success: true, csrf: 'test-csrf', defaultAgentCode: 'web-agent',
         agents: [{ agentCode: 'web-agent', name: 'Website agent' }, { agentCode: 'sales-agent', name: '<Sales agent>' }],
-        connections: { revision, baseUrl: 'https://example.test', apiVersion: 'v26.0', hasWorkerToken: true, workerUrl: 'https://example.test/components/chat-agent/webhook/service/Run',
+        connections: { revision, baseUrl: 'https://example.test/business', baseUrlOverride: '', detectedBaseUrl: 'https://example.test/business', apiVersion: 'v26.0', hasWorkerToken: true, workerUrl: 'https://example.test/business/components/chat-agent/webhook/service/Run',
             messenger: { enabled: true, accountId: '100', agentCode: 'sales-agent', hasAccessToken: true, hasAppSecret: true, hasVerifyToken: true, webhookUrl: 'https://example.test/components/chat-agent/webhook/service/Messenger' },
             whatsapp: { enabled: false, accountId: '', agentCode: '', hasAccessToken: false, hasAppSecret: false, hasVerifyToken: false, webhookUrl: 'https://example.test/components/chat-agent/webhook/service/Whatsapp' } }
     } });
     await tick();
     assert.equal(requests.length, 1);
+    assert.equal(requests[0].body.applicationUrl, 'https://example.test/business', 'browser detects hosted subfolder without admin URL input');
     assert.equal(w.document.querySelector('fieldset').disabled, true, 'form disabled while settings load');
     requests.shift().resolve(response());
     await tick();
@@ -48,6 +49,17 @@ async function main() {
     assert.equal(state.form.messenger.accessToken, '', 'saved credentials not populated');
     assert.equal(w.document.querySelector('sales'), null, 'agent labels are escaped');
     assert.equal(component.vue.computed.dirty(), false);
+    assert.equal(state.form.useCustomUrl, false, 'automatic address is the default');
+    assert.equal(w.document.querySelectorAll('input[type="url"]').length, 0, 'manual address input hidden by default');
+    assert.equal(component.vue.methods.webhookUrl('messenger'), 'https://example.test/business/components/chat-agent/webhook/service/Messenger');
+    assert.equal(component.vue.computed.workerEndpoint(), 'https://example.test/business/components/chat-agent/webhook/service/Run');
+    state.form.useCustomUrl = true; state.form.baseUrl = 'https://custom.example.test/portal';
+    await tick();
+    assert.equal(w.document.querySelectorAll('input[type="url"]').length, 1, 'custom address is optional');
+    assert.equal(component.vue.methods.webhookUrl('whatsapp'), 'https://custom.example.test/portal/components/chat-agent/webhook/service/Whatsapp', 'callback preview updates for override');
+    state.form.useCustomUrl = false;
+    await tick();
+    assert.equal(component.vue.computed.dirty(), false, 'switching back to automatic restores unchanged settings');
     component.vue.methods.generateSecret('whatsapp', 'verifyToken');
     assert.equal(state.form.whatsapp.verifyToken.length, 64, 'secure token generation');
     component.vue.methods.checkConnection('messenger');
@@ -61,6 +73,8 @@ async function main() {
     assert.equal(save.method, 'SaveSettings');
     assert.equal(save.body.csrf, 'test-csrf');
     assert.equal(save.body.revision, 0);
+    assert.equal(save.body.baseUrl, '', 'automatic save does not pin the hosting URL');
+    assert.equal(save.body.applicationUrl, 'https://example.test/business');
     assert.equal(save.body.whatsapp.agentCode, 'sales-agent');
     assert.equal(save.body.messenger.accessToken, '', 'blank saved secret retained in save request');
     assert.equal(save.body.whatsapp.accessToken, 'new-fictional-token');
@@ -80,6 +94,15 @@ async function main() {
     check.resolve({ success: true, result: { success: true, name: 'Demo Page', message: 'Credentials accepted.' } });
     await tick();
     assert.match(w.document.body.textContent, /Demo Page: Credentials accepted/);
+    component.vue.methods.loadSettings();
+    const legacy = response(1);
+    delete legacy.result.connections.baseUrlOverride;
+    legacy.result.connections.baseUrl = 'https://legacy.example.test/app';
+    requests.shift().resolve(legacy);
+    await tick();
+    assert.equal(state.form.useCustomUrl, true, 'previously configured public address kept as an explicit override');
+    assert.equal(state.form.baseUrl, 'https://legacy.example.test/app');
+    state.form.useCustomUrl = false;
     state.form.messenger.clearCredentials = true;
     component.vue.methods.saveSettings();
     assert.equal(requests[0].body.messenger.clearCredentials, true, 'explicit disconnect reaches server');
@@ -95,6 +118,6 @@ async function main() {
     assert.match(w.document.body.textContent, /Administrator access is required/);
     assert.deepEqual(errors, [], 'Vue compiles and renders without errors');
     dom.window.close();
-    console.log('PASS: Vue settings rendering, channel agents, save/CSRF, secret handling, checks, disconnect and access errors.');
+    console.log('PASS: Vue settings, automatic hosted/subfolder URLs, optional override, agents, save/CSRF, secret handling and access errors.');
 }
 main().catch(error => { console.error(error); process.exitCode = 1; });
