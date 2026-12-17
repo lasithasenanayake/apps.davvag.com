@@ -8,6 +8,7 @@ WEBDOCK.component().register(function(exports) {
     var vueInstance = null;
 
     var state = {
+        csrf: "",
         sessions: [],
         selected: null,
         messages: [],
@@ -206,6 +207,7 @@ WEBDOCK.component().register(function(exports) {
                     return;
                 }
                 state.sessions = result.sessions || [];
+                state.csrf = result.csrf || "";
                 renderSessions();
                 if (state.selected) {
                     refreshSelectedFromList();
@@ -264,6 +266,7 @@ WEBDOCK.component().register(function(exports) {
         state.busy = true;
         renderFallbackControls();
         callApi("HumanReply", {
+            csrf: state.csrf,
             sessionKey: state.selected.sessionKey,
             message: message
         })

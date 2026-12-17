@@ -9,6 +9,27 @@
     box-sizing: border-box;
 }
 
+.chat-agent .chat-agent__settings-workspace { max-width: 1120px; grid-template-rows: auto; align-content: start; }
+.chat-agent__settings-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 18px; }
+.chat-agent__settings-card { min-width: 0; padding: 22px; border: 1px solid #d9e2ec; border-radius: 10px; background: #fff; display: grid; align-content: start; gap: 14px; }
+.chat-agent__settings-card p, .chat-agent__settings-card li { font-size: 14px; line-height: 1.6; }
+.chat-agent__settings-card a { color: #155e63; }
+.chat-agent__settings-grid, .chat-agent__channel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.chat-agent__channel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chat-agent__channel-badge { color: #155e63; background: #e8f3f0; border-radius: 30px; padding: 5px 10px; font-size: 12px; }
+.chat-agent__setting-label { display: grid; gap: 7px; font-size: 14px; font-weight: 600; margin: 0; }
+.chat-agent__setting-label small { font-size: 12px; color: #66788a; font-weight: 400; line-height: 1.5; }
+.chat-agent__setting-label input, .chat-agent__setting-label select { width: 100%; min-width: 0; border: 1px solid #c9d4de; border-radius: 6px; padding: 10px; background: #fff; color: #17212b; font: inherit; font-weight: 400; }
+.chat-agent__setting-label input:focus, .chat-agent__setting-label select:focus { outline: 2px solid #155e63; outline-offset: 2px; }
+.chat-agent__setting-label input[readonly] { background: #f5f7fa; font-size: 12px; }
+.chat-agent__setting-checkbox { display: flex; align-items: flex-start; gap: 9px; font-weight: 400; line-height: 1.5; font-size: 14px; margin: 0; }
+.chat-agent__setting-checkbox input { margin-top: 4px; flex: none; }
+.chat-agent__settings-save { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 16px 0; }
+.chat-agent__settings-save span { color: #66788a; font-size: 13px; }
+.chat-agent__connection-result { overflow-wrap: anywhere; }
+.chat-agent__settings-fieldset:disabled { opacity: .7; }
+@media (max-width: 760px) { .chat-agent__settings-grid, .chat-agent__channel-grid { grid-template-columns: 1fr; } .chat-agent__settings-card { padding: 16px; } }
+
 .chat-agent__workspace {
     max-width: 940px;
     margin: 0 auto;

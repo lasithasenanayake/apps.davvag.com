@@ -1,0 +1,14 @@
+{
+    "name": "Meta messaging webhooks",
+    "description": "Signed Messenger/WhatsApp intake and authenticated reply worker",
+    "serviceHandler": {
+        "file": "service.php",
+        "class": "chat_agent\\MetaWebhookService",
+        "methods": {
+            "Messenger": { "method": "POST", "parameters": ["hub.mode", "hub.verify_token", "hub.challenge"] },
+            "Whatsapp": { "method": "POST", "parameters": ["hub.mode", "hub.verify_token", "hub.challenge"] },
+            "Run": { "method": "POST" }
+        }
+    },
+    "transformers": {}
+}

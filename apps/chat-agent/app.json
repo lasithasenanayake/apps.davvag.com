@@ -19,12 +19,16 @@
         "api": {
             "type": "service",
             "location": "services"
+        },
+        "webhook": {
+            "type": "service",
+            "location": "services"
         }
     },
     "description": {
         "title": "Chat Agent",
         "author": "DAVVAG",
-        "version": "0.12",
+        "version": "0.13",
         "icon": "appicon.png"
     },
     "tags": [
@@ -61,7 +65,7 @@
                     "path": "admin"
                 },
                 {
-                    "name": "Settings",
+                    "name": "Chat connections",
                     "path": "settings"
                 }
             ]
@@ -84,7 +88,9 @@
             "global": ["auth","sossdata"]
         },
         "php-extensions": [
-            "curl"
+            "curl",
+            "openssl",
+            "mbstring"
         ]
     }
 }

@@ -1,414 +1,115 @@
 WEBDOCK.component().register(function(exports) {
-    var api;
-    var apiRequested = false;
-    var initialized = false;
-    var renderElement = null;
-    var vueInstance = null;
-
+    var api, renderElement, vueInstance, initialized = false, requested = false;
+    function connection() { return { enabled: false, accountId: '', agentCode: '', accessToken: '', appSecret: '', verifyToken: '', clearCredentials: false, hasAccessToken: false, hasAppSecret: false, hasVerifyToken: false, webhookUrl: '' }; }
     var state = {
-        agents: [],
-        settings: {},
-        form: {
-            defaultAgentCode: ""
-        },
-        loading: false,
-        saving: false,
-        status: {
-            message: "Loading settings",
-            tone: "muted"
-        }
+        agents: [], csrf: '', ready: false, loading: false, saving: false, checking: '', snapshot: '',
+        channels: [{ key: 'messenger', title: 'Facebook Messenger', accountLabel: 'Facebook Page ID', tokenLabel: 'Page access token', description: 'Reply to people who message your Facebook Page.' }, { key: 'whatsapp', title: 'WhatsApp Business', accountLabel: 'Phone Number ID', tokenLabel: 'WhatsApp access token', description: 'Connect a number registered with the WhatsApp Cloud API.' }],
+        form: { defaultAgentCode: '', revision: 0, baseUrl: '', apiVersion: 'v26.0', workerToken: '', messenger: connection(), whatsapp: connection() },
+        workerUrl: '', hasWorkerToken: false, checks: { messenger: '', whatsapp: '' },
+        status: { message: 'Loading settings…', tone: 'muted' }
     };
-
     exports.vue = {
         data: state,
         computed: {
-            statusClass: function() {
-                return state.status.tone ? "is-" + state.status.tone : "";
-            },
-            selectedAgent: function() {
-                return findAgent(state.form.defaultAgentCode);
-            }
+            busy: function() { return state.loading || state.saving || !!state.checking; },
+            statusClass: function() { return 'is-' + state.status.tone; },
+            dirty: function() { return JSON.stringify(payload()) !== state.snapshot; }
         },
-        methods: {
-            loadSettings: loadSettings,
-            saveSettings: saveSettings,
-            selectAgent: selectAgent,
-            agentLabel: agentLabel
-        },
-        onReady: function(data, element) {
-            if (element) {
-                renderElement = element;
-            }
-            initialize();
-        }
+        methods: { loadSettings: loadSettings, saveSettings: saveSettings, checkConnection: checkConnection, agentLabel: agentLabel, generateSecret: generateSecret },
+        onReady: function(data, element) { renderElement = element || renderElement; initialize(); }
     };
-
     exports.chatAgentSettingsOwnMount = true;
     exports.onReady = function(element) {
         renderElement = element || renderElement;
-        if (mountVue(renderElement)) {
-            return;
-        }
+        var node = renderElement && renderElement.jquery ? renderElement[0] : renderElement;
+        if (typeof Vue === 'undefined' || !node) { setStatus('The settings page requires the dock Vue runtime. Reload the app.', 'error'); return; }
+        if (node.__vue__) { vueInstance = node.__vue__; initialize(); return; }
+        if (!node.id) { node.id = 'chat_agent_settings_' + new Date().getTime(); }
+        exports.vue.el = '#' + node.id;
+        vueInstance = new Vue(exports.vue);
         initialize();
     };
-
-    function mountVue(element) {
-        if (typeof Vue === "undefined") {
-            return false;
-        }
-
-        var node = elementNode(element);
-        if (!node) {
-            return false;
-        }
-
-        if (node.__vue__) {
-            vueInstance = node.__vue__;
-            initialize();
-            return true;
-        }
-
-        var target = $(node);
-        if (!target.attr("id")) {
-            target.attr("id", "chat_agent_settings_" + new Date().getTime());
-        }
-
-        exports.vue.el = "#" + target.attr("id");
-        vueInstance = new Vue(exports.vue);
-        if (exports.vue.onReady) {
-            exports.vue.onReady(exports.vue.data, target);
-        }
-        return true;
-    }
-
-    function elementNode(element) {
-        if (!element) {
-            return null;
-        }
-        if (element.jquery) {
-            return element.length ? element[0] : null;
-        }
-        return element.nodeType ? element : null;
-    }
-
     function initialize() {
-        if (initialized) {
-            return;
+        if (initialized) { return; }
+        api = api || exports.getComponent('api');
+        if (!api && exports.getAppComponent && !requested) {
+            requested = true;
+            exports.getAppComponent(exports.getAppId(), 'api', function(component) { api = component; requested = false; initialize(); });
         }
-
-        api = exports.getComponent("api");
-        if (!api && exports.getAppComponent && !apiRequested) {
-            apiRequested = true;
-            exports.getAppComponent(exports.getAppId(), "api", function(component) {
-                apiRequested = false;
-                api = component;
-                initialize();
-            });
-        }
-        if (!api) {
-            setStatus("Loading chat service...", "muted");
-            window.setTimeout(initialize, 300);
-            return;
-        }
-
-        initialized = true;
-        if (!vueInstance) {
-            bindEvents();
-        }
-        renderFallback();
-        loadSettings();
+        if (!api) { window.setTimeout(initialize, 300); return; }
+        initialized = true; loadSettings();
     }
-
-    function bindEvents() {
-        var root = componentRoot();
-        root.off(".chatAgentSettings");
-        root.on("click.chatAgentSettings", "[data-refresh-settings]", loadSettings);
-        root.on("submit.chatAgentSettings", "[data-settings-form]", saveSettings);
-        root.on("change.chatAgentSettings", "[data-default-agent]", function() {
-            readInputs();
-            renderFallback();
-        });
-        root.on("click.chatAgentSettings", "[data-agent-code]", function() {
-            selectAgent($(this).attr("data-agent-code"));
-        });
+    function call(method, body) {
+        if (api && api.services && typeof api.services[method] === 'function') { return api.services[method](body); }
+        var request = $.ajax({ url: 'components/chat-agent/api/service/' + method, type: 'POST', xhrFields: { withCredentials: true }, contentType: 'application/json', data: JSON.stringify(body) });
+        return { then: function(callback) { request.done(callback); return this; }, error: function(callback) { request.fail(callback); return this; } };
     }
-
-    function loadSettings(event) {
-        preventEvent(event);
-        if (!api) {
-            setStatus("Chat service is not loaded.", "error");
-            return;
-        }
-
-        state.loading = true;
-        renderFallback();
-        setStatus("Loading settings...", "muted");
-
-        callApi("Settings", {})
-            .then(function(response) {
-                state.loading = false;
-                var result = serviceResult(response);
-                if (result.success === false) {
-                    renderFallback();
-                    setStatus(result.message || "Unable to load settings.", "error");
-                    return;
-                }
-
-                state.settings = result.settings || {};
-                state.agents = normalizeAgents(result.agents || []);
-                state.form.defaultAgentCode = result.defaultAgentCode || state.settings.defaultAgentCode || "";
-                renderFallback();
-
-                if (result.agentLoadMessage) {
-                    setStatus(result.agentLoadMessage, "error");
-                    return;
-                }
-                setStatus(state.agents.length + " saved AI agents", "success");
-            })
-            .error(function(response) {
-                state.loading = false;
-                renderFallback();
-                setStatus(errorMessage(response, "Unable to load settings."), "error");
-            });
+    function result(response) {
+        if (response && response.success === true && response.result && response.result.success !== false) { return response.result; }
+        throw new Error(response && response.result ? (typeof response.result === 'string' ? response.result : response.result.message || 'Settings request failed.') : 'Settings request failed.');
     }
-
-    function saveSettings(event) {
-        preventEvent(event);
-        readInputs();
-
-        if (!api) {
-            setStatus("Chat service is not loaded.", "error");
-            return;
-        }
-        if (!state.form.defaultAgentCode) {
-            setStatus("Select an AI agent before saving.", "error");
-            return;
-        }
-
-        state.saving = true;
-        renderFallback();
-        setStatus("Saving settings...", "muted");
-
-        callApi("SaveSettings", {
-            defaultAgentCode: state.form.defaultAgentCode
-        })
-            .then(function(response) {
-                state.saving = false;
-                var result = serviceResult(response);
-                if (result.success === false) {
-                    renderFallback();
-                    setStatus(result.message || "Unable to save settings.", "error");
-                    return;
-                }
-
-                state.settings = result.settings || state.settings;
-                state.agents = normalizeAgents(result.agents || state.agents);
-                state.form.defaultAgentCode = result.defaultAgentCode || state.form.defaultAgentCode;
-                renderFallback();
-                setStatus("Settings saved.", "success");
-            })
-            .error(function(response) {
-                state.saving = false;
-                renderFallback();
-                setStatus(errorMessage(response, "Unable to save settings."), "error");
-            });
-    }
-
-    function selectAgent(agentCode) {
-        state.form.defaultAgentCode = agentCode || "";
-        renderFallback();
-    }
-
-    function agentLabel(agent) {
-        var name = value(agent, "name", "") || value(agent, "agentCode", "");
-        var code = value(agent, "agentCode", "");
-        return code && name !== code ? name + " (" + code + ")" : name;
-    }
-
-    function normalizeAgents(agents) {
-        var out = [];
-        for (var i = 0; i < agents.length; i++) {
-            var agent = agents[i] || {};
-            var agentCode = value(agent, "agentCode", "");
-            if (agentCode) {
-                out.push(agent);
-            }
-        }
-        return out;
-    }
-
-    function findAgent(agentCode) {
-        for (var i = 0; i < state.agents.length; i++) {
-            if (value(state.agents[i], "agentCode", "") === agentCode) {
-                return state.agents[i];
-            }
-        }
-        return null;
-    }
-
-    function callApi(method, data) {
-        if (api && api.services && typeof api.services[method] === "function") {
-            return api.services[method](data || {});
-        }
-        return ajaxServiceCall(method, data || {});
-    }
-
-    function ajaxServiceCall(method, data) {
-        var appId = api && api.getAppId ? api.getAppId() : "chat-agent";
-        var componentId = api && api.getId ? api.getId() : "api";
-        var request = $.ajax({
-            url: "components/" + appId + "/" + componentId + "/service/" + method,
-            type: "POST",
-            xhrFields: { withCredentials: true },
-            contentType: "application/json",
-            data: JSON.stringify(data || {})
-        });
-
-        return {
-            then: function(callback) {
-                request.done(callback);
-                return this;
-            },
-            error: function(callback) {
-                request.fail(callback);
-                return this;
-            }
-        };
-    }
-
-    function readInputs() {
-        var selected = find("[data-default-agent]");
-        if (selected.length && !vueInstance) {
-            state.form.defaultAgentCode = selected.val() || "";
-        }
-    }
-
-    function renderFallback() {
-        if (vueInstance) {
-            return;
-        }
-
-        var root = componentRoot();
-        var disabled = !!state.loading || !!state.saving;
-        var select = root.find("[data-default-agent]");
-        var options = ['<option value="">Select saved AI agent</option>'];
-        for (var i = 0; i < state.agents.length; i++) {
-            var agent = state.agents[i];
-            var code = value(agent, "agentCode", "");
-            options.push(
-                '<option value="' + escapeAttr(code) + '">' +
-                    escapeHtml(agentLabel(agent)) +
-                '</option>'
-            );
-        }
-        select.html(options.join("")).val(state.form.defaultAgentCode || "").prop("disabled", disabled);
-
-        var selectedAgent = findAgent(state.form.defaultAgentCode);
-        var currentName = selectedAgent ? value(selectedAgent, "name", "") : (state.form.defaultAgentCode || "Not selected");
-        root.find("[data-current-agent]").html(
-            '<span>Current</span>' +
-            '<strong>' + escapeHtml(currentName || state.form.defaultAgentCode || "Not selected") + '</strong>' +
-            '<span>' + escapeHtml(state.form.defaultAgentCode || "") + '</span>'
-        );
-
-        root.find("[data-refresh-settings]").prop("disabled", disabled);
-        root.find("[data-save-settings]").prop("disabled", disabled || !state.form.defaultAgentCode);
-        renderAgents();
-    }
-
-    function renderAgents() {
-        if (vueInstance) {
-            return;
-        }
-
-        var list = find("[data-agent-list]");
-        if (!state.agents.length) {
-            list.html('<div class="chat-agent__empty">No saved AI agents found.</div>');
-            return;
-        }
-
-        var html = [];
-        for (var i = 0; i < state.agents.length; i++) {
-            var agent = state.agents[i];
-            var code = value(agent, "agentCode", "");
-            html.push(
-                '<button type="button" class="chat-agent__agent-row' +
-                    (code === state.form.defaultAgentCode ? " is-selected" : "") +
-                    '" data-agent-code="' + escapeAttr(code) + '">' +
-                    '<strong>' + escapeHtml(value(agent, "name", "") || code) + '</strong>' +
-                    '<span>' + escapeHtml(code) + '</span>' +
-                    '<p>' + escapeHtml(value(agent, "description", "")) + '</p>' +
-                '</button>'
-            );
-        }
-        list.html(html.join(""));
-    }
-
-    function setStatus(message, tone) {
-        state.status.message = message || "";
-        state.status.tone = tone || "";
-        var node = find("[data-settings-status]");
-        node.removeClass("is-error is-muted is-success");
-        if (tone) {
-            node.addClass("is-" + tone);
-        }
-        node.text(message || "");
-    }
-
-    function serviceResult(response) {
-        if (!response || response.success !== true) {
-            var message = "DAVVAG service call failed.";
-            if (response) {
-                if (response.result && response.result.message) {
-                    message = response.result.message;
-                } else if (typeof response.result === "string") {
-                    message = response.result;
-                } else if (response.message) {
-                    message = response.message;
-                }
-            }
-            return { success: false, message: message };
-        }
-        return response.result || { success: false, message: "DAVVAG service returned an empty response." };
-    }
-
-    function errorMessage(response, fallback) {
-        var payload = response && response.responseJSON ? response.responseJSON : response;
-        var result = serviceResult(payload);
-        return result.message || fallback;
-    }
-
-    function find(selector) {
-        return componentRoot().find(selector);
-    }
-
-    function componentRoot() {
-        return $(renderElement || exports.element || []);
-    }
-
-    function preventEvent(event) {
-        if (event && event.preventDefault) {
-            event.preventDefault();
-        }
-    }
-
-    function value(object, key, fallback) {
-        if (object && typeof object[key] !== "undefined" && object[key] !== null) {
-            return object[key];
-        }
+    function failure(response, fallback) {
+        try { result(response && response.responseJSON ? response.responseJSON : response); } catch (error) { return error.message; }
         return fallback;
     }
-
-    function escapeHtml(value) {
-        return String(value)
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;")
-            .replace(/"/g, "&quot;")
-            .replace(/'/g, "&#039;");
+    function apply(data) {
+        var saved = data.connections || {};
+        state.csrf = data.csrf || ''; state.agents = data.agents || [];
+        state.form.defaultAgentCode = data.defaultAgentCode || saved.defaultAgentCode || '';
+        state.form.revision = saved.revision || 0; state.form.baseUrl = saved.baseUrl || ''; state.form.apiVersion = saved.apiVersion || 'v26.0'; state.form.workerToken = '';
+        state.hasWorkerToken = !!saved.hasWorkerToken; state.workerUrl = saved.workerUrl || '';
+        state.channels.forEach(function(channel) {
+            var stored = saved[channel.key] || {}, clean = connection();
+            ['enabled', 'accountId', 'agentCode', 'hasAccessToken', 'hasAppSecret', 'hasVerifyToken', 'webhookUrl'].forEach(function(key) { if (typeof stored[key] !== 'undefined') { clean[key] = stored[key]; } });
+            state.form[channel.key] = clean; state.checks[channel.key] = '';
+        });
+        state.ready = !!state.csrf; state.snapshot = JSON.stringify(payload());
     }
-
-    function escapeAttr(value) {
-        return escapeHtml(value);
+    function payload() {
+        var body = { csrf: state.csrf, defaultAgentCode: state.form.defaultAgentCode, revision: state.form.revision, baseUrl: state.form.baseUrl, apiVersion: state.form.apiVersion, workerToken: state.form.workerToken };
+        state.channels.forEach(function(channel) {
+            var c = state.form[channel.key];
+            body[channel.key] = { enabled: c.enabled, accountId: c.accountId, agentCode: c.agentCode, accessToken: c.accessToken, appSecret: c.appSecret, verifyToken: c.verifyToken, clearCredentials: c.clearCredentials };
+        });
+        return body;
     }
+    function loadSettings() {
+        if (state.loading || state.saving || state.checking) { return; }
+        if (state.ready && JSON.stringify(payload()) !== state.snapshot && !window.confirm('Discard unsaved settings and reload?')) { return; }
+        state.loading = true; state.ready = false; setStatus('Loading settings…', 'muted');
+        call('Settings', {}).then(function(response) {
+            state.loading = false;
+            try { var data = result(response); apply(data); setStatus(data.agentLoadMessage || 'Choose the AI agent and configure each channel below.', data.agentLoadMessage ? 'error' : 'success'); }
+            catch (error) { setStatus(error.message, 'error'); }
+        }).error(function(response) { state.loading = false; setStatus(failure(response, 'Unable to load settings.'), 'error'); });
+    }
+    function saveSettings() {
+        if (!state.ready || state.loading || state.saving || state.checking) { return; }
+        if (!state.form.defaultAgentCode) { setStatus('Select a saved default AI agent.', 'error'); return; }
+        state.saving = true; setStatus('Saving settings…', 'muted');
+        call('SaveSettings', payload()).then(function(response) {
+            state.saving = false;
+            try { apply(result(response)); setStatus('Settings saved. Check credentials, then finish the webhook and worker setup.', 'success'); }
+            catch (error) { setStatus(error.message, 'error'); }
+        }).error(function(response) { state.saving = false; setStatus(failure(response, 'Unable to save settings.'), 'error'); });
+    }
+    function checkConnection(channel) {
+        if (!state.ready || state.loading || state.saving || state.checking) { return; }
+        if (JSON.stringify(payload()) !== state.snapshot) { setStatus('Save your changes before checking the connection.', 'error'); return; }
+        state.checking = channel; state.checks[channel] = 'Checking saved credentials…';
+        call('CheckConnection', { csrf: state.csrf, channel: channel }).then(function(response) {
+            state.checking = '';
+            try { var data = result(response); state.checks[channel] = (data.name ? data.name + ': ' : '') + data.message; }
+            catch (error) { state.checks[channel] = error.message; setStatus(error.message, 'error'); }
+        }).error(function(response) { state.checking = ''; state.checks[channel] = failure(response, 'Connection check failed.'); setStatus(state.checks[channel], 'error'); });
+    }
+    function generateSecret(channel, field) {
+        if (!window.crypto || !window.crypto.getRandomValues) { setStatus('Secret generation requires a secure browser connection.', 'error'); return; }
+        var bytes = new Uint8Array(32); window.crypto.getRandomValues(bytes);
+        var token = Array.prototype.map.call(bytes, function(b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        if (channel === 'worker') { state.form.workerToken = token; } else { state.form[channel][field] = token; }
+        setStatus('Secret generated. Copy it to your Meta or scheduler configuration before saving; saved secrets are not displayed again.', 'muted');
+    }
+    function agentLabel(agent) { return (agent.name || agent.agentCode) + (agent.name && agent.name !== agent.agentCode ? ' (' + agent.agentCode + ')' : ''); }
+    function setStatus(message, tone) { state.status.message = message; state.status.tone = tone; }
 });

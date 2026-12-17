@@ -15,7 +15,10 @@ if (defined("PLUGIN_PATH")) {
     }
 }
 
+require_once __DIR__ . '/channels.php';
+
 class ApiService {
+    use ChannelIntegration;
     private $sessionNamespace = "chat_agent_session";
     private $messageNamespace = "chat_agent_message";
     private $sessionCookie = "chat_agent_session";
@@ -246,6 +249,7 @@ class ApiService {
 
         $out = $this->ok();
         $out->sessions = $sessions;
+        $out->csrf = $this->settingsCsrf();
         return $out;
     }
 
@@ -305,6 +309,7 @@ class ApiService {
         }
 
         $body = $this->body($req);
+        if (!$this->requireSettingsCsrf($body, $res)) { return null; }
         $message = $this->stringValue($body, "message", "");
         if ($message === "") {
             $res->SetError("Reply message is required.");
@@ -317,9 +322,25 @@ class ApiService {
         }
 
         $human = $this->currentHumanAgent();
-        $inserted = $this->insertMessage($session->sessionKey, "human", $human->id, $human->name, $message, "outbound", "sent", $this->value($session, "agentCode", ""), null, $res);
+        try {
+            $target = $this->validateChannelHumanReply($session, $message);
+        } catch (\Throwable $error) {
+            $res->SetError($error->getMessage());
+            return null;
+        }
+        $inserted = $this->insertMessage($session->sessionKey, "human", $human->id, $human->name, $message, "outbound", $target ? "pending" : "sent", $this->value($session, "agentCode", ""), null, $res);
         if ($inserted === null) {
             return null;
+        }
+        if ($target) {
+            try {
+                $this->channels()->send($target['channel'], $target['accountId'], $target['sender'], $message);
+                $inserted->status = 'accepted';
+                if (!\SOSSData::Update($this->messageNamespace, $inserted)->success) { throw new \RuntimeException('Unable to save acceptance.'); }
+            } catch (\Throwable $error) {
+                $inserted->status = 'uncertain'; \SOSSData::Update($this->messageNamespace, $inserted);
+                $res->SetError('Reply acceptance could not be confirmed. Check the channel before retrying.'); return null;
+            }
         }
 
         $session->assignedAgentId = $human->id;
@@ -387,7 +408,7 @@ class ApiService {
     }
 
     public function postSettings($req, $res) {
-        if (!$this->requireHumanAgent($res)) {
+        if (!$this->requireAdministrator($res)) {
             return null;
         }
 
@@ -396,6 +417,9 @@ class ApiService {
         $out->settings = $this->chatSettings();
         $out->defaultAgentCode = $this->configuredAgentCode();
         $out->agents = $creator->agents;
+        $out->csrf = $this->settingsCsrf();
+        try { $out->connections = $this->channels()->safeSettings(); }
+        catch (\Throwable $error) { $res->SetError('Unable to read private channel settings. Check storage and key backups.'); return null; }
         if (!$creator->success) {
             $out->agentLoadMessage = $creator->message;
         }
@@ -403,11 +427,12 @@ class ApiService {
     }
 
     public function postSaveSettings($req, $res) {
-        if (!$this->requireHumanAgent($res)) {
+        if (!$this->requireAdministrator($res)) {
             return null;
         }
 
         $body = $this->body($req);
+        if (!$this->requireSettingsCsrf($body, $res)) { return null; }
         $agentCode = $this->normalizeCode($this->stringValue($body, "defaultAgentCode", ""));
         if ($agentCode === "") {
             $agentCode = $this->normalizeCode($this->stringValue($body, "agentCode", ""));
@@ -423,19 +448,17 @@ class ApiService {
             return null;
         }
 
-        $settings = $this->chatSettings();
-        $settings->defaultAgentCode = $agentCode;
-        $settings->updatedAt = $this->now();
-        $human = $this->currentHumanAgent();
-        $settings->updatedBy = $human->name;
-
-        if (!$this->saveChatSettings($settings)) {
-            $res->SetError("Unable to save Chat Agent settings.");
-            return null;
-        }
+        try {
+            $input = $this->objectToArray($body);
+            $input['defaultAgentCode'] = $agentCode;
+            $codes = array_map(function ($agent) { return is_array($agent) ? $agent['agentCode'] : $agent->agentCode; }, $creator->agents);
+            $connections = $this->channels()->save($input, $codes);
+        } catch (\Throwable $error) { $res->SetError($error->getMessage()); return null; }
 
         $out = $this->ok();
-        $out->settings = $settings;
+        $out->settings = $this->chatSettings();
+        $out->connections = $connections;
+        $out->csrf = $this->settingsCsrf();
         $out->defaultAgentCode = $agentCode;
         $out->agents = $creator->agents;
         return $out;
@@ -458,6 +481,9 @@ class ApiService {
 
     private function findOrCreateSession($identity, $agentCode, $body, $res) {
         $session = $this->sessionByKey($identity->sessionKey, true);
+        if ($session && in_array($session->visitorType ?? '', array('messenger', 'whatsapp'), true) && $session->visitorType !== $identity->type) {
+            $res->SetError('This conversation belongs to a messaging channel.'); return null;
+        }
         $agentCode = $this->normalizeCode($agentCode);
         $profileId = $this->normalizeProfileId($this->stringValue($body, "profileId", ""));
         $visitorName = $this->stringValue($body, "visitorName", "");
@@ -589,9 +615,9 @@ class ApiService {
         return $result->success ? $session : $session;
     }
 
-    private function insertMessage($sessionKey, $senderType, $senderId, $senderName, $body, $direction, $status, $agentCode, $raw, $res) {
+    private function insertMessage($sessionKey, $senderType, $senderId, $senderName, $body, $direction, $status, $agentCode, $raw, $res, $messageId = null) {
         $message = new \stdClass();
-        $message->messageId = $this->newKey("msg");
+        $message->messageId = $messageId ?: $this->newKey("msg");
         $message->sessionKey = $sessionKey;
         $message->senderType = $senderType;
         $message->senderId = (string)$senderId;
@@ -616,7 +642,7 @@ class ApiService {
     private function messageText($input) {
         $input = trim((string)$input);
         $input = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $input);
-        return substr($input, 0, 5000);
+        return mb_substr($input, 0, 5000, 'UTF-8');
     }
 
     private function messageRaw($raw) {
@@ -1060,7 +1086,7 @@ class ApiService {
         if (in_array($group, array("sysadmin", "admin", "staff", "human_agent", "agent"))) {
             return true;
         }
-        $user = $this->currentUser();
+        $user = class_exists('\\Auth') ? \Auth::Autendicate() : null;
         if (isset($user->group) && in_array(strtolower($user->group), array("sysadmin", "admin", "staff", "human_agent", "agent"))) {
             return true;
         }
@@ -1144,6 +1170,8 @@ class ApiService {
             }
         }
 
+        $connections = $this->channels()->settings();
+        if ($connections['defaultAgentCode'] !== '') { $settings->defaultAgentCode = $connections['defaultAgentCode']; $settings->updatedAt = $connections['updatedAt']; }
         $settings->defaultAgentCode = $this->normalizeCode(isset($settings->defaultAgentCode) ? $settings->defaultAgentCode : "");
         if ($settings->defaultAgentCode === "") {
             $settings->defaultAgentCode = $this->appConfiguredAgentCode();
@@ -1177,7 +1205,9 @@ class ApiService {
             return $out;
         }
 
-        $out->agents = isset($list->agents) && is_array($list->agents) ? $list->agents : array();
+        foreach (isset($list->agents) && is_array($list->agents) ? $list->agents : array() as $agent) {
+            $out->agents[] = array('agentCode' => $this->value($agent, 'agentCode', ''), 'name' => $this->value($agent, 'name', ''), 'description' => $this->value($agent, 'description', ''));
+        }
         return $out;
     }
 

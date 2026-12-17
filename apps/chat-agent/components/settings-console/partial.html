@@ -1,42 +1,53 @@
 <section class="chat-agent chat-agent--settings">
-    <div class="chat-agent__workspace">
+    <div class="chat-agent__workspace chat-agent__settings-workspace">
         <header class="chat-agent__topbar">
-            <div>
-                <h1>Chat Settings</h1>
-                <p>Default AI agent for chat replies</p>
-            </div>
-            <button type="button" class="chat-agent__ghost-button" data-refresh-settings v-on:click="loadSettings" v-bind:disabled="loading || saving">Refresh</button>
+            <div><h1>Chat connections</h1><p>Connect your messaging channels and choose who responds.</p></div>
+            <button type="button" class="chat-agent__ghost-button" v-on:click="loadSettings" v-bind:disabled="busy">Refresh</button>
         </header>
-
-        <div class="chat-agent__notice" data-settings-status v-bind:class="statusClass">{{ status.message }}</div>
-
-        <form class="chat-agent__composer" data-settings-form v-on:submit.prevent="saveSettings">
-            <label>
-                <span>Default AI Agent</span>
-                <select data-default-agent v-model="form.defaultAgentCode" v-bind:disabled="loading || saving">
-                    <option value="">Select saved AI agent</option>
-                    <option v-for="agent in agents" v-bind:key="agent.agentCode" v-bind:value="agent.agentCode">{{ agentLabel(agent) }}</option>
-                </select>
-            </label>
-
-            <div class="chat-agent__profile-summary" data-current-agent>
-                <span>Current</span>
-                <strong>{{ selectedAgent ? selectedAgent.name : (form.defaultAgentCode || "Not selected") }}</strong>
-                <span>{{ form.defaultAgentCode }}</span>
-            </div>
-
-            <div class="chat-agent__actions">
-                <button type="submit" class="chat-agent__primary-button" data-save-settings v-bind:disabled="loading || saving || !form.defaultAgentCode">Save Settings</button>
-            </div>
+        <div class="chat-agent__notice" role="status" aria-live="polite" v-bind:class="statusClass">{{ status.message }}</div>
+        <form class="chat-agent__settings-form" v-on:submit.prevent="saveSettings" autocomplete="off">
+            <fieldset v-bind:disabled="busy || !ready" class="chat-agent__settings-fieldset">
+                <section class="chat-agent__settings-card">
+                    <h2>Website chat</h2><p>Select a saved agent from AI Agent Creator. Each messaging channel can use a different agent.</p>
+                    <label class="chat-agent__setting-label">Default AI agent<select v-model="form.defaultAgentCode"><option value="">Select saved AI agent</option><option v-for="agent in agents" v-bind:key="agent.agentCode" v-bind:value="agent.agentCode">{{ agentLabel(agent) }}</option></select></label>
+                    <a href="#/app/ai-agent-creator">Manage AI agents</a>
+                </section>
+                <section class="chat-agent__settings-card">
+                    <h2>Connection setup</h2>
+                    <div class="chat-agent__settings-grid">
+                        <label class="chat-agent__setting-label">Public application URL<input type="url" v-model="form.baseUrl" placeholder="https://your-domain.com" maxlength="300"><small>Include the application subfolder if used. Meta needs a publicly reachable HTTPS address.</small></label>
+                        <label class="chat-agent__setting-label">Graph API version<input type="text" v-model="form.apiVersion" placeholder="v26.0" maxlength="10"><small>Use a supported version enabled for your Meta app.</small></label>
+                    </div>
+                </section>
+                <div class="chat-agent__channel-grid">
+                    <section class="chat-agent__settings-card" v-for="channel in channels" v-bind:key="channel.key">
+                        <div class="chat-agent__channel-heading"><h2>{{ channel.title }}</h2><span class="chat-agent__channel-badge">{{ form[channel.key].enabled ? 'Enabled' : 'Paused' }}</span></div>
+                        <p>{{ channel.description }}</p>
+                        <label class="chat-agent__setting-checkbox"><input type="checkbox" v-model="form[channel.key].enabled" v-bind:disabled="form[channel.key].clearCredentials">Enable AI replies for this channel</label>
+                        <label class="chat-agent__setting-label">Responding AI agent<select v-model="form[channel.key].agentCode"><option value="">Select saved AI agent</option><option v-for="agent in agents" v-bind:key="agent.agentCode" v-bind:value="agent.agentCode">{{ agentLabel(agent) }}</option></select></label>
+                        <label class="chat-agent__setting-label">{{ channel.accountLabel }}<input type="text" inputmode="numeric" v-model="form[channel.key].accountId" maxlength="40"><small v-if="channel.key === 'whatsapp'">Use the Phone Number ID from Meta, not the phone number or Business Account ID.</small></label>
+                        <label class="chat-agent__setting-label">{{ channel.tokenLabel }}<input type="password" autocomplete="new-password" v-model="form[channel.key].accessToken" maxlength="4096" v-bind:placeholder="form[channel.key].hasAccessToken ? 'Saved — leave blank to keep' : 'Paste access token'" v-bind:disabled="form[channel.key].clearCredentials"></label>
+                        <label class="chat-agent__setting-label">Meta app secret<input type="password" autocomplete="new-password" v-model="form[channel.key].appSecret" maxlength="256" v-bind:placeholder="form[channel.key].hasAppSecret ? 'Saved — leave blank to keep' : 'App secret for webhook signature verification'" v-bind:disabled="form[channel.key].clearCredentials"></label>
+                        <label class="chat-agent__setting-label">Webhook verify token<input type="text" autocomplete="off" v-model="form[channel.key].verifyToken" maxlength="256" v-bind:placeholder="form[channel.key].hasVerifyToken ? 'Saved — leave blank to keep' : 'Choose a secret of at least 16 characters'" v-bind:disabled="form[channel.key].clearCredentials"><small>Enter this same token in Meta. Saved tokens are never displayed again.</small></label>
+                        <button type="button" class="chat-agent__ghost-button" v-on:click="generateSecret(channel.key, 'verifyToken')" v-bind:disabled="form[channel.key].clearCredentials">Generate verify token</button>
+                        <label class="chat-agent__setting-label">Webhook callback URL<input type="text" readonly v-bind:value="form[channel.key].webhookUrl" placeholder="Save the public application URL first" v-on:focus="$event.target.select()"></label>
+                        <p v-if="channel.key === 'messenger'">In Meta, configure the Messenger callback, subscribe to messages, and connect this app to your Page.</p>
+                        <p v-if="channel.key === 'whatsapp'">In Meta, configure the WhatsApp callback and subscribe your Business Account to messages.</p>
+                        <label class="chat-agent__setting-checkbox"><input type="checkbox" v-model="form[channel.key].clearCredentials">Disconnect and remove saved credentials on save</label>
+                        <button type="button" class="chat-agent__ghost-button" v-on:click="checkConnection(channel.key)" v-bind:disabled="dirty || form[channel.key].clearCredentials || !form[channel.key].hasAccessToken">{{ checking === channel.key ? 'Checking…' : 'Check saved credentials' }}</button>
+                        <p class="chat-agent__connection-result" role="status">{{ checks[channel.key] }}</p>
+                    </section>
+                </div>
+                <section class="chat-agent__settings-card">
+                    <h2>Automatic reply worker</h2><p>Incoming messages are queued immediately. Schedule a POST to this URL every minute so the selected AI agents can reply.</p>
+                    <label class="chat-agent__setting-label">Worker URL<input type="text" readonly v-bind:value="workerUrl" placeholder="Save the public application URL first" v-on:focus="$event.target.select()"></label>
+                    <label class="chat-agent__setting-label">Worker secret<input type="text" autocomplete="off" v-model="form.workerToken" maxlength="256" v-bind:placeholder="hasWorkerToken ? 'Saved — leave blank to keep' : 'Choose a secret of at least 32 characters'"><small>Set the scheduler's X-Chat-Agent-Worker-Token header to this secret. Copy it before saving.</small></label>
+                    <button type="button" class="chat-agent__ghost-button" v-on:click="generateSecret('worker', 'workerToken')">Generate worker secret</button>
+                    <p>Text messages receive AI replies. Other message types and failed AI replies appear in the Human Agent inbox for review. Assigning a conversation to a staff member pauses AI replies. Replies use the current 24-hour conversation window.</p>
+                </section>
+                <div class="chat-agent__settings-save"><span>{{ dirty ? 'You have unsaved changes.' : 'Settings are up to date.' }}</span><button type="submit" class="chat-agent__primary-button" v-bind:disabled="!dirty || !form.defaultAgentCode">{{ saving ? 'Saving…' : 'Save settings' }}</button></div>
+            </fieldset>
         </form>
-
-        <div class="chat-agent__session-list chat-agent__agent-list" data-agent-list>
-            <div class="chat-agent__empty" v-if="agents.length === 0">No saved AI agents found.</div>
-            <button type="button" class="chat-agent__agent-row" v-for="agent in agents" v-bind:key="agent.agentCode" v-bind:class="{ 'is-selected': agent.agentCode === form.defaultAgentCode }" v-on:click="selectAgent(agent.agentCode)">
-                <strong>{{ agent.name || agent.agentCode }}</strong>
-                <span>{{ agent.agentCode }}</span>
-                <p>{{ agent.description || "" }}</p>
-            </button>
-        </div>
+        <section class="chat-agent__settings-card"><h2>Finish connecting</h2><ol><li>Save the account IDs, credentials and responding AI agents.</li><li>Check saved credentials, then verify the callback URLs and subscriptions in Meta.</li><li>Schedule the reply worker and send a message to your Page or WhatsApp number.</li><li>Open <a href="#/app/chat-agent/admin">Human Agent</a> to review the conversation.</li></ol><p>Meta app review and the correct messaging permissions are required for public use. A successful credential check verifies account access; the inbound test confirms the full connection.</p></section>
     </div>
 </section>

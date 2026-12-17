@@ -1,8 +1,8 @@
 {
     "name": "settings-console",
-    "description": "Chat Agent settings console",
+    "description": "Administrator settings for website chat, Messenger and WhatsApp AI responders",
     "author": "DAVVAG",
-    "version": "0.1",
+    "version": "0.2",
     "resources": {
         "files": [
             {
